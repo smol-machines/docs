@@ -108,4 +108,13 @@ An engine given its own state directory, with `--state-dir` or `SMOLVM_DATA_DIR`
 
 Nothing stays resident. A Docker connection starts the API adapter, which exits after ten seconds with no requests or open streams, and running containers carry on without it. Each container is a machine named `docker-` and the first 12 characters of its id, so `smolvm machine ls` lists it; stop it with `docker stop` or `docker compose down`. Published ports, user-defined networks, volumes, `docker save`, `load`, `push` and `commit` work, and images build through Buildx with its `docker-container` driver. The legacy builder (`DOCKER_BUILDKIT=0`) and network drivers other than `bridge` are not supported.
 
+From v1.37.0 `smolvm engine files` lists a directory inside a container without a shell, hidden files included, and downloads no file contents. A container that was created and never started is listed without starting it:
+
+```bash
+smolvm engine files --container web list /etc
+smolvm engine files --container web list /etc --json
+```
+
+Each entry prints as its kind, size and quoted name; `--json` prints `{"id", "path", "entries"}`, each entry with `name`, `kind` and `size`. The path must be absolute. Every `engine` subcommand takes `--socket PATH` for an engine listening somewhere other than `~/.smolvm/run/docker.sock`.
+
 Windows has no `smolvm engine`. On Linux without a systemd user session the setup fails with `Failed to connect to bus`.

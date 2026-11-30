@@ -76,7 +76,7 @@ The value is read on the host for every request, from a `[secrets]` reference of
 
 Every response from a credential host is scrubbed of the values its bindings carry, so a host that echoes a request back hands the guest the placeholder, not the value. To keep that check complete, requests to those hosts go out with `Accept-Encoding: identity` and without `Range`; a response compressed anyway with gzip or deflate is decoded for the check, and any other encoding is refused.
 
-Clients that honor `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`, `NODE_EXTRA_CA_CERTS` or `DENO_CERT` work unmodified; the guest is given a bundle of the image's own roots plus a per-machine CA at `/run/smolvm/ca-bundle.pem`. Substitution covers HTTPS on port 443 and a credential selects the `virtio-net` backend on its own.
+Clients that honor `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`, `NODE_EXTRA_CA_CERTS` or `DENO_CERT` work unmodified; the guest is given a bundle of the image's own roots plus a per-machine CA at `/run/smolvm/ca-bundle.pem`. From v1.37.0, in a machine with an image, Chrome and Chromium, which read none of those variables, trust the machine's CA through a managed `CACertificates` policy written to `/etc/chromium/policies/managed` and `/etc/opt/chrome/policies/managed`; a host bound while the machine runs is trusted from the browser's next launch. A machine without an image gets the bundle but not the policy. Substitution covers HTTPS on port 443 and a credential selects the `virtio-net` backend on its own.
 
 ## Practical boundary
 

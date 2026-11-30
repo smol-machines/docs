@@ -103,6 +103,15 @@ Replace the file checks with your tests or agent commands after preparing
 dependencies in the source. Use `machine exec` for subsequent commands in
 each child; delete the child when its task ends.
 
+For a coding agent this replaces a git worktree per task: the source holds the
+repository with its dependencies installed and built, and each task runs in
+its own branch, which shares all of that copy-on-write and costs only what the
+task changes. smolvm's
+[coding-agent packet](https://github.com/smol-machines/smolvm/blob/main/docs/coding-agent/SKILL.md)
+has the procedure, with a Smolfile for the source, Claude Code run headless in
+each branch, and the agent's API key bound with `--credential` so it never
+enters the machine.
+
 To run one task at a time as a procedure, with a preflight that checks the host
 first and a cleanup that proves it afterwards, load a packet from
 [Skill Packets](/docs/guides/skills).
