@@ -503,8 +503,10 @@ and a missing machine are refused. From v1.37.0 a value longer than 8 KiB (8192 
 too, by `add` and `refresh`. A longer value read when a request is made, from a `[secrets]` file or
 the environment `machine start` saw, is not refused up front: each request that carries its
 placeholder to the bound host fails with `502` and `smolvm credentials: credential unavailable`, and
-with `:set-header` every request to that host fails. From v1.36.1 `machine ls --json` and
-`machine status --json` list each binding's `name`, `env_var` and `hosts`, never its value.
+with `:set-header` every request to that host fails. From v1.37.0 `add` on a machine whose
+networking is off is refused rather than turning networking on: bindings need it. From v1.36.1
+`machine ls --json` and `machine status --json` list each binding's `name`, `env_var` and `hosts`,
+never its value.
 
 ### Resize a running machine
 
