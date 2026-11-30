@@ -124,6 +124,8 @@ A branch request waits for the source up to 60 seconds plus 20 seconds per GiB o
 
 A start takes `branchable`, `branchPoolSize` and `cudaVramLimitMib` in its JSON body or its query string; when both carry one, the query string wins.
 
+From v1.37.5, a start whose machine boots but whose image workload fails to launch still answers with `state` `running`, and adds `workloadError` with the reason, such as ``start workload: executable file `/app/server` not found: No such file or directory``. The machine takes `exec`, but its server is not running, so a caller that needs the workload checks that field. A start on a machine that is running returns without launching anything, so stop the machine before starting it again to retry. The server's Prometheus endpoint, `GET /metrics`, counts these starts as `smolvm_workload_launch_failures_total`.
+
 A create body is validated strictly: an unknown field is refused with `422` and a message naming
 the field and listing the ones it accepts, and so is a known field of the wrong type. A field this
 release does not have is refused rather than dropped in silence.
