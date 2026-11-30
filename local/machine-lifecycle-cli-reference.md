@@ -192,7 +192,11 @@ from the CLI leaves no such record.
 
 Every command takes `--error-format json`, which reports a failure on stderr as
 `{"error":{"code":"NOT_FOUND","message":"..."}}` with a stable `code`, so a script can branch on the
-code rather than parse the message.
+code rather than parse the message. From v1.37.0 a machine that does not exist is `NOT_FOUND` from
+`update`, `images`, `prune`, `credentials`, `status --json`, `pack create --from-vm` and an `exec`
+or `shell` without `--name` too, which reported `CONFIG_ERROR` or `SMOLVM_ERROR` before it.
+`machine ssh-config` still reports `CONFIG_ERROR`, and `machine egress-events` prints that no
+denials are recorded and exits `0`. Bad input to a machine that exists stays `CONFIG_ERROR`.
 
 ### The local usage journal
 
