@@ -458,7 +458,7 @@ These change a machine while it runs; the last column says when each takes effec
 | CPUs, memory, disks | `machine resize` | `POST /api/v1/machines/:name/resize` | At once; memory and disks only grow |
 | Host CPU cap | None | `PUT /api/v1/machines/:name/cpu-limit` | At once, on Linux with a cgroup smolvm controls |
 | Credential values | `machine credentials refresh` | `PUT /api/v1/machines/:name/credential-values` | At once |
-| Credential bindings | `machine credentials add`, `machine credentials remove` | `PUT /api/v1/machines/:name/credential-bindings` | From its next request, if it started with at least one binding; otherwise from its next start |
+| Credential bindings | `machine credentials add`, `machine credentials remove` | `PUT /api/v1/machines/:name/credential-bindings` | From its next request, if a smolvm from v1.37.0 started it with at least one binding; otherwise from its next start |
 | Environment variables | `machine update -e`, `--remove-env` | `PUT /api/v1/machines/:name/env` | From v1.37.0, for commands started from then on; a process already running keeps its own until it restarts |
 | Labels | `machine update --label`, `--remove-label` | From v1.37.0, `PATCH /api/v1/machines/:name/labels` | Any state |
 
@@ -490,14 +490,17 @@ smolvm machine credentials remove --name web gh
 that runs it, and replaces a binding of the same name. On a running machine that started with at
 least one binding it takes that value with no restart: new commands get the placeholder and the
 host substitutes it from the next request, and a new host is trusted by the guest at once on a
-machine started on v1.36.1 or later. A stopped machine, or a running one that started without
-bindings, takes the change at its next start, which reads the value from the environment of
-`machine start`. On a running machine that started without bindings, every HTTPS request from a
-command started after the change fails its certificate check until that restart, to a host with no
-binding too, so stop and start it right away. A host outside the machine's `--allow-host` list, a
-variable that is unset, an unknown binding and a missing machine are refused. From v1.36.1
-`machine ls --json` and `machine status --json` list each binding's `name`, `env_var` and `hosts`,
-never its value.
+machine started on v1.36.1 or later. A running machine that smolvm v1.34 to v1.36 booted with at
+least one binding keeps the bindings it is running with when v1.37.0 or later changes them: `add`
+and `remove` save the change, apply it from the next start and fail with
+`it was started by an older smolvm`, while `machine credentials refresh` still changes its values at
+once. A stopped machine, or a running one that started without bindings, takes the change at its
+next start, which reads the value from the environment of `machine start`. On a running machine that
+started without bindings, every HTTPS request from a command started after the change fails its
+certificate check until that restart, to a host with no binding too, so stop and start it right
+away. A host outside the machine's `--allow-host` list, a variable that is unset, an unknown binding
+and a missing machine are refused. From v1.36.1 `machine ls --json` and `machine status --json` list
+each binding's `name`, `env_var` and `hosts`, never its value.
 
 ### Resize a running machine
 
