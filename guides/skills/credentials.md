@@ -163,6 +163,11 @@ Full detail in `references/traps.md`.
   not refused at start; each request that carries its placeholder to the bound host fails with
   `502 smolvm credentials: credential unavailable` instead, and with `:set-header` every request
   to that host fails.
+- **From v1.37.0 a host stays on the interceptor until the machine stops, once a binding has
+  covered it.** After `machine credentials remove` on a running machine, nothing is substituted and
+  the old placeholder is refused with `403` (`unknown placeholder`), while the host still presents
+  the machine CA and talks HTTP/1.1 only: WebSocket upgrades and gRPC are refused, and a `br` or
+  `zstd` response is answered `502`. Restart the machine to relay it untouched again.
 - **Port 80 is not intercepted.** Plaintext HTTP is relayed untouched, so a placeholder there
   travels as the literal string and the API sees garbage.
 - **The machine's CA is the only one the guest trusts for the bound host.** curl, Python, Node,
