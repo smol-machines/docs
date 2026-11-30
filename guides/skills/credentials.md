@@ -156,6 +156,13 @@ Full detail in `references/traps.md`.
   allow the method.
 - **On v1.18.2 a machine created from a pack ignores `--credential`**, silently; on v1.22.2 it
   binds. `references/traps.md` has both.
+- **From v1.37.0 a value longer than 8 KiB (8192 bytes) is refused.** `machine credentials refresh`
+  and `add` stop with a message naming the binding and `values are limited to 8192 bytes`, and
+  `PUT /api/v1/machines/{name}/credential-values` answers `400` with the same message. A value
+  read when a request is made, from a `[secrets]` file or the environment of `machine start`, is
+  not refused at start; each request that carries its placeholder to the bound host fails with
+  `502 smolvm credentials: credential unavailable` instead, and with `:set-header` every request
+  to that host fails.
 - **Port 80 is not intercepted.** Plaintext HTTP is relayed untouched, so a placeholder there
   travels as the literal string and the API sees garbage.
 - **The machine's CA is the only one the guest trusts for the bound host.** curl, Python, Node,

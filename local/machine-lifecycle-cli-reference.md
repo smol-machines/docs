@@ -499,8 +499,12 @@ next start, which reads the value from the environment of `machine start`. On a 
 started without bindings, every HTTPS request from a command started after the change fails its
 certificate check until that restart, to a host with no binding too, so stop and start it right
 away. A host outside the machine's `--allow-host` list, a variable that is unset, an unknown binding
-and a missing machine are refused. From v1.36.1 `machine ls --json` and `machine status --json` list
-each binding's `name`, `env_var` and `hosts`, never its value.
+and a missing machine are refused. From v1.37.0 a value longer than 8 KiB (8192 bytes) is refused
+too, by `add` and `refresh`. A longer value read when a request is made, from a `[secrets]` file or
+the environment `machine start` saw, is not refused up front: each request that carries its
+placeholder to the bound host fails with `502` and `smolvm credentials: credential unavailable`, and
+with `:set-header` every request to that host fails. From v1.36.1 `machine ls --json` and
+`machine status --json` list each binding's `name`, `env_var` and `hosts`, never its value.
 
 ### Resize a running machine
 
