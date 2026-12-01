@@ -93,6 +93,7 @@ page.
 | `sdk/with-cloud.md` | Point the same code at smol cloud |
 | `sdk/rust.md` | The Rust crate: install, the local host requirement, local and cloud |
 | `sdk/machine-api.md` | The `Machine` class: config, exec, run, files, lifecycle |
+| `sdk/mcp.md` | The `smolmachines-mcp` server: how to run it, and every tool with its parameters, results and limits |
 
 **Local** — running on your own host.
 

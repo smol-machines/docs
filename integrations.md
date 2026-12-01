@@ -44,7 +44,7 @@ Ray's sandbox API is experimental in Ray itself, so its shape can change between
 
 | Integration | What it does | Code | Runs on |
 |---|---|---|---|
-| [MCP server](https://www.npmjs.com/package/smolmachines-mcp) | `npx -y smolmachines-mcp` gives any MCP client tools to create a machine with a project copied in, run commands, branch, checkpoint, restore and export | [`sdk/mcp`](https://github.com/smol-machines/smol/tree/main/sdk/mcp), in the smol repository | Local engine, or smol cloud with `SMOL_CLOUD_TOKEN` |
+| [MCP server](/docs/sdk/mcp) | `npx -y smolmachines-mcp` gives any MCP client tools to create a machine with a project copied in, run commands, branch, checkpoint, restore and export | [`sdk/mcp`](https://github.com/smol-machines/smol/tree/main/sdk/mcp), in the smol repository | Local engine, or smol cloud with `SMOL_CLOUD_TOKEN` |
 
 ## Tool marketplaces
 
