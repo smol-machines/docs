@@ -30,7 +30,10 @@ Native Windows branches and checkpoints machines, with two differences from the 
 live branch needs `--freeze-source`, and the incremental checkpoint store, `machine checkpoint
 --store`, is refused. It still lacks Vulkan GPU acceleration. Packing works there too: `pack
 create` uses the two `.ext4` templates shipped beside `smolvm.exe`, so keep them in the same
-folder.
+folder. From v1.38.0, `pack create -o app` there writes `app.exe` and `app.exe.smolmachine`, since
+cmd and PowerShell run only a stub that ends in `.exe`, and a stub finds its assets by its own file
+name, so rename neither. A pack whose layers hold a file name Windows cannot store, such as one with
+a colon, is unpacked inside the guest instead of failing.
 
 The first run on Windows has to create symbolic links, so it needs Developer Mode (Settings,
 Privacy & security, For developers) or one run from an elevated shell. A host directory mounted
