@@ -283,7 +283,7 @@ GET    /v1/groups/{name}/logs
 - `canary`: starts `canaryCount` new instances first and replaces the rest once they are healthy. With `autoPromote` false, `POST .../promote` does that step.
 - `blueGreen`: starts a complete new set, switches traffic to it at once, then removes the old one.
 
-`scale` takes `{"count": N}`, `redeploy` pulls the image again and rolls the instances, `logs` returns, as plain text, the last 200 lines of `/var/log/messages` (or `dmesg`) from one running instance, and `DELETE` stops and removes every instance. Deploy, scale, redeploy, promote and delete need the `group:write` scope, which an API key can carry; the reads need only a valid key.
+`scale` takes `{"count": N}`, `redeploy` pulls the image again and rolls the instances, `logs` returns, as plain text, the last 200 lines of `/var/log/messages` (or `dmesg`) from one running instance, and `DELETE` stops and removes every instance. Deploy, scale, redeploy, promote and delete need the `group:write` scope, which an API key can carry. Listing groups and reading a group's logs need `machine:read` or `group:write`: a key with neither gets an empty list and a `403` for the logs. `GET /v1/groups/{name}` needs only a valid key.
 
 ### Managed agents
 
@@ -462,7 +462,7 @@ a stopped machine still holds its slot.
 
 ## Errors and request IDs
 
-Use the HTTP status code first. An `exec` whose command failed still answers `200`; read `exitCode`. Error bodies are RFC 9457 `application/problem+json`: a stable `code`, a `detail` sentence, and `retryable`, which is true for `408`, `429`, `502`, `503` and `504`; those also carry `Retry-After` in seconds. An exec whose machine stopped under it returns `503` with code `machine_interrupted`: the command may have partly run, and a retry runs it again. Two other refusals are worth retrying after a wait: a branch answers `409` "branches of this source made no progress ...; retry" while it waits behind its siblings, and a create answers `422` "no ready <arch> node" while no node of that architecture is up. For guest exit codes and SDK error patterns, see [Error handling](/docs/guides/error-handling).
+Use the HTTP status code first. An `exec` whose command failed still answers `200`; read `exitCode`. Error bodies are RFC 9457 `application/problem+json`: a stable `code`, a `detail` sentence, and `retryable`, which is true for `408`, `429`, `502`, `503` and `504`; those also carry `Retry-After` in seconds. An exec whose machine stopped under it returns `503` with code `machine_interrupted`: the command may have partly run, and a retry runs it again. Two other refusals are worth retrying after a wait: a branch answers `409` "branches of this source made no progress ...; retry" while it waits behind its siblings, and a start answers `422` "no ready <arch> node" while no node of that architecture is up. So do a command that starts a stopped machine and a create with `"start": true`, which then deletes the machine it made; a create without `start` places nothing and never answers it. For guest exit codes and SDK error patterns, see [Error handling](/docs/guides/error-handling).
 
 [Error handling](/docs/guides/error-handling#rest-api-errors) says what each status means.
 
