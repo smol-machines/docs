@@ -32,8 +32,10 @@ to refuse the fetch, which makes a host with no engine fail rather than reach th
 cloud target needs none of this.
 
 For the local target, the supported hosts are macOS on Apple Silicon and Linux x64 or arm64 with
-glibc 2.34 or newer, each with a hypervisor: the Hypervisor framework on macOS, KVM on Linux. The
-cloud target works anywhere the crate builds.
+glibc 2.34 or newer, each with a hypervisor: the Hypervisor framework on macOS, KVM on Linux. From
+v1.38.1, so is Windows x64 with Windows Hypervisor Platform, after the first-run step [Windows and
+WSL](/docs/introduction/concepts/supported-platforms#windows-and-wsl) names. The cloud target
+works anywhere the crate builds.
 
 ## Create a local machine
 

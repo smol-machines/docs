@@ -38,7 +38,7 @@ from smol import Machine
 
 The SDK bundles the local engine. `Machine.create()` starts it in the application process; there is no daemon or separate `smolvm` installation.
 
-The prebuilt local engine supports Apple Silicon Macs and modern glibc-based Linux on x86_64 or arm64. See [Use SDK in Local](/docs/sdk/with-local) for exact host requirements; use the cloud target from unsupported hosts.
+The prebuilt local engine supports Apple Silicon Macs, modern glibc-based Linux on x86_64 or arm64 and, from v1.38.1 in the Python, Go and Rust packages, Windows x64 with Windows Hypervisor Platform. See [Use SDK in Local](/docs/sdk/with-local) for exact host requirements; use the cloud target from unsupported hosts.
 
 Python's `Machine` API is synchronous. Using it as a context manager deletes the machine on exit.
 
@@ -96,7 +96,7 @@ Guest networking is disabled by default. The examples above turn it on because `
 
 ## Go
 
-The Go module is `github.com/smol-machines/smol/sdk/go` and needs Go 1.25 or newer; local machines on Linux need glibc 2.34 or later. On its first local machine it downloads the runtime released with its own version, about 50 MB, and caches it, so later runs start offline.
+The Go module is `github.com/smol-machines/smol/sdk/go` and needs Go 1.25 or newer; local machines on Linux need glibc 2.34 or later, and from v1.38.1 local machines also run on Windows x64 with Windows Hypervisor Platform, after the first-run step [Windows and WSL](/docs/introduction/concepts/supported-platforms#windows-and-wsl) names. On its first local machine it downloads the runtime released with its own version, about 50 MB, and caches it, so later runs start offline.
 
 ```bash
 go get github.com/smol-machines/smol/sdk/go
@@ -121,8 +121,8 @@ To run the same code on smol cloud, give the config an `Image` and pass `&smol.C
 
 ## Complete examples
 
-- [TypeScript local machine](https://github.com/smol-machines/smol/blob/v1.37.4/sdk/node/examples/basic.ts)
-- [TypeScript cloud machine](https://github.com/smol-machines/smol/blob/v1.37.4/sdk/node/examples/cloud.ts)
-- [Python cloud machine](https://github.com/smol-machines/smol/blob/v1.37.4/sdk/python/examples/cloud.py)
+- [TypeScript local machine](https://github.com/smol-machines/smol/blob/v1.38.1/sdk/node/examples/basic.ts)
+- [TypeScript cloud machine](https://github.com/smol-machines/smol/blob/v1.38.1/sdk/node/examples/cloud.ts)
+- [Python cloud machine](https://github.com/smol-machines/smol/blob/v1.38.1/sdk/python/examples/cloud.py)
 
 See [Machine API](/docs/sdk/machine-api) for the released methods and configuration types.

@@ -48,6 +48,7 @@ started with.
 |---|---|
 | `--cache-disk-dir DIR` | Directory of cache disk bases the API may attach, named by file name in `cacheDisk` on create and never by path. `POST /api/v1/machines/:name/cache-disk/publish` writes a stopped machine's cache, base and writes together, into it as a new base under a new name. Unset, the API refuses cache disks |
 | `--cache-disk-max-gb GiB` | Most the bases in `--cache-disk-dir`, which it requires, may hold: past it the least recently used unattached bases are removed and fetched again when needed. Half that directory's filesystem by default, and a tenth of the filesystem is always kept free |
+| `--insecure-no-auth` | From v1.38.0, serve a `--listen` address that is not loopback with no authentication, which is otherwise refused unless mutual TLS is configured; the server prints a warning at every start |
 | `--allow-nested-virt` | Permit machines created with `nestedVirt`. Off by default, because it exposes the host kernel's nested virtualization to the guest; turning it off again also stops existing nested machines from starting |
 | `--egress-watchlist PATH` | Record guest traffic to destinations named in a file of `<label> dns-sha256:<hex>` or `<label> ip-sha256:<hex>` lines, and block it on a line that ends in `block`: a matching lookup is answered as nonexistent and a matching connection is dropped. Matches come back as `egressSignals` on the machine, the file is re-read when it changes, and it applies to virtio-net machines. A TLS server name is matched like a DNS name, and a stratum login is recorded as the signal `stratum` |
 | `--shutdown-grace SECS` | Seconds in-flight requests get once the server stops accepting connections, five by default and capped at 3600. Connections are refused for the whole grace, so to restart without cutting off a long `exec`, wait for `GET /inflight` on the loopback door to report nothing in flight |
@@ -68,7 +69,7 @@ started with.
 | Method | Path | Operation |
 |---|---|---|
 | `POST` | `/api/v1/machines` | Create a machine |
-| `GET` | `/api/v1/machines` | List machines |
+| `GET` | `/api/v1/machines` | List machines. A machine whose guest agent does not answer is listed as `unreachable`; from v1.38.0 one 4 second bound covers the whole probe, connection included, so a slow guest cannot hold up the list |
 | `GET` | `/api/v1/machines/:name` | Get one machine |
 | `POST` | `/api/v1/machines/:name/start` | Start a machine |
 | `POST` | `/api/v1/machines/:name/stop` | Stop a machine |
@@ -86,7 +87,8 @@ started with.
 | `PUT` | `/api/v1/machines/:name/credential-values` | Supply the values for a machine's credential bindings as `{"values": {"<binding>": "<value>"}}`, `204`; a running machine uses them at once, and a name with no binding answers `400`, as does a value longer than 8192 bytes from v1.37.0 |
 | `PUT` | `/api/v1/machines/:name/credential-bindings` | Replace a machine's credential bindings with the whole set, as `{"credentials": [{"name": "gh", "environment_variable": "GH_TOKEN", "allowed_hosts": ["api.github.com"]}]}`, and answer `{"bindings", "live", "atNextStart"}`. A running machine that started with bindings uses them from its next request (`live`); one running that started without bindings (`atNextStart`), or a stopped one (both `false`), from its next start. A running machine that smolvm v1.34 to v1.36 booted with bindings answers `409` when a server from v1.37.0 or later changes them: the bindings are saved and apply from its next start. From v1.37.0 a change that adds a binding to a machine whose networking is off answers `400`. Supply a new binding's value with `credential-values`. On an `atNextStart` machine that route answers `409` but keeps the value for that start, and every HTTPS request from a command started after the change fails its certificate check until it restarts, to a host with no binding too, so stop and start it right away |
 | `PUT` | `/api/v1/machines/:name/env` | From v1.37.0, replace a machine's environment with the whole set, as `{"env": {"NAME": "value"}}`, so a variable left out is removed. A running machine gives it to commands started from then on, a stopped one at its next start. A name must be ASCII letters, digits and `_`, start with a letter or `_`, and be at most 256 bytes; any other answers `400` |
-| `DELETE` | `/api/v1/machines/:name` | Delete a machine |
+| `PUT` | `/api/v1/machines/:name/extra-ca-roots` | From v1.38.0, replace a stopped machine's extra CA roots, as `{"extraCaRoots": "<PEM certificates>"}`, or remove them with `null`, from its next start. The PEM text itself, never a path on the server, at most 2 MiB; a private key or text with no certificate answers `400`, and a running or paused machine `409`. A create body takes the same `extraCaRoots` |
+| `DELETE` | `/api/v1/machines/:name` | Delete a machine. From v1.38.0, `?force=true` does not wait on a running guest: its staged mounts get 30 seconds to copy back, and later changes are lost, then it is ended without its shutdown handshake |
 | `PUT` | `/api/v1/machines/:name/ports` | Replace a machine's published ports with the whole set, as `{"ports": [{"host": 8080, "guest": 80}]}`; an empty list removes them all. TCP changes apply live while it runs; a UDP change on a running machine answers `409`, and so does a taken host port, with `PORT_IN_USE` |
 | `GET`, `POST`, `DELETE` | `/api/v1/machines/:name/mounts` | List, add or remove host directories mounted into a running machine; `POST` takes `source`, `target` and `readonly`, `DELETE` takes `?target=`, and a stopped machine answers `409` |
 | `POST` | `/api/v1/machines/:name/exec` | Execute a command |
@@ -95,7 +97,7 @@ started with.
 | `GET`, `DELETE` | `/api/v1/machines/:name/execs/:exec` | Read a session's output after `?after=`, or end it |
 | `POST` | `/api/v1/machines/:name/execs/:exec/stdin`, `/resize` | Send numbered stdin frames, or resize its terminal |
 | `PUT` | `/api/v1/machines/:name/files/*path` | Upload a file: up to 1 GiB with a `Content-Length`, 100 MiB without, `413` beyond. `?uid=`, `?gid=` and `?mode=` (octal) set its owner and permissions; with no owner it belongs to the workload's user |
-| `GET` | `/api/v1/machines/:name/files/*path` | Download a file |
+| `GET` | `/api/v1/machines/:name/files/*path` | Download a file. From v1.38.0 it streams as the guest sends it, with no `Content-Length`, and a guest error after the first bytes cuts the response short, so check the length you received |
 | `GET` | `/api/v1/machines/:name/logs` | Stream logs over SSE |
 | `POST` | `/api/v1/machines/:name/images/pull` | Pull an OCI image |
 | `POST` | `/api/v1/pools` | Create a warm pool of branched workers from a branchable source |
@@ -112,7 +114,7 @@ curl -X POST http://127.0.0.1:8080/api/v1/machines/dev/egress \
   -H 'content-type: application/json' -d '{"allowHosts": ["pypi.org"]}'
 ```
 
-Its body takes `allowHosts`, `allowHostPatterns`, `allowCidrs`, `allowUdp`, `removeAllowHosts`, `removeAllowCidrs`, `removeAllowUdp`, `outboundLocalhostOnly`, `resetAllowList` and `allowAll`, and refuses any other field with `422`. `allowAll` permits a removal or reset that leaves no entry. A stopped machine takes any change from its next start. A running machine takes, from its next connection or lookup, any change that keeps an allow list in force; one that lifts the list, or gives one to a machine running without one, answers `409` until the machine is stopped. A request that names no change, such as an empty body or `allowAll` alone, answers `400` `request contains no egress changes`. A host that `machine create --allow-host` added also put its resolved addresses in the allowed CIDRs, and removing the host leaves them; take them out with `removeAllowCidrs`. A host added through this route is kept as a name only. `resetAllowList` with the entries to keep leaves exactly those.
+Its body takes `allowHosts`, `allowHostPatterns`, `allowCidrs`, `allowUdp`, `removeAllowHosts`, `removeAllowCidrs`, `removeAllowUdp`, `outboundLocalhostOnly`, `resetAllowList` and `allowAll`, and refuses any other field with `422`. `allowAll` permits a removal or reset that leaves no entry. A stopped machine takes any change from its next start. A running machine takes, from its next connection or lookup, any change that keeps an allow list in force; one that lifts the list, or gives one to a machine running without one, answers `409` until the machine is stopped. A request that names no change, such as an empty body or `allowAll` alone, answers `400` `request contains no egress changes`. A host added through this route, or by `machine create --allow-host` from v1.38.0, is kept as a name only, so removing it closes its addresses too. A machine that `machine create --allow-host` made before v1.38.0 also holds the addresses the name resolved to then, in the allowed CIDRs, and removing the host leaves them; take them out with `removeAllowCidrs`. `resetAllowList` with the entries to keep leaves exactly those.
 
 An exec session belongs to the machine rather than the connection that started it, so a client can drop off and read the rest later. Choose its `execId`, 8 to 64 of `A-Z`, `a-z`, `0-9`, `_` and `-`, before the first try, and a retried start finds the session the first one made instead of running the command twice. Read output with `?after=` set to the last answer's `next` until `done`, then `DELETE` it. `smolvm serve openapi` gives the frame format.
 
@@ -170,6 +172,14 @@ Do not confuse the package names:
 ## Security and deployment boundary
 
 Without mutual TLS (`SMOLVM_SERVE_TLS_CERT`, `_KEY`, `_CLIENT_CA`) the local server has no authentication. Bind it to loopback or a protected Unix socket. Do not expose port 8080 to an untrusted network.
+
+From v1.38.0, `serve start` refuses a `--listen` address that is not loopback, such as `0.0.0.0`, `[::]` or a LAN address, before it binds anything, unless mutual TLS is configured or `--insecure-no-auth` is passed:
+
+```text
+Error: config operation failed: serve listen address: refusing to serve the API on 0.0.0.0:8080 without authentication: it is not a loopback address, and anyone who reaches it could create machines and run commands in them. Configure mutual TLS by setting SMOLVM_SERVE_TLS_CERT, SMOLVM_SERVE_TLS_KEY and SMOLVM_SERVE_TLS_CLIENT_CA, or pass --insecure-no-auth to serve it unauthenticated anyway. For local use, listen on the default Unix socket or 127.0.0.1
+```
+
+`127.0.0.0/8` and `::1` count as loopback.
 
 If another host or user must reach the API, place it behind an authenticated, encrypted proxy and enforce host-level account isolation. Anyone who can call the API can ask the runtime to create machines and execute workloads with the capabilities granted to the server process.
 

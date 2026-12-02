@@ -556,6 +556,19 @@ On a stopped machine it also takes `--remove-volume HOST:GUEST`, `--no-gpu`,
 `--overlay` to grow the disks of a machine that has started at least once; on one that never
 started they fail with `open disk: No such file or directory`.
 
+From v1.38.0 it also replaces the workload command of a stopped machine, from its next start. The
+command goes after `--`, and a command without it is refused rather than guessed at:
+
+```bash
+smolvm machine update --name dev -- python -m http.server 8000
+```
+
+From v1.38.0 it changes the private ranges a stopped machine reopens under `--block-private`, from
+its next start. `--allow-private CIDR` reopens another, and turns the block on for a machine
+created without it; `--remove-allow-private CIDR` closes one again, written as it was added; and
+`--reset-allow-private` keeps only this update's `--allow-private` ranges, so with none it closes
+them all and keeps the block.
+
 It also edits the egress policy, which is otherwise fixed at create time. `--allow-host`,
 `--allow-host-pattern`, `--allow-cidr`, `--allow-udp` and `--outbound-localhost-only` add to the
 policy, and `--remove-allow-host`, `--remove-allow-cidr` and `--remove-allow-udp` take entries back out; `--net` and `--no-net` turn
@@ -575,10 +588,14 @@ keeps one in force applies at once, from the machine's next connection or DNS lo
 command reports `running; applies now`. A removed name's addresses are refused at once, including
 when the new list names no host at all. That covers hosts, patterns, CIDRs, UDP allows,
 `--outbound-localhost-only` and `--reset-allow-list` with the entries to keep. A change that would lift the list, or give one to a running
-machine that has none, is refused until the machine is stopped. Removing a host leaves allowed the
-addresses `machine create` resolved it to; take those out with `--remove-allow-cidr`, or replace
-the whole list with `--reset-allow-list` and the entries to keep, which leaves exactly those. `machine
-status --json` and `machine ls --json` show the list as `allowed_hosts` and `allowed_cidrs`.
+machine that has none, is refused until the machine is stopped. From v1.38.0 `machine create
+--allow-host` keeps the name only, and `machine start` resolves it again, so removing the host
+closes its addresses too. A machine created by an earlier release also holds the addresses its
+create resolved the name to, which look like `--allow-cidr` entries and stay allowed after the
+name goes; take those out with `--remove-allow-cidr`, or replace the whole list with
+`--reset-allow-list` and the entries to keep, which leaves exactly those. Removing the last host or
+CIDR is refused, since it would allow every host: pass `--net` to mean that. `machine status
+--json` and `machine ls --json` show the list as `allowed_hosts` and `allowed_cidrs`.
 
 Published TCP ports change the same way: on any running machine, including one on the default
 backend or with no networking, `-p` and `--remove-port` apply at once and the command reports `running; applies now`. A removed port stops accepting while
@@ -706,7 +723,9 @@ Each member gets a `100.96.N.2` address when it starts, which can change after a
 so read it rather than hardcoding it. Names do not resolve: `app` reaches `db` by its address
 only. Each network leases addresses from its own pool, so two networks can hand out the same one.
 `--network` implies `--net`, needs the virtio-net backend, and cannot be combined with
-`--guest-subnet`.
+`--guest-subnet`. From v1.38.0 a `--deny-cidr` covering a member's address wins over membership:
+the machine's packets to that member are dropped and recorded as egress denials, which
+`machine egress-events` lists.
 
 ### Moving the guest off the default range
 
@@ -769,17 +788,18 @@ egress: egress policy (--allow-cidr/--allow-host/--outbound-localhost-only/--blo
 | `--image`, `-I` | OCI image, local image archive, stdin archive (`-`), or unpacked rootfs. A reference may carry a tag and a digest together, `alpine:3.20@sha256:...`, which pins the bytes while keeping the tag readable |
 | `--name`, `-n` | Machine name |
 | `--net` | Enable networking |
-| `--allow-host` | Allow egress to a hostname and its subdomains |
+| `--allow-host` | Allow egress to a hostname and its subdomains. From v1.38.0 a name never opens the host itself: an answer in loopback, `0.0.0.0/8` or link-local is dropped, and a name with no other answer, such as `localhost`, is refused, so reach the host's loopback with `--allow-cidr` |
 | `--allow-host-pattern` | Allow egress to an exact hostname, or to the subdomains of `*.domain`; any other pattern is refused |
 | `--allow-cidr` | Allow egress to a CIDR |
 | `--allow-udp` | Allow UDP to a CIDR, optionally on one port or a range, as `CIDR[:PORT[-END]]`; a `--deny-cidr` still wins; implies `--net` |
-| `--block-private` | Keep the public internet open and block private, internal and link-local destinations, cloud metadata and the host's loopback; implies `--net` |
-| `--allow-private` | Reopen one private CIDR under `--block-private`, which it implies; cloud metadata stays blocked |
+| `--block-private` | Keep the public internet open and block private, internal and link-local destinations, cloud metadata and the host's loopback, and from v1.38.2 every address the host itself holds, such as a public IPv6 or a VPN address; implies `--net` |
+| `--allow-private` | Reopen one private CIDR under `--block-private`, which it implies; cloud metadata stays blocked. From v1.38.0 also on `machine update`, with `--remove-allow-private` and `--reset-allow-private` |
 | `--allow-host-loopback` | On `machine run` only: let a machine on the default `tsi` backend reach services on the host's own `127.0.0.1` and `::1`, which `tsi` keeps closed. A `virtio-net` machine reaches them by default through `host.smolvm.internal`, as [Isolation, networking and credentials](/docs/introduction/concepts/isolation-networking-credentials#networking) describes with how to close it; cloud metadata stays blocked; implies `--net` |
 | `--deny-cidr` | Refuse egress to a CIDR before any allow is checked, so it wins over every allow list; on `machine run` and `machine create`, not `update`; implies `--net` |
 | `--dns` | Resolve guest names through this resolver IP instead of the host's own; implies `--net` |
 | `--dns-option` | Add a resolver option to the guest's `resolv.conf`, such as `timeout:1`; repeatable, written in order as one `options` line. musl images such as Alpine honor only `ndots`, `timeout` and `attempts` |
 | `--credential` | Bind a credential as `NAME=ENV_VAR@HOST[,HOST...][:body][:set-header=HEADER]`: the guest gets a placeholder in `ENV_VAR`; the host substitutes the real value only on HTTPS requests to the listed hosts, which may be wildcards such as `*.example.com`. `:body` also substitutes it in a form-encoded request body, for OAuth tokens, and `:set-header` sets that header to the whole value, in either order. Refused on an ephemeral run of a `.smolmachine`; create a machine from it instead |
+| `--extra-ca-roots` | From v1.38.0, on `machine run`, `machine create` and `machine update`: trust the CA certificates in a PEM file for this machine only, in its guest CA bundle and its credential interceptor; repeatable. On `machine update` it replaces the machine's roots with the files named, so name every CA to keep, and `--remove-extra-ca-roots` takes them all out. See [Isolation, networking and credentials](/docs/introduction/concepts/isolation-networking-credentials#networking) |
 | `--cpus` | vCPU count |
 | `--mem` | Guest memory in MiB |
 | `--shm-size` | Size of `/dev/shm`, such as `512m`, `2g` or `25%`; half the guest memory by default. Also on `machine update` |

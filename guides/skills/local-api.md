@@ -892,6 +892,13 @@ auth. Loopback TCP is reachable by other local users. A Unix socket is the safer
 binds it in a private temporary directory, sets mode `0600`, then publishes it at the requested
 path before accepting connections. Run the server and its API clients as the same user.
 
+**From v1.38.0 a network address needs mutual TLS or an explicit opt-in.** A `--listen` that is
+not loopback (`0.0.0.0`, `[::]`, a LAN or public IP) is refused before anything binds:
+`refusing to serve the API on 0.0.0.0:8080 without authentication`. Set the three
+`SMOLVM_SERVE_TLS_*` variables below, or pass `--insecure-no-auth` to serve it unauthenticated
+anyway, which prints a warning at every start. Before v1.38.0, `0.0.0.0` only warned and served the
+full API to the network.
+
 **Mutual TLS is configured from the environment, not by a flag.** With `SMOLVM_SERVE_TLS_CERT`,
 `SMOLVM_SERVE_TLS_KEY` and `SMOLVM_SERVE_TLS_CLIENT_CA` set, measured on macOS arm64 on v1.22.2: a
 client with no certificate was refused during the handshake, one signed by the client CA got

@@ -16,7 +16,11 @@ The prebuilt local SDK supports:
 
 Common supported Linux distributions include Ubuntu 22.04+, Debian 12+, RHEL 9, and Amazon Linux 2023.
 
-The local SDK is not currently prebuilt for Intel Macs, native Windows, or Linux systems using glibc earlier than 2.34. Use the [cloud target](/docs/sdk/with-cloud) from those hosts.
+From v1.38.1, the Python package, the Go module and the Rust crate also run local machines on Windows x64 with Windows Hypervisor Platform, after the first-run step [Windows and WSL](/docs/introduction/concepts/supported-platforms#windows-and-wsl) names. Delete each machine explicitly there, such as with Python's context manager or `delete()`, since a machine can outlive a crashed process. A machine from the Rust crate outlives its program on every host until `delete()`.
+
+On Linux, the v1.38.1 Python wheel is built for glibc 2.28 (tagged `manylinux_2_28`), but its `local_availability()` answers `UNSUPPORTED_PLATFORM` below glibc 2.34. The Go module needs glibc 2.34, and the Rust crate is documented for it. The npm package is at 1.37.3, which needs glibc 2.34 and has no Windows build.
+
+The local SDK does not run on Intel Macs and is not supported on Linux with glibc earlier than 2.34. Use the [cloud target](/docs/sdk/with-cloud) from those hosts, and from Windows with Node.
 
 `Machine.localAvailability()` (`smol.local_availability()` in Python, `smol.CheckLocal()` in Go) says whether this host can run local machines without booting one, and returns the error code a failing `create()` would give.
 

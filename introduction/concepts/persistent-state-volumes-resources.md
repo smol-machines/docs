@@ -65,6 +65,12 @@ the copy does not have is deleted, including one added on the host after the mac
 a host edit made in the meantime is overwritten. A branch of the machine keeps its own working
 copies and never copies them back.
 
+From smolvm v1.38.2 the copy back refuses a symbolic link the guest made that points outside the
+mount, by an absolute target or one that climbs out with `..`, before it touches the host
+directory. `machine sync`, a graceful `machine stop` and the end of a `machine run` then fail with
+`symlink 'NAME' points outside the mount`, and the machine keeps running until the link is removed or made relative to a path inside
+the mount; a relative link that stays inside is copied back as a link.
+
 Use `:staged` for the work the round-trip cost hurts most, a dependency install
 or a build, and a plain mount when the host side has to stay live.
 
