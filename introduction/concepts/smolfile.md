@@ -182,7 +182,7 @@ init-layer cache, and is unaffected.
 
 ## Network policy
 
-`[network]` narrows outbound access. Each field implies networking when it is set.
+`[network]` narrows outbound access. Each field but `extra_ca_roots` implies networking when it is set.
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -193,6 +193,7 @@ init-layer cache, and is unaffected.
 | `allow_host_patterns` | string array | Exact hostnames, or `*.domain` for subdomains only. |
 | `allow_udp` | string array | UDP destinations as `CIDR[:PORT[-END]]`. |
 | `deny_cidrs` | string array | CIDR ranges refused before any allow is checked, so a deny wins over every allow list. |
+| `extra_ca_roots` | string array | From smolvm v1.38.0, PEM files of CA certificates, relative to the Smolfile, that the machine's guest CA bundle and credential interceptor trust. Read at create, never packed, and does not turn networking on. |
 
 ```toml
 net = true

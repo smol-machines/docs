@@ -173,6 +173,14 @@ Full detail in `references/traps.md`.
 - **The machine's CA is the only one the guest trusts for the bound host.** curl, Python, Node,
   Deno and Git pick it up from the variables smolvm sets; a client with its own trust store needs
   `/run/smol/credentials/ca.pem` added.
+- **A bound host on a private CA needs that CA as an extra root.** The interceptor checks the bound
+  host's certificate against public roots and the host's own store, so a host whose CA is neither
+  answers `502`. From v1.38.0 the body names the cause: `smolvm credentials: upstream request
+  failed: the upstream certificate was refused (invalid peer certificate: UnknownIssuer); if the
+  host uses a private CA, add it to the machine's extra CA roots`; earlier releases end at
+  `upstream request failed`. From v1.38.0, `--extra-ca-roots CA.pem` on `machine create`, or on
+  `machine update` while it is stopped, makes the same request go through from the next start.
+  On `machine update` it replaces the machine's roots, so name every CA it should keep.
 
 ## Security defaults, and why they are the defaults
 
