@@ -723,7 +723,9 @@ Each member gets a `100.96.N.2` address when it starts, which can change after a
 so read it rather than hardcoding it. Names do not resolve: `app` reaches `db` by its address
 only. Each network leases addresses from its own pool, so two networks can hand out the same one.
 `--network` implies `--net`, needs the virtio-net backend, and cannot be combined with
-`--guest-subnet`.
+`--guest-subnet`. From v1.38.0 a `--deny-cidr` covering a member's address wins over membership:
+the machine's packets to that member are dropped and recorded as egress denials, which
+`machine egress-events` lists.
 
 ### Moving the guest off the default range
 
@@ -786,11 +788,11 @@ egress: egress policy (--allow-cidr/--allow-host/--outbound-localhost-only/--blo
 | `--image`, `-I` | OCI image, local image archive, stdin archive (`-`), or unpacked rootfs. A reference may carry a tag and a digest together, `alpine:3.20@sha256:...`, which pins the bytes while keeping the tag readable |
 | `--name`, `-n` | Machine name |
 | `--net` | Enable networking |
-| `--allow-host` | Allow egress to a hostname and its subdomains |
+| `--allow-host` | Allow egress to a hostname and its subdomains. From v1.38.0 a name never opens the host itself: an answer in loopback, `0.0.0.0/8` or link-local is dropped, and a name with no other answer, such as `localhost`, is refused, so reach the host's loopback with `--allow-cidr` |
 | `--allow-host-pattern` | Allow egress to an exact hostname, or to the subdomains of `*.domain`; any other pattern is refused |
 | `--allow-cidr` | Allow egress to a CIDR |
 | `--allow-udp` | Allow UDP to a CIDR, optionally on one port or a range, as `CIDR[:PORT[-END]]`; a `--deny-cidr` still wins; implies `--net` |
-| `--block-private` | Keep the public internet open and block private, internal and link-local destinations, cloud metadata and the host's loopback; implies `--net` |
+| `--block-private` | Keep the public internet open and block private, internal and link-local destinations, cloud metadata and the host's loopback, and from v1.38.2 every address the host itself holds, such as a public IPv6 or a VPN address; implies `--net` |
 | `--allow-private` | Reopen one private CIDR under `--block-private`, which it implies; cloud metadata stays blocked. From v1.38.0 also on `machine update`, with `--remove-allow-private` and `--reset-allow-private` |
 | `--allow-host-loopback` | On `machine run` only: let a machine on the default `tsi` backend reach services on the host's own `127.0.0.1` and `::1`, which `tsi` keeps closed. A `virtio-net` machine reaches them by default through `host.smolvm.internal`, as [Isolation, networking and credentials](/docs/introduction/concepts/isolation-networking-credentials#networking) describes with how to close it; cloud metadata stays blocked; implies `--net` |
 | `--deny-cidr` | Refuse egress to a CIDR before any allow is checked, so it wins over every allow list; on `machine run` and `machine create`, not `update`; implies `--net` |
