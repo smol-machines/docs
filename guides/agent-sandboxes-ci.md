@@ -87,13 +87,16 @@ on the host and attachments. See the [checkpoint reference](/docs/introduction/c
 
 ## Prebuild repeated environments
 
-For an existing project whose Smolfile installs dependencies and includes
-`ci.sh`, create a pack:
+To prebuild dependencies, create a machine from the Smolfile, start it once so its `init` commands run, stop it, then pack it:
 
 ```bash
-smolvm pack create -s Smolfile -o ci-worker
-./ci-worker run -- ./ci.sh
+smolvm machine create --name ci-source -s Smolfile
+smolvm machine start --name ci-source
+smolvm machine stop --name ci-source
+smolvm pack create --from-vm ci-source -o ci-worker
 ```
+
+Run a job with `./ci-worker run -- <command>`. A pack made with `pack create -s Smolfile` takes the image, resources, environment and entrypoint, but does not run the Smolfile's `init` commands.
 
 Packs avoid repeating image pulls and setup. They are cold artifacts and require a compatible host architecture.
 

@@ -65,11 +65,12 @@ smolvm machine exec --name browser -- \
   https://example.com
 ```
 
-Verify the guest renderer:
+Verify the guest renderer, after installing the Vulkan tools, which the example does not:
 
 ```bash
+smolvm machine exec --name browser -- apk add --no-cache vulkan-tools
 smolvm machine exec --name browser -- sh -c \
-  'vulkaninfo --summary 2>/dev/null | grep deviceName'
+  'vulkaninfo --summary | grep deviceName'
 ```
 
 Vulkan acceleration requires a supported host Vulkan stack. Native Windows does not currently support this path. These commands do not provision a GPU in smol cloud.
@@ -110,13 +111,15 @@ Branches stay on the same host and CPU architecture as the source. Use a `.smolm
 
 A machine can run a real desktop and serve it from the host, so the guest needs
 no VNC server, no capture tool, and no compositor-specific screencopy protocol.
-Two environment variables turn it on, and both must be set:
+Two environment variables turn it on, and both must be set. From `examples/desktop` in a smolvm checkout, on an x86_64 host:
 
 ```bash
 SMOLVM_DISPLAY=1280x800 SMOLVM_VNC=127.0.0.1:5900 \
   smolvm machine run --net --gpu --cpus 4 --mem 6144 \
-    --image archlinux:latest -- bash /in/run.sh
+    -v "$PWD:/in" --image archlinux:latest -- bash /in/omarchy.sh
 ```
+
+On an arm64 host, follow the launch steps at the top of `omarchy-aarch64.sh`, which use an Arch Linux ARM image.
 
 `SMOLVM_DISPLAY=WIDTHxHEIGHT` adds a virtio-gpu scanout. Without it, `--gpu`
 gives the guest rendering only: `/dev/dri/card0` is a render node with no
@@ -185,7 +188,8 @@ variables to encode the stream instead:
 
 ```bash
 SMOLVM_DISPLAY=1280x800 SMOLVM_VNC=5900 SMOLVM_VIDEO=1 \
-  smolvm machine run --net --gpu --image archlinux:latest -- bash /in/run.sh
+  smolvm machine run --net --gpu --cpus 4 --mem 6144 \
+    -v "$PWD:/in" --image archlinux:latest -- bash /in/omarchy.sh
 ```
 
 Encoding runs in an external `ffmpeg` process, so smolvm neither links nor

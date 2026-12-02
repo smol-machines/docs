@@ -37,12 +37,12 @@ When separate exec calls use separate mount namespaces, including on the managed
 
 ## Reach the guest daemon from the host
 
-Set `docker_socket = true` in the Smolfile or pass `--docker-socket` when creating the machine. smolvm bridges the guest's `/var/run/docker.sock` over vsock and prints the host socket path when the machine starts.
+Set `docker_socket = true` in the Smolfile or pass `--docker-socket` when creating the machine. smolvm bridges the guest's `/var/run/docker.sock` over vsock to `docker.sock` in the machine's data directory. `machine run --docker-socket` prints that path; for a created machine, `smolvm machine data-dir` gives the directory.
 
-Point a host Docker client at that path:
+Point a host Docker client at it:
 
 ```bash
-DOCKER_HOST=unix:///path/printed/by/smolvm/docker.sock docker ps
+DOCKER_HOST=unix://$(smolvm machine data-dir --name docker)/docker.sock docker ps
 ```
 
 This exposes the Docker daemon running inside the guest. It does not mount the host's Docker socket into the machine.

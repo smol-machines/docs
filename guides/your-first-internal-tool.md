@@ -27,7 +27,7 @@ buttons — plus two files worth knowing about:
   serves on. It lives next to the code, so *how this deploys* is visible and
   reviewable like everything else.
 
-Prefer JavaScript? `smol new tracker --template node`.
+Prefer JavaScript? `smol new tracker --template node` gives the same app as `server.js` on port 3000.
 
 ## 2. Run it on your machine
 
@@ -46,7 +46,7 @@ smol file up
 ```
 
 The first run lists the host folders the machine will see and asks you to approve them; pass
-`--yes` to approve without a terminal. Open [http://localhost:8000](http://localhost:8000). The
+`--yes` to approve without a terminal. Open [http://localhost:8000](http://localhost:8000), or [http://localhost:3000](http://localhost:3000) with the node template. The
 app runs inside its own microVM, an isolated machine with its own filesystem and its own network.
 Nothing is installed on your laptop; the app's database, `tracker.db` (or `tracker.json` with the node template), lands in the project folder.
 
