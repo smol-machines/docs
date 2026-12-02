@@ -95,14 +95,16 @@ The parent's owners and admins act in a sub-organization as its provider. Its ow
 
 | Role | Can |
 |---|---|
-| provider | Create machines, with their network and published ports set in the create request; start, stop, resize and delete them; create and delete volumes; read usage and the activity log. Signed in, also read the member list, invite and remove people, change roles, and create and revoke keys |
+| provider | Create machines; start, stop, resize and delete them; change their network, published ports and credential bindings; store, list and delete credentials, whose values it cannot read back; create and delete volumes; read usage and the activity log. Signed in, also read the member list, invite and remove people, change roles, and create and revoke keys |
 | `admin` | Run machines and change them after create, store and bind credentials, read usage, invite and remove people, change roles, create and revoke keys |
 | `member` | Run machines and change them after create, store and bind credentials, read usage and the member list |
 | `downstream` | Work inside the machines (exec, files, logs and connecting to their ports), export them, capture and restore their checkpoints, read them and, signed in, the member list. It creates a machine only by restoring a checkpoint, and starts one only by working inside it while it is stopped. Not stop or delete machines, change their network or ports, or read usage |
 
-So changing an existing machine's network or ports, making it public, storing a credential and binding it take an `admin` or `member` of the sub-organization, signed in or with a key created for them.
+So making a machine public, and a create that binds a stored credential or mounts a volume, take an `admin` or `member` of the sub-organization, signed in or with a key created for them.
 
-The provider does not reach inside the machines. Exec, files, connecting to a port, machine logs, export, checkpoint capture and restore, snapshots, rollback, changing a machine's network, published ports or credential bindings after create, a create that binds a stored credential, mounts a volume or is public, making a machine public, port links, share links, images from the sub-organization's own registry namespace, storing credentials, registry pull credentials and custom domains are refused to it with `403`.
+The provider does not reach inside the machines. Exec, files, connecting to a port, machine logs, export, checkpoint capture and restore, snapshots, rollback, a create that binds a stored credential, mounts a volume or is public, making a machine public, port links, share links, images from the sub-organization's own registry namespace, registry pull credentials and custom domains are refused to it with `403`.
+
+A provider can still give the machines a key they use and never read. It stores the credential in the sub-organization with `PUT /v1/credentials/{name}`, signed in with the `Smol-Tenant` header set to the sub-organization's id or with a provider key created there, creates the machine without credentials, and binds the credential with `PUT /v1/machines/{id}/credentials` before the machine's first start, as [Credentials the machine never holds](/docs/cloud/lifecycle-storage-networking#credentials-the-machine-never-holds) describes. The value is never returned, to the provider or to anyone else, and the machine sees at most a placeholder, so the sub-organization's people can use the key at the credential's hosts but cannot read it. A new value stored under the same name reaches the running machines bound to it as that section describes. Each of these writes is recorded in the sub-organization's activity log, `GET /v1/audit`.
 
 A provider who is also invited onto the sub-organization's roster holds both roles, signed in and in the keys created for them there, and so reaches inside its machines like anyone with that row. The row shows on the sub-organization's roster.
 
