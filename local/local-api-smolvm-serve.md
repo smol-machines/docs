@@ -48,6 +48,7 @@ started with.
 |---|---|
 | `--cache-disk-dir DIR` | Directory of cache disk bases the API may attach, named by file name in `cacheDisk` on create and never by path. `POST /api/v1/machines/:name/cache-disk/publish` writes a stopped machine's cache, base and writes together, into it as a new base under a new name. Unset, the API refuses cache disks |
 | `--cache-disk-max-gb GiB` | Most the bases in `--cache-disk-dir`, which it requires, may hold: past it the least recently used unattached bases are removed and fetched again when needed. Half that directory's filesystem by default, and a tenth of the filesystem is always kept free |
+| `--insecure-no-auth` | From v1.38.0, serve a `--listen` address that is not loopback with no authentication, which is otherwise refused unless mutual TLS is configured; the server prints a warning at every start |
 | `--allow-nested-virt` | Permit machines created with `nestedVirt`. Off by default, because it exposes the host kernel's nested virtualization to the guest; turning it off again also stops existing nested machines from starting |
 | `--egress-watchlist PATH` | Record guest traffic to destinations named in a file of `<label> dns-sha256:<hex>` or `<label> ip-sha256:<hex>` lines, and block it on a line that ends in `block`: a matching lookup is answered as nonexistent and a matching connection is dropped. Matches come back as `egressSignals` on the machine, the file is re-read when it changes, and it applies to virtio-net machines. A TLS server name is matched like a DNS name, and a stratum login is recorded as the signal `stratum` |
 | `--shutdown-grace SECS` | Seconds in-flight requests get once the server stops accepting connections, five by default and capped at 3600. Connections are refused for the whole grace, so to restart without cutting off a long `exec`, wait for `GET /inflight` on the loopback door to report nothing in flight |
@@ -171,6 +172,14 @@ Do not confuse the package names:
 ## Security and deployment boundary
 
 Without mutual TLS (`SMOLVM_SERVE_TLS_CERT`, `_KEY`, `_CLIENT_CA`) the local server has no authentication. Bind it to loopback or a protected Unix socket. Do not expose port 8080 to an untrusted network.
+
+From v1.38.0, `serve start` refuses a `--listen` address that is not loopback, such as `0.0.0.0`, `[::]` or a LAN address, before it binds anything, unless mutual TLS is configured or `--insecure-no-auth` is passed:
+
+```text
+Error: config operation failed: serve listen address: refusing to serve the API on 0.0.0.0:8080 without authentication: it is not a loopback address, and anyone who reaches it could create machines and run commands in them. Configure mutual TLS by setting SMOLVM_SERVE_TLS_CERT, SMOLVM_SERVE_TLS_KEY and SMOLVM_SERVE_TLS_CLIENT_CA, or pass --insecure-no-auth to serve it unauthenticated anyway. For local use, listen on the default Unix socket or 127.0.0.1
+```
+
+`127.0.0.0/8` and `::1` count as loopback.
 
 If another host or user must reach the API, place it behind an authenticated, encrypted proxy and enforce host-level account isolation. Anyone who can call the API can ask the runtime to create machines and execute workloads with the capabilities granted to the server process.
 
