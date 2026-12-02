@@ -575,10 +575,14 @@ keeps one in force applies at once, from the machine's next connection or DNS lo
 command reports `running; applies now`. A removed name's addresses are refused at once, including
 when the new list names no host at all. That covers hosts, patterns, CIDRs, UDP allows,
 `--outbound-localhost-only` and `--reset-allow-list` with the entries to keep. A change that would lift the list, or give one to a running
-machine that has none, is refused until the machine is stopped. Removing a host leaves allowed the
-addresses `machine create` resolved it to; take those out with `--remove-allow-cidr`, or replace
-the whole list with `--reset-allow-list` and the entries to keep, which leaves exactly those. `machine
-status --json` and `machine ls --json` show the list as `allowed_hosts` and `allowed_cidrs`.
+machine that has none, is refused until the machine is stopped. From v1.38.0 `machine create
+--allow-host` keeps the name only, and `machine start` resolves it again, so removing the host
+closes its addresses too. A machine created by an earlier release also holds the addresses its
+create resolved the name to, which look like `--allow-cidr` entries and stay allowed after the
+name goes; take those out with `--remove-allow-cidr`, or replace the whole list with
+`--reset-allow-list` and the entries to keep, which leaves exactly those. Removing the last host or
+CIDR is refused, since it would allow every host: pass `--net` to mean that. `machine status
+--json` and `machine ls --json` show the list as `allowed_hosts` and `allowed_cidrs`.
 
 Published TCP ports change the same way: on any running machine, including one on the default
 backend or with no networking, `-p` and `--remove-port` apply at once and the command reports `running; applies now`. A removed port stops accepting while
