@@ -65,6 +65,7 @@ The SDK is a control surface, not a prerequisite. Installing `smolvm` is enough 
 | Change a running local machine's ports, allow list, mounts, size or credentials | [Change a running machine](/docs/local/machine-lifecycle-cli-reference#change-a-running-machine) |
 | Restrict what a local machine can reach, your computer's loopback included | [Networking](/docs/introduction/concepts/isolation-networking-credentials#networking) |
 | Give a local machine an API key it never holds | [Credential substitution](/docs/introduction/concepts/isolation-networking-credentials#credential-substitution) |
+| Make a local machine trust a private or corporate CA | [Networking](/docs/introduction/concepts/isolation-networking-credentials#networking) |
 | Open ssh, scp or an editor's remote session on a local machine | [Connect over SSH](/docs/local/machine-lifecycle-cli-reference#connect-over-ssh) |
 | Move a local machine to another host as a file | [Checkpoint and restore a running machine](/docs/local/machine-lifecycle-cli-reference#checkpoint-and-restore-a-running-machine) |
 | Move a running local machine to smol cloud | [Move a local machine to the cloud](/docs/cloud/lifecycle-storage-networking#move-a-local-machine-to-the-cloud) |
@@ -73,3 +74,4 @@ The SDK is a control surface, not a prerequisite. Installing `smolvm` is enough 
 | Publish a cloud port and get its URL | [Ingress and published ports](/docs/cloud/lifecycle-storage-networking#ingress-and-published-ports) |
 | Authenticate the CLI and SDKs in CI | [Cloud Quick Start](/docs/cloud) |
 | Run a long command an agent can come back to | [Commands and sessions](/docs/cloud/api-reference#commands-and-sessions) |
+| Give your own product a terminal in a cloud machine | [Interactive terminal](/docs/cloud/api-reference#interactive-terminal) |
