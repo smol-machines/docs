@@ -130,9 +130,12 @@ GET /v1/machines/{id}/exec/interactive   (WebSocket upgrade)
 |---|---|
 | `cmd` | Program to run, as a single path with no arguments. Defaults to `/bin/sh`. `command` is accepted too. |
 | `cols`, `rows` | Initial terminal size. |
-| `access_token` | Your API key, for clients that cannot set an `Authorization` header on a WebSocket, such as browsers. Servers should send the bearer header instead. |
+| `ws_ticket` | A one-time ticket from `POST /v1/auth/ws-ticket`, for clients that cannot set an `Authorization` header on a WebSocket, such as browsers. Servers should send the bearer header instead. |
+| `access_token` | Your API key in the URL, still accepted for the same clients. Prefer `ws_ticket`, which keeps the key out of the URL. |
 
 The key needs the `machine:exec` scope. A stopped machine is started before the terminal opens.
+
+A ticket stands in for the key that minted it. `POST /v1/auth/ws-ticket` with the key in the `Authorization` header answers `{"ticket": "wst_...", "expiresInSeconds": 30}`; the ticket opens one socket within those 30 seconds, with that key's scopes and the account its `Smol-Tenant` header named. A used, unknown or expired ticket answers `401` with the code `bad_ticket`, and an upgrade that sends both a ticket and an `Authorization` header answers `400`. Mint the ticket on your server and hand it to the page, and the key never reaches the browser.
 
 Once connected, frames mean:
 
@@ -157,7 +160,7 @@ url.search = new URLSearchParams({
   cmd: '/bin/bash',
   cols: String(term.cols),
   rows: String(term.rows),
-  access_token: apiKey,
+  ws_ticket: ticket, // minted by your server, used within 30 seconds
 }).toString();
 
 const ws = new WebSocket(url);
@@ -198,7 +201,7 @@ Behavior to plan for:
 - **A connection lasts at most one hour.** Reconnect before then; with `tmux`, reconnecting lands you back where you were.
 - **Quiet sessions are kept alive.** The server pings every 30 seconds, which WebSocket clients answer automatically. A client that stops answering for 90 seconds is treated as gone and its session ends, so a machine is not kept awake by a connection nobody is using.
 - **Several terminals can be open at once.** Each has its own session and does not block the others or `exec` calls.
-- **Treat a key in a browser as visible.** Anyone who can read the page can read an `access_token`, and query strings can appear in proxy logs. Give the page a key of its own, created in the console with only the `machine:exec` scope and a short expiry, and revoke it when the session ends.
+- **Treat a key in a browser as visible.** Anyone who can read the page can read a key it holds, and query strings can appear in proxy logs, which is why a ticket expires and opens one socket. Mint tickets with a key of their own, created in the console with only the `machine:exec` scope, since a ticket carries every scope of the key behind it.
 
 For command output without a terminal, such as an agent running a build, `POST /v1/machines/{id}/exec` with `"stream": true` returns output as Server-Sent Events and is simpler to consume.
 
