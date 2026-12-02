@@ -556,6 +556,19 @@ On a stopped machine it also takes `--remove-volume HOST:GUEST`, `--no-gpu`,
 `--overlay` to grow the disks of a machine that has started at least once; on one that never
 started they fail with `open disk: No such file or directory`.
 
+From v1.38.0 it also replaces the workload command of a stopped machine, from its next start. The
+command goes after `--`, and a command without it is refused rather than guessed at:
+
+```bash
+smolvm machine update --name dev -- python -m http.server 8000
+```
+
+From v1.38.0 it changes the private ranges a stopped machine reopens under `--block-private`, from
+its next start. `--allow-private CIDR` reopens another, and turns the block on for a machine
+created without it; `--remove-allow-private CIDR` closes one again, written as it was added; and
+`--reset-allow-private` keeps only this update's `--allow-private` ranges, so with none it closes
+them all and keeps the block.
+
 It also edits the egress policy, which is otherwise fixed at create time. `--allow-host`,
 `--allow-host-pattern`, `--allow-cidr`, `--allow-udp` and `--outbound-localhost-only` add to the
 policy, and `--remove-allow-host`, `--remove-allow-cidr` and `--remove-allow-udp` take entries back out; `--net` and `--no-net` turn
@@ -778,7 +791,7 @@ egress: egress policy (--allow-cidr/--allow-host/--outbound-localhost-only/--blo
 | `--allow-cidr` | Allow egress to a CIDR |
 | `--allow-udp` | Allow UDP to a CIDR, optionally on one port or a range, as `CIDR[:PORT[-END]]`; a `--deny-cidr` still wins; implies `--net` |
 | `--block-private` | Keep the public internet open and block private, internal and link-local destinations, cloud metadata and the host's loopback; implies `--net` |
-| `--allow-private` | Reopen one private CIDR under `--block-private`, which it implies; cloud metadata stays blocked |
+| `--allow-private` | Reopen one private CIDR under `--block-private`, which it implies; cloud metadata stays blocked. From v1.38.0 also on `machine update`, with `--remove-allow-private` and `--reset-allow-private` |
 | `--allow-host-loopback` | On `machine run` only: let a machine on the default `tsi` backend reach services on the host's own `127.0.0.1` and `::1`, which `tsi` keeps closed. A `virtio-net` machine reaches them by default through `host.smolvm.internal`, as [Isolation, networking and credentials](/docs/introduction/concepts/isolation-networking-credentials#networking) describes with how to close it; cloud metadata stays blocked; implies `--net` |
 | `--deny-cidr` | Refuse egress to a CIDR before any allow is checked, so it wins over every allow list; on `machine run` and `machine create`, not `update`; implies `--net` |
 | `--dns` | Resolve guest names through this resolver IP instead of the host's own; implies `--net` |
