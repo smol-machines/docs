@@ -6,13 +6,12 @@ title: "Teardown: stop everything and remove smolvm's state"
 
 Stops every smolvm machine a session started, removes smolvm's state, and proves the host is clean. Use after any smolvm session; when a machine seems to have survived a Ctrl-C or a crash; when disk space has disappeared; when uninstalling smolvm; when tearing down the Kubernetes runtime from a node; or when a borrowed or shared host has to be handed back with nothing left behind. Also use it as the cleanup step for other smolvm work, because the obvious assertions here give false results. Do not use it to delete machines another session created: it removes only what a script recorded under its own name prefix.
 
-Verified on **smolvm v1.34.0** on macOS arm64 and Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64,
-2026-09-24. This packet exists on its own because **the obvious cleanup steps fail here**: the
+Verified on **smolvm v1.38.2** on macOS arm64, 2026-12-02, on **v1.34.0** on Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24; on Linux aarch64 v1.38.2 passed only in part, since `verify-clean.sh` stayed dirty until a separate `machine delete --force` (see "Re-verified on v1.38.2"). This packet exists on its own because **the obvious cleanup steps fail here**: the
 obvious assertion gives a false failure, the obvious reaper matches the wrong process or nothing
 at all, and killing a wrapper around a run does not stop its machine. Anything that starts machines
 needs this more than it needs any single feature.
 The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
+on Linux aarch64 on v1.38.2 on 2026-12-02, in part.
 
 The cleanup scripts of credentials, dev-env, docker-in-machine, gpu-cuda and install are this
 packet's `scripts/cleanup.sh` with the `PACKET=` line changed; branch-and-checkpoint, local-api, pack
@@ -146,7 +145,9 @@ And one false alarm: **`ls ~/.cache/smolvm/vms/ | wc -l` is not a leak check.** 
 `machine create --from` or a checkpoint restore, `_shared` lives there: the shared pack store. Both
 scripts exclude it. An `--oci-cache` bake goes to `init-layers/` beside `vms/` and to the pack
 cache. The opposite case is real residue: **a boot that timed out leaves its VM directory**,
-`verify-clean.sh` reports `vm_dirs=FAIL`, and running `smolvm serve start` once reclaims it. And
+`verify-clean.sh` reports `vm_dirs=FAIL`, and running `smolvm serve start` once reclaims it; on
+Linux on v1.38.2 an ephemeral run whose CLI was killed stays `stopped (eph)` after that, and
+`machine delete --name <it> --force` removes it. And
 one cache that is sensitive: **on macOS smolvm keeps a clone of the last restored checkpoint**,
 memory included, in `vms/_restore-base`, after every machine and checkpoint is gone.
 `verify-clean.sh` reports it as `restore_base=present` rather than as a leak; remove it with
@@ -181,14 +182,15 @@ session's; delete it by name with `--force`.
 
 ## Platform arms
 
-- **macOS arm64**: the scripts were run here on v1.34.0. **Linux aarch64**: on v1.18.2, and once
-  on v1.22.2.
+- **macOS arm64**: the scripts were run here on v1.38.2. **Linux aarch64**: on v1.18.2, once on
+  v1.22.2, and on v1.38.2 in part.
 - **Linux x86_64**: the scripts ran on v1.34.0, twice, on an NVIDIA A10 cloud host.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-11-09 against v1.34.0** on
-  Windows 11 Home build 10.0.26200 UBR 9711 as the cleanup after runs that had created
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
+  Windows 11 Home build 10.0.26300 UBR 9974 as the cleanup after runs that had created
   machines, packs and bakes, after which the profile matched its listing from before them. The
-  scripts are bash and do not run there. State cannot be relocated there, and one set of runs left
-  30 GB in `%LOCALAPPDATA%\smolvm`.
+  scripts are bash and do not run there. On v1.38.2 `SMOLVM_DATA_DIR` moved the state
+  ([smolvm#2432](https://github.com/smol-machines/smolvm/issues/2432));
+  without it two passes of runs left 63 GB apparent in `%LOCALAPPDATA%\smolvm`.
 - **Kubernetes nodes**: `references/kubernetes.md`. The sweep was verified on Ubuntu 22.04 x86_64
   with k3s on v1.14.2, not re-run since; the lines for the `RuntimeClass`, the node label and the
   drop-in are read from the repository's k3s scripts at v1.22.2 and were not run.
@@ -214,6 +216,22 @@ vm_process=89092 config=/tmp/u23/Library/Caches/smolvm/vms/ea8c396d10b0f0b9/boot
 $HOME/.smolvm` against the real installation beside the isolated one:
 `protected_untouched_since_2026-10-04:<dir>=ok` for each `--protected` directory, and
 `result=clean`.
+
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). On macOS: an orphaned CLI and its VM,
+left by killing a wrapper, were found by `cleanup.sh` and killed by `--reap`, and `verify-clean.sh`
+said `result=clean`. `--protected` gave `ok` for the real installation's three directories. After
+`--uninstall`, `find` listed `Library/Caches/smolvm-image-archives` (21 MB) and the packets' own
+`.local/state/smolvm-skills`. With the reaper as it was on v1.34.0, which matched only `_boot-vm`,
+the first pass found the CLI and not its VM, and `verify-clean.sh` said `machines=FAIL` and
+`vm_dirs=FAIL` until `smolvm serve start` ran once. On Linux `--reap` killed the orphaned VM, and
+the run's ephemeral record stayed: `verify-clean.sh` said `machines=FAIL` and `vm_dirs=FAIL` before
+and after one `smolvm serve start`, which left it `stopped (eph)`, and `machine delete --name <it>
+--force` removed it in a repeat run. `--protected` gave `ok` for the box's real directories, and
+`--uninstall` left the same two paths.
 
 ## Re-verified on v1.34.0
 
@@ -321,7 +339,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.34.0"
+VERIFIED_VERSION="1.38.2"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 note() { printf 'note=%s\n' "$1"; }
@@ -396,7 +414,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. The Windows removal sequence is references/windows.md, run there by hand on v1.22.2."
+        note "this script covers macOS and Linux. The Windows removal sequence is references/windows.md, run there by hand on v1.38.2."
         exit_now=1
         ;;
 esac
@@ -536,6 +554,7 @@ list_vm_processes() {
             printf '%s\n' "$procs" | while read -r pid ppid rest; do
                 case "$rest" in "$SMOLVM_PREFIX"/smolvm-bin*) ;; *) continue ;; esac
                 case "$rest" in
+                    *" _boot-vm-owned "*) cfg="${rest#* _boot-vm-owned }"; printf '%s %s\n' "$pid" "${cfg% *}"; continue ;;
                     *" _boot-vm "*) printf '%s %s\n' "$pid" "${rest#* _boot-vm }"; continue ;;
                 esac
                 # An orphan counts only if it is a run; a fork has its parent's command line.
@@ -705,6 +724,7 @@ list_vm_processes() {
             printf '%s\n' "$procs" | while read -r pid ppid rest; do
                 case "$rest" in "$SMOLVM_PREFIX"/smolvm-bin*) ;; *) continue ;; esac
                 case "$rest" in
+                    *" _boot-vm-owned "*) cfg="${rest#* _boot-vm-owned }"; printf '%s %s\n' "$pid" "${cfg% *}"; continue ;;
                     *" _boot-vm "*) printf '%s %s\n' "$pid" "${rest#* _boot-vm }"; continue ;;
                 esac
                 # An orphan counts only if it is a run; a fork has its parent's command line.
@@ -747,7 +767,7 @@ if [ -d "$cache_dir/vms/_restore-base" ]; then
 fi
 check vm_dirs "$left" 0
 if [ "$left" != 0 ]; then
-    printf 'note=a boot that timed out or was killed leaves its VM directory; run smolvm serve start once to reclaim it, then check again\n'
+    printf 'note=a boot that timed out or was killed leaves its VM directory; run smolvm serve start once to reclaim it, then check again. A machine still listed as stopped (eph) after that goes with smolvm machine delete --name <it> --force\n'
 fi
 
 procs="$(list_vm_processes | grep -c . )"
@@ -823,7 +843,7 @@ good for finding.
 
 | route | child | argv[1] | carries its boot config |
 |---|---|---|---|
-| plain `machine run` | exec'd | `_boot-vm` | yes, in argv[2] |
+| plain `machine run` | exec'd | `_boot-vm`, from v1.35.5 `_boot-vm-owned` | yes, in argv[2] |
 | pack-run (`--oci-cache`, or any `init`) | **forked, never exec'd** | inherited, so `machine` | **no** |
 
 The forked child inherits the parent's whole command line, so nothing in its argv marks it as a
@@ -837,6 +857,13 @@ outcomes: a false clean.**
 does not. macOS exposes no rename, so the search is scoped by the
 executable path under this `HOME` and the parent chain separates a VM from the CLI that started
 it. Verified against a live orphan on both hosts.
+
+**From v1.35.5 the exec'd child is `_boot-vm-owned <config> <token>`**, not `_boot-vm <config>`.
+On macOS, where argv is the only marker, a match on `_boot-vm` alone found nothing. Measured on
+v1.38.2 on macOS arm64, 2026-12-02: `run.sh` printed `vm_pid=not_observed` for a run that was still
+going, `cleanup.sh --cancel` printed `cancelled=none_recorded` and `vm_processes=none` while the VM
+ran, and the run lasted its whole `sleep 300`. The scripts match both names; Linux matches by
+`comm` and was not affected.
 
 ### Asserting "no machines" immediately after `machine run` fails on a healthy system
 
@@ -887,6 +914,13 @@ holding `agent-startup-error.log`, and `verify-clean.sh` reported `vm_dirs=FAIL 
 actual=7`. Starting `smolvm serve start` once and stopping it printed `Reclaimed 7 dangling VM data
 dir(es)`, and the check then passed. Read `agent-startup-error.log` first if you want to know why
 the boot failed.
+
+**An ephemeral run whose CLI was killed and whose VM was reaped is not reclaimed on Linux on
+v1.38.2.** On Lima `linux-kvm`, 2026-12-02, its record stayed `running (eph)` with its directory;
+`serve start` printed `Reconnected to 1 existing machine(es)` and left it `stopped (eph)`, so
+`verify-clean.sh` still said `machines=FAIL` and `vm_dirs=FAIL`. `smolvm machine delete --name
+<it> --force` removed both. On v1.34.0 one `serve start` had cleared the same case, and on macOS on
+v1.38.2 it did not arise: `--reap` killed the orphaned CLI and its VM and the check passed.
 
 **`machine stop` on a name that does not exist leaves an empty directory** there on v1.18.2, so a
 cleanup that stops every recorded name after `--cascade` removed the children leaves one per child.

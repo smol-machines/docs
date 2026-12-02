@@ -9,12 +9,8 @@ Turns an image, or a machine already provisioned, into a single self-contained a
 For macOS first-import performance, storage seed behavior and a file-heavy
 reproduction, see [macOS storage seeds](https://github.com/smol-machines/smolvm/blob/main/docs/pack/references/macos-storage-seeds.md).
 
-Verified on **smolvm v1.34.0** on macOS arm64 and Linux x86_64, 2026-11-09, and on **v1.14.6** on Linux aarch64,
-2026-09-11; the Linux host could not run the packing steps on v1.18.2 or v1.22.2, for the reason in
-"Platform arms". Done means the artifact runs a command in a real VM and, for a machine pack, **the state you installed is still
+Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means the artifact runs a command in a real VM and, for a machine pack, **the state you installed is still
 inside it**.
-The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 **The assertion that matters is a value, not a boot.** A pack that lost its rootfs still boots,
 still prints a guest kernel and still exits zero. The only thing that separates a good artifact
@@ -205,7 +201,8 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   `machine create --from`. There is no `machine restore` subcommand. **On macOS before v1.20.0
   taking the checkpoint needs `--branchable`**, and the error, `guest RAM has no file-backed
   regions`, names neither the flag nor the precondition. From v1.20.0 a checkpoint file does not
-  need it and a `--store` capture still does; `references/traps.md` has the releases. Linux
+  need it, and from v1.24.0 a `--store` capture does not either; only a branch does.
+  `references/traps.md` has the releases. Linux
   aarch64 took one without it on v1.18.2. A machine created from a pack can be checkpointed from
   v1.18.0, and `create --from` restores the newest generation a checkpoint carries; `--at ~N` picks an earlier
   one, which `branch-and-checkpoint` covers.
@@ -218,8 +215,9 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   its egress policy, host ports, labels, environment, stop, health and restart settings can be set.
   The same rules apply to the serve API and to the SDKs' `.smolmachine` images. Before v1.34 several
   flags were dropped on `--from` without an error.
-- **On Linux, `SMOLVM_DATA_DIR` moves where the agent rootfs is looked up and the installer does
-  not write it there**, so an isolated data root needs the rootfs copied in before the first boot.
+- **From v1.29.0 smolvm copies the installed agent rootfs into a `SMOLVM_DATA_DIR` root itself**
+  when it starts; before v1.29.0 the variable moved where the rootfs was looked up and the
+  installer did not write it there, so an isolated root needed the rootfs copied in first.
 
 ## Security defaults, and why they are the defaults
 
@@ -230,8 +228,8 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
 - **Packing does not narrow what the artifact may do.** The recorded entrypoint, command,
   environment and network setting come from the source, so a machine created with `--net`
   produces an artifact that expects a network. Decide that on the source, not afterwards. CPUs and
-  memory do not come from the source: they are `pack create --cpus` and `--mem`, else the
-  Smolfile, else 4 and 8192 MiB.
+  memory are `pack create --cpus` and `--mem`, else the Smolfile, else, for a `--from-vm` pack from
+  v1.29.0, the source machine's, else 4 and 8192 MiB.
 - **The scripts pack only a machine they created**, named under the `smolskill-` prefix and
   recorded in a state file, and cleanup deletes only those and, through `--cascade`, any machine
   branched from one of them, whatever its name. Any other machine you or another session made by
@@ -244,10 +242,10 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
 
 ## Platform arms
 
-- **macOS arm64**: verified on v1.34.0, the SSH agent forwarding included; on v1.22.2 also a branched source, and
+- **macOS arm64**: verified on v1.38.2, the SSH agent forwarding included; on v1.22.2 also a branched source, and
   a pack of a restored machine on v1.18.2. An extra `Signing binary with hypervisor entitlements`
   step runs here that does not on Linux.
-- **Linux aarch64**: verified on v1.14.6. Not run on v1.18.2 or v1.22.2: `pack create --image`
+- **Linux aarch64**: verified on v1.38.2 and v1.14.6. Not run on v1.18.2 or v1.22.2: `pack create --image`
   failed with `agent did not become ready within 30 seconds`, with or without `--mem 1024`,
   because the pull helper does not take `--mem`, and the golden machine's start failed the same
   way. That host could not boot guests above 2048 MiB in time, which the `install` packet's traps
@@ -255,12 +253,13 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   memory was not what failed, so read the memory lines as hints about the helper VMs only.
 - **Linux x86_64**: the scripts verified on v1.34.0, twice, on an NVIDIA A10 cloud host; the
   branched and restored cases rest on v1.14.6, in the material behind this packet.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-11-09 against v1.34.0** on
-  Windows 11 Home build 10.0.26200 UBR 9711: both paths pack and run again, through the stub's
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
+  Windows 11 Home build 10.0.26300 UBR 9974: both paths pack and run, through the stub's
   `run --`, `pack run --sidecar` and `machine create --from`, with the marker read back out of a
   `--from-vm` artifact, and `--single-file` too. From v1.18.2 to v1.22.2 every artifact failed
-  extracting its first layer with `os error 123`. The stub is still written without `.exe` unless
-  the output is named `<name>.exe`.
+  extracting its first layer with `os error 123`. From v1.38.0 `--output <name>` writes
+  `<name>.exe` and `<name>.exe.smolmachine`; before it the stub had no extension unless the output
+  was named `<name>.exe`.
 
 **Both hosts run here produce `linux/arm64` artifacts**, so two hosts is two hosts and not two
 artifact architectures. The `linux/amd64` side rests on the x86_64 run above.
@@ -319,6 +318,18 @@ That is the v1.14.6 output, when the export helper was fixed at 8192 MiB. From v
 failure names the figure it asked for and `SMOLVM_EXPORT_HELPER_MEMORY_MIB`, and
 `exporter_memory_mib` is what the binary will ask for, 4096 or less. The recorded note's last
 sentence was never right: `pack create --image` boots its own 8192 MiB VM on every release here.
+
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). On macOS every step:
+`result=artifacts_good (2 of 2 artifacts)`, `machine_pack_carried_rootfs=ok (PACKED_STATE_PRESENT)`,
+the by-hand `--single-file` artifact carried the source's marker, and the image artifact's `run
+--ssh-agent` listed the throwaway key. The preflight said `exporter_memory_ok=no` (3213 MiB free,
+4096 asked) and the machine pack still succeeded. On Linux every step too, where nothing packed on
+this host on v1.34.0: `exporter_memory_ok=yes` (10404 MiB free), `result=artifacts_good (2 of 2
+artifacts)` and the throwaway key listed.
 
 ## Re-verified on v1.34.0
 
@@ -420,7 +431,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.34.0"
+VERIFIED_VERSION="1.38.2"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -480,14 +491,21 @@ case "$kernel" in
         # A VM's agent socket lives under the cache directory. macOS sockaddr_un
         # holds 104 bytes including the terminator.
         sock="$HOME/Library/Caches/smolvm/vms/0123456789abcdef/agent.sock"
+        netsock="$HOME/Library/Caches/smolvm/net/0123456789abcdef/1.sock"
         len=${#sock}
         emit socket_path_bytes "$len"
-        if [ "$len" -gt 100 ]; then
+        if [ "$len" -le 100 ]; then
+            emit socket_path_status ok
+        elif [ -n "${version:-}" ] && [ "$(printf '%s\n%s\n' "$version" 1.35.4 | sort -V | head -1)" != "1.35.4" ]; then
             emit socket_path_status too_long
             blocked=1
-            note "HOME is too deep: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install under a shorter HOME."
+            note "HOME is too deep for smolvm $version: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install v1.35.4 or later, or use a shorter HOME."
         else
-            emit socket_path_status ok
+            emit socket_path_status aliased
+            note "HOME puts VM sockets past the macOS path limit. From v1.35.4 smolvm binds them through a short alias in /tmp and the VM starts; before v1.35.4 every VM start fails here."
+            if [ "${#netsock}" -gt 103 ]; then
+                note "a named network (--network) binds its socket at full length and fails under this HOME with 'path must be shorter than SUN_LEN'; use a shorter HOME for it."
+            fi
         fi
         emit unsupported "cuda"
         ;;
@@ -512,7 +530,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows v1.22.2 packs both ways but no artifact runs there (os error 123), and the stub is written without .exe; see references/windows.md."
+        note "this script covers macOS and Linux. On Windows v1.38.2 packs and runs both ways, and --output <name> writes <name>.exe and <name>.exe.smolmachine; see references/windows.md."
         ;;
 esac
 
@@ -578,7 +596,7 @@ if [ -n "${avail_mib:-}" ] && [ "${avail_mib:-0}" -gt 0 ]; then
         emit image_vm_memory_ok yes
     else
         emit image_vm_memory_ok no
-        note "free memory is below the 8192 MiB pack create --image gives the VM that pulls the image. If it fails with 'agent did not become ready within 30 seconds', that is this; no flag or variable changes that VM, and --mem sets the artifact's memory, not its."
+        note "free memory is below the 8192 MiB pack create --image gives the VM that pulls the image. If it fails with 'agent did not become ready', that is this; no flag or variable changes that VM, and --mem sets the artifact's memory, not its."
     fi
 else
     emit free_memory_mib unknown
@@ -587,15 +605,18 @@ else
     note "could not read free memory; the export helper asks for $EXPORTER_MIB MiB and the image pull VM for $IMAGE_VM_MIB MiB"
 fi
 
-# An isolated data root on Linux does not carry the agent rootfs: the variable
-# moves where it is looked up and the installer does not write it there.
+# From v1.29.0 smolvm copies the installed agent rootfs into an isolated data
+# root itself when it starts (#1667). Before it, the variable moves where the
+# rootfs is looked up and the installer does not write it there.
 if [ "$kernel" = "Linux" ] && [ -n "${SMOLVM_DATA_DIR:-}" ]; then
     if [ -d "$SMOLVM_DATA_DIR/.local/share/smolvm/agent-rootfs" ]; then
         emit data_root_rootfs present
+    elif [ -n "${version:-}" ] && [ "$(printf '%s\n%s\n' "$version" 1.29.0 | sort -V | head -1)" = "1.29.0" ]; then
+        emit data_root_rootfs copied_at_start
     else
         emit data_root_rootfs missing
         blocked=1
-        note "SMOLVM_DATA_DIR is set and holds no agent-rootfs, so the first boot fails with 'agent rootfs not found'. Copy the installer's agent-rootfs into \$SMOLVM_DATA_DIR/.local/share/smolvm/ first."
+        note "SMOLVM_DATA_DIR is set and holds no agent-rootfs, and smolvm ${version:-unknown} does not copy it there (v1.29.0 and later do), so the first boot fails with 'agent rootfs not found'. Copy the installer's agent-rootfs into \$SMOLVM_DATA_DIR/.local/share/smolvm/ first, or upgrade."
     fi
 fi
 
@@ -976,6 +997,7 @@ list_vm_processes() {
             printf '%s\n' "$procs" | while read -r pid ppid rest; do
                 case "$rest" in "$SMOLVM_PREFIX"/smolvm-bin*) ;; *) continue ;; esac
                 case "$rest" in
+                    *" _boot-vm-owned "*) cfg="${rest#* _boot-vm-owned }"; printf '%s %s\n' "$pid" "${cfg% *}"; continue ;;
                     *" _boot-vm "*) printf '%s %s\n' "$pid" "${rest#* _boot-vm }"; continue ;;
                 esac
                 # An orphan counts only if it is a run; a fork has its parent's command line.
@@ -1085,10 +1107,12 @@ is created automatically as `<output>.smolmachine` and to pass `--output ./foo`.
 than guessing. `scripts/pack-image.sh` and `scripts/pack-machine.sh` refuse the `.smolmachine`
 form before the CLI sees it.
 
-### On Windows the stub is written without `.exe`
+### On Windows the stub's name ends in `.exe`, and the sidecar's too
 
-`pack create -o pimg` on Windows writes `pimg` and `pimg.smolmachine`, and PowerShell refuses to
-execute the extensionless stub:
+From v1.38.0, `pack create -o pimg` on Windows writes `pimg.exe` and `pimg.exe.smolmachine`, so a
+script that looks for `pimg.smolmachine` finds nothing there; v1.38.2 ran both as written.
+Through v1.37.7 it wrote `pimg` and `pimg.smolmachine`, and PowerShell refused to execute the
+extensionless stub:
 
 ```
 ERROR: Cannot run a document in the middle of a pipeline: C:\...\pimg.
@@ -1096,7 +1120,7 @@ ERROR: Cannot run a document in the middle of a pipeline: C:\...\pimg.
 
 Rename it to `p.exe` with `p.exe.smolmachine` beside it and it runs, printing `PACK_IMG_OK` from
 the packaged entrypoint. The sidecar has to be renamed too, because the stub looks for its own
-name plus `.smolmachine`. Observed on v1.14.6; `references/windows.md` has the run.
+name plus `.smolmachine`. Observed on v1.14.6 and v1.34.0; `references/windows.md` has the runs.
 
 ### The stub takes a subcommand, and a bare `--` is rejected
 
@@ -1222,21 +1246,24 @@ which names neither the flag nor the precondition. Started with
 source pause. Branchability is decided at start and cannot be turned on afterwards. **The same on
 v1.18.2 on macOS, 2026-09-24**, with the same message. On Linux aarch64 v1.18.2 took the checkpoint
 of a machine started without the flag: `Checkpointed ... (55 MiB written, 1.781s total, 1.242s
-source pause)`. From v1.31.1 neither host needs the flag to checkpoint or pause a machine; only
+source pause)`. From v1.24.0 neither host needs the flag to checkpoint or pause a machine; only
 branching does.
 
 **v1.20.0 lifted it on macOS for a checkpoint file**, measured on 2026-10-03 with a 1024 MiB alpine
 machine started without the flag on each release: v1.19.0 and v1.19.3 failed with the message above,
 and v1.20.0, v1.20.2, v1.21.1, v1.22.0 and v1.22.2 each wrote one, for example
 `Checkpointed 'nb' to ./c.smolcheckpoint (54 MiB written, 0.911s total, 0.300s source pause)` on
-v1.20.0. **A stored checkpoint still needs the flag**: `--store` against the same kind of machine
-on v1.22.2 fails with
+v1.20.0. **Before v1.24.0 a stored checkpoint still needs the flag**: `--store` against the same
+kind of machine on v1.22.2 fails with
 
 ```
 Error: agent operation failed: checkpoint machine: libkrun save failed: ERR ENOTSUP VM
 snapshot/restore failed: retain COW guest-memory generation: deferred durable save requires
 file-backed guest RAM
 ```
+
+From v1.24.0 (#1584) a stored capture falls back to a synchronous save and needs no flag; only a
+branch does.
 
 A machine **created from a pack** checkpoints from v1.18.0 (#1361), and its restore reattaches the
 pack's layers: on macOS on v1.18.2 a machine created from `from-vm.smolmachine`, checkpointed,
@@ -1251,7 +1278,7 @@ takes a `.smolmachine`, documented as "Create from a `.smolmachine` pack or rest
 `.smolcheckpoint`". From v1.19.1 `machine checkpoint --help` names the file `.checkpoint` instead,
 and its error for any other name is `output must end in .checkpoint`; v1.22.2 accepts both.
 
-### An isolated data root on Linux does not carry the agent rootfs
+### Before v1.29.0 an isolated data root on Linux does not carry the agent rootfs
 
 `SMOLVM_DATA_DIR` relocates the whole data root **including where the agent rootfs is looked up**,
 and the installer does not write it there. The first boot under an isolated root fails with:
@@ -1260,16 +1287,16 @@ and the installer does not write it there. The first boot under an isolated root
 agent rootfs not found: <data root>/.local/share/smolvm/agent-rootfs
 ```
 
-which points at a missing file rather than at the variable that moved it. Copy the installer's
-`agent-rootfs` in first:
+which points at a missing file rather than at the variable that moved it. From v1.29.0 smolvm
+copies it in itself. Before it, copy the installer's `agent-rootfs` in first:
 
 ```bash
 mkdir -p "$SMOLVM_DATA_DIR/.local/share/smolvm"
 cp -r "$HOME/.local/share/smolvm/agent-rootfs" "$SMOLVM_DATA_DIR/.local/share/smolvm/"
 ```
 
-`scripts/preflight.sh` reports `data_root_rootfs=missing` when the variable is set and the rootfs
-is not there.
+`scripts/preflight.sh` reports `data_root_rootfs=missing` when the variable is set, the rootfs is
+not there and the binary is older than v1.29.0, and `copied_at_start` on v1.29.0 and later.
 
 ### `smolvm machine prune` needs a machine, and it starts one
 

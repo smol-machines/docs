@@ -384,8 +384,7 @@ low value means a recent deployment, which is a reason to re-verify rather than 
 
 ### The generated OpenAPI is on the website host, not the API host
 
-`https://smolmachines.com/openapi.json` returns 200 with 44 paths and reports
-`smolfleet API 0.1.0`. `https://api.smolmachines.com/openapi.json` returns 401. A reader who has
+`https://smolmachines.com/openapi.json` returns 200 and reports `smolfleet API 0.1.0`. `https://api.smolmachines.com/openapi.json` returns 401. A reader who has
 just been told the base URL is `api.smolmachines.com` will try it there and conclude the spec is
 gone.
 

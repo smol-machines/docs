@@ -9,7 +9,7 @@ Drives smol cloud machines from Python with the smolmachines SDK, from install t
 Verified on **smolmachines 1.32.4** from PyPI (wheel `cp39-abi3-macosx_11_0_arm64`, 43.9 MB),
 CPython **3.13.9** from python.org in a fresh venv, against **smolfleet API 0.1.0**, macOS 27.2
 arm64, on 2026-11-09, twice, each time from a fresh venv; first written on smolmachines 1.14.3 on
-2026-09-10. What the re-run found changed is under Corrections; the steps and traps are as first written. Done means a machine was created, ran a command, round-tripped a file, and
+2026-09-10. The published package is 1.38.1 as of 2026-12-02; on it step 1 ran, with no key, on macOS arm64 and Windows x86_64, and step 2 did not. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match. Done means a machine was created, ran a command, round-tripped a file, and
 was deleted, with every assertion made on a value rather than on the absence of an exception.
 
 Two facts break more first attempts than anything else in this packet:
@@ -88,9 +88,10 @@ finally:
     machine.delete()
 ```
 
-`command` **must be a list.** A string is accepted by the config with no validation and the
-workload never runs; the API rejects the same thing with a 422. With a published port that
-surfaces two minutes later as a readiness timeout naming readiness, not the command.
+`command` **must be a list.** The SDK turns a string into a list of single characters with no
+validation, so the workload never runs; the API itself accepts a string and runs it with `sh -lc`.
+With a published port that surfaces two minutes later as a readiness timeout naming readiness, not
+the command.
 
 `id` and `name` are properties; `state()`, `ready()`, `url()`, `exec()`, `endpoint(port)` and the
 rest are methods.
@@ -127,7 +128,11 @@ catches transport errors only.
 - **A system or Homebrew interpreter**: **not run.** Those usually carry a CA bundle, so the
   certificate trap may not appear; the preflight reports which case you are in rather than
   assuming.
-- **Linux and Windows**: **not run.**
+- **Windows x86_64, CPython 3.13.0 from python.org**: the local steps only, on 2026-12-02 with
+  `smolmachines` 1.38.1 (the `win_amd64` wheel), twice, each in a fresh venv: the install and the
+  import trap as written. The certificate trap does not appear: Windows Python reads the system
+  store, so TLS verifies before `certifi` is installed. No cloud call was made.
+- **Linux**: **not run.**
 
 ## What was not run
 
@@ -166,6 +171,16 @@ points at it, and `exec` still returns for a failed command. These changed:
 Not a re-run. The cloud API's create now takes a string `command` as well as a list and runs the
 string with `sh -lc`, as the cloud API reference describes, so the 422 described above no longer
 holds. What this SDK does with a string was not run again; pass a list, as before.
+
+### 2026-12-02, smolmachines 1.38.1
+
+Step 1 ran, with no key, on CPython 3.13.9 on macOS arm64, twice, the install included: `sdk_version=1.38.1`
+and `module_smol=importable`; on a fresh python.org interpreter `tls_to_api=FAILED` until `certifi`
+was installed and `SSL_CERT_FILE` pointed at it, then `tls_to_api=ok` and `result=blocked` at
+`credential=none`. Step 2 was not run on this version; the Windows run is under Platform arms. In 1.38.1
+`MachineConfig(command="echo hi")` still passes validation and keeps the string, which the SDK then
+sends as single characters. A branch from this version did run against the cloud while verifying
+`cloud-machine`.
 
 ## Related packets
 
@@ -258,7 +273,7 @@ cfg_str = MachineConfig(name=NAME + "x", image="library/alpine:3.20",
                         resources=ResourceSpec(cpus=1, memory_mb=256, network=True))
 check("string_command_accepted_without_validation", True,
       getattr(cfg_str, "command", None) is not None)
-print("note=a string command is accepted here and the API rejects it with a 422; pass a list")
+print("note=a string command is accepted here and sent as single characters; pass a list")
 
 machine = None
 try:

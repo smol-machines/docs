@@ -23,7 +23,7 @@ scripts/preflight.sh
 
 ```
 account_route=200
-tenant_usage_route=403
+tenant_usage_route=200
 billing_meters_route=403
 result=ready
 ```
@@ -73,11 +73,11 @@ recover a bill you forgot to take at delete time.
 | `GET /v1/account` | **200** | The whole current period: plan, rates, `periodUsage`, `periodCost` |
 | `GET /v1/machines/{id}/usage` | **200** | One machine, for 30 days after deletion |
 | `DELETE /v1/machines/{id}?includeUsage=true` | **200** | The settled bill at delete time |
-| `GET /v1/usage` | **403** | Tenant usage over a time range. Needs `admin` or `usage:read` |
+| `GET /v1/usage` | **200** | Tenant usage over a time range. Answers `admin`, `usage:read` or `machine:read` for its own tenant; in a sub-organization it needs `usage:read` |
 | `GET /v1/billing/meters` | **403** | Needs `admin` |
 
-So a deploy key can account for its own machines and for the current period, and cannot build a
-usage report over an arbitrary window.
+So a deploy key can account for its own machines and for the current period, and, outside a
+sub-organization, build a usage report for its own tenant over a time range.
 
 ## The arithmetic that reconciles, and the one that does not
 
@@ -113,8 +113,8 @@ not equal `periodCost.baseMicros`. Reconcile a machine, not a period.
 
 ## What was not run
 
-- **`GET /v1/usage` and `GET /v1/billing/meters`.** Both 403 on a `machine:*` key. The scope was
-  not widened to reach them.
+- **`GET /v1/billing/meters`.** It 403s on a `machine:*` key, and the scope was not widened to
+  reach it.
 - **The console.** `smolmachines.com/console` and its usage page are a human surface, and this
   packet is the API half only.
 - **A month boundary.** Everything read here is inside one billing period.
@@ -205,8 +205,8 @@ code() { curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -H "Authorization
 echo "account_route=$(code /v1/account)"
 echo "tenant_usage_route=$(code /v1/usage)"
 echo "billing_meters_route=$(code /v1/billing/meters)"
-echo "note=/v1/usage needs admin or usage:read and /v1/billing/meters needs admin; a machine:* key gets 403"
-echo "note=what a machine:* key can read is /v1/account for the period and /v1/machines/<id>/usage for one machine"
+echo "note=/v1/usage answers a key holding machine:read, usage:read or admin for its own tenant, and needs usage:read in a sub-organization; /v1/billing/meters needs admin"
+echo "note=a machine:* key also reads /v1/account for the period and /v1/machines/<id>/usage for one machine"
 [ "$(code /v1/account)" = "200" ] && echo "result=ready" || echo "result=blocked"
 ```
 
@@ -318,16 +318,18 @@ not build an equality assertion on it.
 `GET /v1/machines/{id}/usage` keeps answering for 30 days after deletion. That is the recovery
 path when a run deleted a machine without passing `?includeUsage=true`, and it is the only one.
 
-### Tenant-wide usage needs a scope a deploy key does not have
+### Tenant usage needs `usage:read` in a sub-organization
 
 ```
-GET /v1/usage           -> missing scope: admin or usage:read   http=403
+GET /v1/usage           -> missing scope: usage:read            http=403
 GET /v1/billing/meters  -> missing scope: admin                 http=403
 ```
 
-The reference pages name `/v1/usage` for usage over a time range without mentioning the scope, so
-a reader with a working `machine:*` key gets a 403 from a documented endpoint and reasonably
-concludes something is broken.
+The first line is a sub-organization key without `usage:read`. Outside a sub-organization
+`GET /v1/usage` answers a key holding `admin`, `usage:read` or `machine:read` for its own tenant,
+so a working `machine:*` key that gets this 403 is acting in a sub-organization. The reference
+pages name `/v1/usage` for usage over a time range without mentioning the scope, so such a reader
+reasonably concludes something is broken.
 
 ### The period aggregate does not reconcile against the base rate
 

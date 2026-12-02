@@ -6,14 +6,12 @@ title: "Credentials: an API key the machine uses and never holds"
 
 Gives a workload in a smolvm machine an API key or token it can use but never read, by binding the credential to named HTTPS hosts so the guest holds only a placeholder and the host substitutes the value on the way out, then proves on the host that the value never entered the machine. Use when an agent or untrusted code inside a machine has to call an API with your key; when deciding between a credential binding and --secret-env; when a request from a credentialed machine comes back 403 or 502 from smolvm itself; or when you need evidence that a key stayed out of a machine. Do not use it for a value the program must read and parse, such as a database URL, which is --secret-env, or for git and ssh keys, which is SSH agent forwarding.
 
-Verified on **smolvm v1.34.0** on macOS arm64 and Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24, for everything that
-is decided on the host; on v1.29.0 on macOS arm64 **the substituted value also arrived at a real API**
-that echoes the headers it received, a dummy value. Done means the guest's variable is a placeholder, the value
+Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
+is decided on the host; on v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
+that answers only the right credentials, a test value. Done means the guest's variable is a placeholder, the value
 is nowhere in the guest, the machine's record or smolvm's database, TLS to the bound host goes
 through the machine's own CA, and a placeholder anywhere but a request header is refused before it
 leaves the host (from v1.27.0 a binding with `:body` also substitutes into a form body).
-The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 `docs/credential-substitution.md` in the smolvm repository is how the feature works: bindings,
 where the value comes from, what the guest sees, what happens to each request, and the limits.
@@ -193,8 +191,9 @@ Full detail in `references/traps.md`.
   one-label parent such as `*.com` is refused. When the machine also has `--allow-host`, every
   credential host has to sit inside that list, and a wildcard only when the list admits its whole
   subtree; a create that breaks either rule is refused.
-- **Substitution is not data-loss prevention.** An API that echoes your key back in a response
-  body hands it to the guest. Bind keys only to APIs you trust with them.
+- **Substitution is not data-loss prevention.** From v1.35.0 smolvm replaces the value in the
+  forms it knows, raw or encoded, in what the bound host sends back; an API that returns it in any
+  other form hands it to the guest. Bind keys only to APIs you trust with them.
 - **The scripts never print the value** or its length, and the preflight reports only whether the
   variable is set.
 - **Cleanup deletes only machines the scripts recorded** under the `smolskill-` prefix.
@@ -203,7 +202,7 @@ Full detail in `references/traps.md`.
 
 `references/platforms.md`. macOS arm64 ran every script on v1.29.0 and v1.22.2, and both hosts gave the same
 results on v1.18.2, on the default virtio-net backend and on `--net-backend tsi`. Windows ran by
-hand on v1.34.0 with the same answers, except that its guest search needs another route, because
+hand on v1.38.2 and v1.34.0 with the same answers, except that its guest search needs another route, because
 `machine exec -i` passes no piped input there. Linux x86_64 ran every script on v1.34.0 with the same results.
 
 ## Eval prompts, and what they produced
@@ -254,6 +253,19 @@ Create-time rules, both hosts, on v1.22.2: `*.example.com` and an IP address are
 with `is not reachable under the machine's network allow_hosts`. From v1.26.0 `*.example.com` is
 accepted, and an IP address is refused with `must be a lowercase DNS name, optionally` followed by
 the wildcard form.
+
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). Every step on both hosts, bound to
+`httpbin.org` with a test value: `result=contained` and `query_refused=ok (403)`. A `GET /headers`
+came back with the placeholder from both hosts and the test value from neither: from
+`postman-echo.com`, which no binding covers, the echo is the placeholder the guest sent; from
+`httpbin.org`, the bound host, the echo held no copy of the value although a request carrying it
+authenticated there (below), which is the response scrubbing described under security defaults above. On macOS a test value of `dXNlcjpwYXNz` sent as
+`Authorization: Basic` to `https://httpbin.org/basic-auth/user/pass` got `200`, and a literal
+placeholder that no binding issued got `403`.
 
 ## Re-verified on v1.34.0
 
@@ -336,7 +348,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.34.0"
+VERIFIED_VERSION="1.38.2"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -407,14 +419,21 @@ case "$kernel" in
         # A VM's agent socket lives under the cache directory. macOS sockaddr_un
         # holds 104 bytes including the terminator.
         sock="$HOME/Library/Caches/smolvm/vms/0123456789abcdef/agent.sock"
+        netsock="$HOME/Library/Caches/smolvm/net/0123456789abcdef/1.sock"
         len=${#sock}
         emit socket_path_bytes "$len"
-        if [ "$len" -gt 100 ]; then
+        if [ "$len" -le 100 ]; then
+            emit socket_path_status ok
+        elif [ -n "${version:-}" ] && [ "$(printf '%s\n%s\n' "$version" 1.35.4 | sort -V | head -1)" != "1.35.4" ]; then
             emit socket_path_status too_long
             blocked=1
-            note "HOME is too deep: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install under a shorter HOME."
+            note "HOME is too deep for smolvm $version: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install v1.35.4 or later, or use a shorter HOME."
         else
-            emit socket_path_status ok
+            emit socket_path_status aliased
+            note "HOME puts VM sockets past the macOS path limit. From v1.35.4 smolvm binds them through a short alias in /tmp and the VM starts; before v1.35.4 every VM start fails here."
+            if [ "${#netsock}" -gt 103 ]; then
+                note "a named network (--network) binds its socket at full length and fails under this HOME with 'path must be shorter than SUN_LEN'; use a shorter HOME for it."
+            fi
         fi
         ;;
     Linux)
@@ -438,7 +457,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux; Windows was not run for this packet."
+        note "this script covers macOS and Linux. On Windows the commands ran by hand on v1.38.2, and machine exec -i passes no piped input there; see references/platforms.md."
         ;;
 esac
 
@@ -775,6 +794,7 @@ list_vm_processes() {
             printf '%s\n' "$procs" | while read -r pid ppid rest; do
                 case "$rest" in "$SMOLVM_PREFIX"/smolvm-bin*) ;; *) continue ;; esac
                 case "$rest" in
+                    *" _boot-vm-owned "*) cfg="${rest#* _boot-vm-owned }"; printf '%s %s\n' "$pid" "${cfg% *}"; continue ;;
                     *" _boot-vm "*) printf '%s %s\n' "$pid" "${rest#* _boot-vm }"; continue ;;
                 esac
                 # An orphan counts only if it is a run; a fork has its parent's command line.

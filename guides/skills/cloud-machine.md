@@ -129,10 +129,9 @@ Verified on 2026-09-10 through the Python SDK: a branch child ran a command and 
 an alias of `branch`, `--forkable` as an alias of `--branchable`, and the SDK keeps a separate
 `fork()` method taking `forkable=True` at create. Prefer `branch`.
 
-**The published spec documents no branch route** among its 44 paths, so this is not discoverable
-from the schema. That is a known property of this spec rather than a sign the feature is missing;
-see `references/traps.md`. Earlier material recorded this call failing with a server 500 on this
-deployment, which no longer reproduces.
+The published spec documents it as `POST /v1/machines/{id}/branches` and `/branches/batch`, with
+`/fork` and `/fork-batch` kept as the older names. Earlier material recorded this call failing with
+a server 500 on this deployment, which no longer reproduces.
 
 ## Security defaults, and why they are the defaults
 
@@ -159,12 +158,13 @@ deployment, which no longer reproduces.
 ## What was not run
 
 - **Branching from this packet's own scripts.** It was verified through the Python SDK rather
-  than raw HTTP, because the published spec documents no route for it. Snapshot, checkpoint and
+  than raw HTTP. Snapshot, checkpoint and
   export were not exercised at all.
 - **Published ports, ingress and egress scoping.** Deliberately out of scope, and the machine
   record's networking fields carry a defect that is not routed around here.
-- **`mounts`.** The field exists in the create schema and cloud volumes are not built, so a
-  request carrying it is accepted and produces a machine silently missing its storage.
+- **`mounts`.** Not exercised. A mount names a cloud volume (`/v1/volumes`); a machine whose
+  mount names a volume that does not exist, or one another machine holds, is refused when it
+  starts.
 - **The automatic cleanup fields** `autoStopSeconds`, `ttlSeconds` and `ephemeral`. They are in
   the create schema and were not exercised in this pass.
 - **The CLI half of the lifecycle.** Everything above was driven over HTTP. `smol cloud ls` is
@@ -574,15 +574,14 @@ one is how a billed machine survives a run.
 
 ### The published schema is behind the API
 
-The generated OpenAPI omits routes that work, including per-machine usage, export and share, and
-documents no parameters for the files route. **Do not conclude a route is missing from its absence
-in the schema**, and do not conclude a parameter does not exist either.
+The generated OpenAPI has omitted routes that work, and share is still absent. **Do not conclude
+a route or a parameter is missing from its absence in the schema.**
 
 Branch and fork are the sharpest case. `/health` advertises `machine.branch`,
 `machine.branch_batch`, `machine.branch_source_continues`, `machine.lineage` and
-`machine.portable_checkpoint`; no branch or fork path exists among the spec's 44; and a machine
+`machine.portable_checkpoint`, and a machine
 created without asking for them reports `branchable: false`, `forkable: false` and
-`capabilities.branch: false`. All three of those are true **and both operations work**, provided
+`capabilities.branch: false`. Both are true **and both operations work**, provided
 the machine was created with `branchable` or `forkable` set. The record's fields report what you
 asked for at create time, not what the cluster can do.
 

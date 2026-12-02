@@ -6,12 +6,10 @@ title: "Branch and checkpoint: scheduled checkpoints, restores and branch points
 
 Saves a running smolvm machine as checkpoints on a schedule, keeps a bounded history, restores any generation in it, pauses and resumes machines without losing running processes, and branches a warm machine into children with a checkpoint of the exact point they started from. Use when a machine's state has to survive the machine; when an agent or a job needs to roll back; when checkpoints must be taken periodically, since smolvm has no scheduler or retention of its own; when fanning a prepared machine out into workers; or when a checkpoint, a pause or a branch fails with an error that names none of its preconditions. Do not use it to ship an environment to another host as a file, which is the pack packet, or for state that only has to survive a stop and start, which is the dev-env packet.
 
-Verified on **smolvm v1.34.0** on macOS arm64 and Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24. Done means a restore
+Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a restore
 brings back both the disk and the memory you left, the schedule keeps exactly the checkpoints you
 asked for and no fewer, and every child of a branch starts from a state you still hold as a
 checkpoint after the children are gone.
-The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 `README.md` says what each of these operations is. This file is how to run them, and the traps.
 
@@ -231,10 +229,11 @@ Full detail in `references/traps.md`. The ones that cost the most:
 and **Linux aarch64** on v1.18.2 and once on v1.22.2, with the one difference that Linux needs no
 `--branchable`. On v1.16.1 Linux aarch64 refused `--store` and froze a branch source; from v1.18.2
 it does neither. **Linux x86_64**
-ran every script on v1.34.0, twice, with the same results. **Windows** on v1.34.0 checkpoints to a file, pauses and resumes, and restores a
-machine started with `--branchable`; without the flag a checkpoint or a pause fails with `os error
-1784` from v1.28.1, where v1.22.2 to v1.28.0 took them. Every branch needs `--freeze-source` and
-`--store` is refused, so `checkpoint.sh` cannot run there.
+ran every script on v1.34.0, twice, with the same results. **Windows** on v1.38.2 checkpoints to a file and restores it, and pauses and
+resumes, from a machine with `--net`, `--branchable` or not; without `--net` both fail on
+`active virtio-fs DAX mappings`. **No branch can be made there**: from v1.38.0 `branch
+--freeze-source` fails with `create snapshot dir ... (os error 3)`, and without the flag it is
+refused. `--store` is refused, so `checkpoint.sh` cannot run there.
 From v1.23.0 a checkpoint from an arm64 Mac restores on arm64 Linux, run once from this Mac to Lima.
 
 ## Eval prompts, and what they produced
@@ -270,6 +269,15 @@ Linux, across a 10 s pause. Separately, on macOS a restored machine paused while
 full failed its first resume with `extract paused checkpoint: failed to unpack ...`, and the same
 `machine resume` succeeded once space was freed: counter 8 before the pause, 14 after, still
 counting.
+
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). Every step on both hosts:
+`result=schedule_ok` with 4 of 4 captures, three generations listed, restores of `~2` and the newest
+holding the source's RAM token, a pause and resume with the counter at 32 then 36 on macOS, and both
+children of a batch branch holding one token. On Linux the counter read 31 then 35.
 
 ## Re-verified on v1.34.0
 
@@ -381,7 +389,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.34.0"
+VERIFIED_VERSION="1.38.2"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -450,14 +458,21 @@ case "$kernel" in
         # A VM's agent socket lives under the cache directory. macOS sockaddr_un
         # holds 104 bytes including the terminator.
         sock="$HOME/Library/Caches/smolvm/vms/0123456789abcdef/agent.sock"
+        netsock="$HOME/Library/Caches/smolvm/net/0123456789abcdef/1.sock"
         len=${#sock}
         emit socket_path_bytes "$len"
-        if [ "$len" -gt 100 ]; then
+        if [ "$len" -le 100 ]; then
+            emit socket_path_status ok
+        elif [ -n "${version:-}" ] && [ "$(printf '%s\n%s\n' "$version" 1.35.4 | sort -V | head -1)" != "1.35.4" ]; then
             emit socket_path_status too_long
             blocked=1
-            note "HOME is too deep: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install under a shorter HOME."
+            note "HOME is too deep for smolvm $version: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install v1.35.4 or later, or use a shorter HOME."
         else
-            emit socket_path_status ok
+            emit socket_path_status aliased
+            note "HOME puts VM sockets past the macOS path limit. From v1.35.4 smolvm binds them through a short alias in /tmp and the VM starts; before v1.35.4 every VM start fails here."
+            if [ "${#netsock}" -gt 103 ]; then
+                note "a named network (--network) binds its socket at full length and fails under this HOME with 'path must be shorter than SUN_LEN'; use a shorter HOME for it."
+            fi
         fi
         # v1.20.0 lifted the flag for a checkpoint file and for pause, and v1.24.0
         # for a stored capture, which falls back to a synchronous save (#1584).
@@ -494,7 +509,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows v1.22.2 checkpoints to a file, pauses, and branches with --freeze-source on every branch, and refuses --store, so checkpoint.sh cannot run there; see references/platforms.md."
+        note "this script covers macOS and Linux. On Windows v1.38.2 checkpoints to a file and pauses a machine started with --net, makes no branch (os error 3), and refuses --store, so checkpoint.sh cannot run there; see references/platforms.md."
         ;;
 esac
 
@@ -517,8 +532,8 @@ fi
 # --- memory and disk ---------------------------------------------------------
 
 # The scripts start every machine with --mem 1024. A host that cannot boot that
-# inside smolvm's fixed 30 s readiness window fails with "agent did not become
-# ready", which names neither memory nor the host.
+# fails with "agent did not become ready" (from v1.29.0 after 30 s without boot
+# progress, or 180 s in all), which names neither memory nor the host.
 emit memory_required_mib 1024
 mkdir -p "$STORE_DIR" 2>/dev/null
 free_kb="$(df -Pk "$STORE_DIR" 2>/dev/null | awk 'NR==2{print $4}')"
@@ -1078,6 +1093,7 @@ list_vm_processes() {
             printf '%s\n' "$procs" | while read -r pid ppid rest; do
                 case "$rest" in "$SMOLVM_PREFIX"/smolvm-bin*) ;; *) continue ;; esac
                 case "$rest" in
+                    *" _boot-vm-owned "*) cfg="${rest#* _boot-vm-owned }"; printf '%s %s\n' "$pid" "${cfg% *}"; continue ;;
                     *" _boot-vm "*) printf '%s %s\n' "$pid" "${rest#* _boot-vm }"; continue ;;
                 esac
                 # An orphan counts only if it is a run; a fork has its parent's command line.

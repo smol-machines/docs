@@ -6,12 +6,10 @@ title: "Throwaway machine: run untrusted code with no network"
 
 Runs untrusted code in a throwaway smolvm microVM against a repo it must not modify, with no network unless explicitly granted, and collects artifacts from a writable output directory. Use when executing an agent's generated script, a pull request's test suite, or any code that should not be trusted with the host; when a workload needs egress granted one host at a time; or when a run has to be cancelled, because Ctrl-C on the wrapper script leaves the VM running, and on releases before v1.20.2 so does Ctrl-C on the CLI. Do not use it for a development environment that is re-entered across sessions, for running a Docker daemon inside a machine, or for installing smolvm itself, which is the install packet.
 
-Verified on **smolvm v1.34.0** on macOS arm64, 2026-11-09, by the offline route, the network-on route
-and the cancel, and on Linux x86_64 by all three, 2026-11-09; on Linux aarch64 by the offline route and the cancel on v1.20.2, 2026-09-29, and the
-network-on route on v1.18.2, 2026-09-24. Done means the command's output landed in your writable directory,
+Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, by the offline route,
+the network-on route and the cancel, and on Linux x86_64 by all three on v1.34.0, 2026-11-09. Done
+means the command's output landed in your writable directory,
 the repo is unchanged, the workload could not reach the network, and nothing is left running.
-The Linux aarch64 runs used the scripts of their date; this version's preflight, run and cleanup scripts
-ran on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 **On macOS from v1.24.0 to v1.29.0 the offline route does not run**
 ([#1819](https://github.com/smol-machines/smolvm/issues/1819), fixed in v1.29.1). Every `--oci-cache`
@@ -61,8 +59,9 @@ nothing. The error leads with `krun_start_enter returned: -22 (EINVAL` and a gue
 this at boot.
 
 `offline_shape=unavailable` means this host cannot run the shape below: macOS before v1.20.2
-(#1192), or Windows. The preflight cannot see whether the 8192 MiB bake helper fits; `bake.sh`
-finds that out in step 2 and says so.
+(#1192), or Windows. The preflight cannot see whether the bake helper fits: it takes the default
+memory, from v1.34.1 half of this host's RAM up to 8192 MiB (8192 MiB before it), or the memory of a
+Smolfile the run names. `bake.sh` finds that out in step 2 and says so.
 
 **2. Bake the image. This is the only step in which a machine has a network.**
 
@@ -191,7 +190,7 @@ Read these when the situation calls for them; they are not needed for a normal r
   `readlink` both fail as reapers, and what counts as cache rather than residue.
 - **`references/macos.md`** if you are on macOS with a release before v1.20.2. The offline shape
   does not work there; that page gives a route that does and says what it costs.
-- **`references/windows.md`** if you are on Windows. The bake never completes there, so the offline
+- **`references/windows.md`** if you are on Windows. The bake never produces a cache there, so the offline
   shape is unavailable for a different reason, and the reaper has to be broader.
 
 ## Security defaults, and why they are the defaults
@@ -218,18 +217,20 @@ Read these when the situation calls for them; they are not needed for a normal r
 ## Platform arms
 
 - **Linux aarch64**: **the offline route and the cancel path on both routes were run here on
-  v1.20.2**, 2026-09-29; the network-on route end to end on v1.18.2, and once on v1.22.2.
+  v1.20.2**, 2026-09-29; the network-on route end to end on v1.18.2, and once on v1.22.2. Every
+  step on v1.38.2, 2026-12-02, the bake helper at its default memory included.
 - **Linux x86_64**: **every step, twice, on v1.34.0**, 2026-11-09, on an NVIDIA A10 cloud host,
   the 8192 MiB bake helper included. The mount ceiling in step 1 was measured there.
 - **macOS arm64**: **the offline route, the network-on route and the cancel path on both were run
-  here on v1.23.0**, 2026-10-04, and on v1.34.0, 2026-11-09; on v1.24.0 to v1.29.0 everything but
+  here on v1.23.0**, 2026-10-04, on v1.34.0, 2026-11-09, and on v1.38.2, 2026-12-02; on v1.24.0 to v1.29.0 everything but
   the offline route (#1819). Before v1.20.2 the offline shape is unavailable (#1192, reproduced
   3 of 3 on v1.18.2), and `references/macos.md` gives the routes run on v1.18.2.
 - **Windows x86_64**: the offline shape is unavailable for a different reason, the bake never
-  completes. `references/windows.md`, **re-run on 2026-11-09 against v1.34.0** on Windows 11 Home
-  build 10.0.26200 UBR 9711: the mount, the artifact directory and the network-off refusal
-  confirmed, the bake still did not complete inside a five minute cap with or without a mount, and
-  a plain foreground run whose CLI was killed left its VM running (on v1.22.2, by Ctrl-C too).
+  produces a cache. `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on Windows 11
+  Home build 10.0.26300 UBR 9974: the mount, the artifact directory and the network-off refusal
+  confirmed, the bake failed in about 12 s with `bake did not produce ...layer.smolmachine`, with
+  or without a mount, where through v1.34.0 it hung, and a plain foreground run whose CLI was
+  killed left its VM running (on v1.22.2, by Ctrl-C too).
 
 ## Eval prompts, and what they produced
 
@@ -278,6 +279,22 @@ On macOS arm64 on v1.23.0 and v1.34.0 the preflight says `offline_shape=availabl
 v1.20.2 it says `offline_shape=unavailable`, `offline_shape_blocker=smol-machines/smolvm#1192` and
 `result=blocked`, and `bake.sh` refuses with `result=unsupported_on_macos` rather than baking
 something unusable.
+
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). On macOS, both passes:
+`offline_shape=available`, `baked in 5s`, `used_host_cache=yes`, `inside_network=ok (blocked)`,
+`artifact=ok (42)`, `repo_unchanged=ok`, `result=isolation_held`; the network-on route with
+`inside_network=ok (REACHED)`; `--allow-host example.com` reached it and not `example.org`; the
+shell by hand and the persistent machine with no network as above. The first pass's cancel printed
+`cancelled=none_recorded` and the run lasted its whole `sleep 300`, because the VM child is
+`_boot-vm-owned` from v1.35.5; with the scripts matching it, the second pass's cancel printed
+`cancelled=<pid> config=<vm dir>/boot-config.json` and `result=clean`. On Linux every step: the
+bake's helper, at the default memory of 5464 MiB on this 11 GiB host, `baked in 34s`, where its 8192
+MiB did not boot here on v1.34.0; `result=isolation_held` on both routes, the grant, the cancel
+`result=clean`, and the persistent machine printed `42`.
 
 ## Re-verified on v1.34.0
 
@@ -403,7 +420,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.34.0"
+VERIFIED_VERSION="1.38.2"
 
 # v1.20.2 fixed both issues this packet was built around (#1467): a cached run
 # with a mount boots on macOS (#1192), and a cached run's VM ends with its CLI
@@ -527,7 +544,7 @@ case "$kernel" in
         emit accel_access unknown
         emit offline_shape unavailable
         blocked=1
-        note "this script covers macOS and Linux. On Windows the --oci-cache bake did not complete on v1.22.2, so the offline shape is unavailable there too; see references/windows.md."
+        note "this script covers macOS and Linux. On Windows the --oci-cache bake produced no cache on v1.38.2, so the offline shape is unavailable there too; see references/windows.md."
         ;;
 esac
 
@@ -641,9 +658,10 @@ printf 'result=FAILED rc=%s\n' "$rc"
 # the helper VM nor its memory, and the cause is usually one of two things.
 if printf '%s' "$out" | grep -q 'did not become ready'; then
     printf 'diagnosis: the bake runs in a helper machine (init-bake-<hash>-<pid>) which takes\n'
-    printf '  the DEFAULT memory, 8192 MiB, ignoring the --mem on your command. If this host\n'
-    printf '  cannot boot a VM that large, the bake can never succeed and the error says so\n'
-    printf '  nowhere. Control boot at 2048 MiB:\n'
+    printf '  the DEFAULT memory, ignoring the --mem on your command: from v1.34.1 half of this\n'
+    printf "  host's RAM, at most 8192 MiB, and 8192 MiB before it. If this host cannot boot a\n"
+    printf '  VM that large, the bake can never succeed and the error says so nowhere. Control\n'
+    printf '  boot at 2048 MiB:\n'
     if "$SMOLVM" machine run --mem 2048 --net --image alpine -- echo CONTROL_OK 2>&1 | grep -q CONTROL_OK; then
         printf '  control_boot_2048=ok\n'
         printf '  So small VMs boot here and the helper does not: this host cannot give the bake\n'
@@ -687,7 +705,8 @@ exit 1
 #                       offline does not work: macOS before v1.20.2, where
 #                       --oci-cache with any mount never boots
 #                       (smol-machines/smolvm#1192), and any host that cannot give
-#                       the bake helper its 8192 MiB.
+#                       the bake helper its default memory (half the host's RAM up
+#                       to 8192 MiB from v1.34.1, 8192 MiB before it).
 #
 # The CLI runs in the background below so the script can record the VM's pid
 # before the workload finishes. A background command in a script starts with
@@ -790,6 +809,7 @@ list_vm_processes() {
             printf '%s\n' "$procs" | while read -r pid ppid rest; do
                 case "$rest" in "$SMOLVM_PREFIX"/smolvm-bin*) ;; *) continue ;; esac
                 case "$rest" in
+                    *" _boot-vm-owned "*) cfg="${rest#* _boot-vm-owned }"; printf '%s %s\n' "$pid" "${cfg% *}"; continue ;;
                     *" _boot-vm "*) printf '%s %s\n' "$pid" "${rest#* _boot-vm }"; continue ;;
                 esac
                 # An orphan counts only if it is a run; a fork has its parent's command line.
@@ -1094,6 +1114,7 @@ list_vm_processes() {
             printf '%s\n' "$procs" | while read -r pid ppid rest; do
                 case "$rest" in "$SMOLVM_PREFIX"/smolvm-bin*) ;; *) continue ;; esac
                 case "$rest" in
+                    *" _boot-vm-owned "*) cfg="${rest#* _boot-vm-owned }"; printf '%s %s\n' "$pid" "${cfg% *}"; continue ;;
                     *" _boot-vm "*) printf '%s %s\n' "$pid" "${rest#* _boot-vm }"; continue ;;
                 esac
                 # An orphan counts only if it is a run; a fork has its parent's command line.
@@ -1292,8 +1313,9 @@ Nothing says "denied by policy". Do not spend time debugging the guest's resolve
 ### The bake helper ignores `--mem`
 
 The bake runs in a helper machine named `init-bake-<hash>-<pid>` which takes the **default** memory,
-8192 MiB, whatever `--mem` you passed to the outer command. Confirmed on Ubuntu 24.04 aarch64 on
-2026-09-08 by reading `machine ls --json` while a bake was in flight.
+whatever `--mem` you passed to the outer command: from v1.34.1 half of this host's RAM up to 8192
+MiB, before it 8192 MiB, and the Smolfile's memory when the run names one. Confirmed on Ubuntu 24.04
+aarch64 on 2026-09-08 by reading `machine ls --json` while a bake was in flight.
 
 **On a host that cannot boot a VM that large, the bake can never succeed and the error names
 neither the helper nor its memory:**
@@ -1309,8 +1331,8 @@ That is exactly the message a loaded host produces, so it invites the wrong diag
 `scripts/bake.sh` runs a 2048 MiB control boot on failure and tells you which of the two it is.
 
 `SMOLVM_AGENT_READY_TIMEOUT_SECS` does not help: the string is in the binary, but the failure is in
-the inner `machine start`, which uses the hard-coded 30 s limit. Verified by setting it to 180 and
-watching the bake fail at 30 s anyway.
+the inner `machine start`, whose readiness limit no flag or variable changes. Verified by setting it
+to 180 and watching the bake fail at 30 s anyway.
 
 ### A guest that runs a VPN loses its gateway and resolver
 
@@ -1359,7 +1381,7 @@ default.** There are two VM process shapes:
 
 | route | child | argv[1] | carries its boot config |
 |---|---|---|---|
-| plain `machine run` | exec'd | `_boot-vm` | yes, in argv[2] |
+| plain `machine run` | exec'd | `_boot-vm`, from v1.35.5 `_boot-vm-owned` | yes, in argv[2] |
 | pack-run (`--oci-cache`, or any `init`) | **forked, never exec'd** | inherited, so `machine` | **no** |
 
 The forked child inherits the parent's whole command line, so nothing in its argv says it is a VM.
@@ -1380,6 +1402,13 @@ On v1.20.2 a forked VM exits with its CLI, so an orphan of that shape comes from
 or from a CLI that is still running, as after an interrupted `run.sh`. The scan still catches it,
 observed 2026-09-29 on both hosts. On macOS it also lists that CLI, reparented to launchd, as
 `orphaned-under`; `--cancel` kills only the recorded VM, and the CLI then exits with it.
+
+**From v1.35.5 the exec'd child is `_boot-vm-owned <config> <token>`**, not `_boot-vm <config>`.
+On macOS, where argv is the only marker, a match on `_boot-vm` alone found nothing. Measured on
+v1.38.2 on macOS arm64, 2026-12-02: `run.sh` printed `vm_pid=not_observed` for a run that was still
+going, `cleanup.sh --cancel` printed `cancelled=none_recorded` and `vm_processes=none` while the VM
+ran, and the run lasted its whole `sleep 300`. The scripts match both names; Linux matches by
+`comm` and was not affected.
 
 ### What is cache and what is residue
 
