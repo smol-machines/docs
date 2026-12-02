@@ -16,10 +16,10 @@ Listen on loopback:
 smolvm serve start --listen 127.0.0.1:8080
 ```
 
-Or listen on a Unix socket:
+Or listen on a Unix socket, which is the default: `smolvm serve start` with no `--listen` uses `$XDG_RUNTIME_DIR/smolvm.sock` on Linux when that variable is set, and `/tmp/smolvm.sock` otherwise, including on macOS. To name another path:
 
 ```bash
-smolvm serve start --listen "$XDG_RUNTIME_DIR/smolvm.sock"
+smolvm serve start --listen unix:///path/to/smolvm.sock
 ```
 
 Generate the OpenAPI specification for the installed version:

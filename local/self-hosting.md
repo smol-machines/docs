@@ -111,7 +111,7 @@ install is unaffected. An install that relies on the data-directory copy is not:
 `SMOLVM_AGENT_ROOTFS` at the rootfs, or copy it into the new root. A machine that cannot find it
 fails to start with `could not find agent rootfs at <path>; set SMOLVM_AGENT_ROOTFS or reinstall`.
 
-On macOS a machine's sockets live under the data directory too, and a Unix socket path holds at most 103 bytes there, so a long data directory path stops `machine start` with `socket path is N bytes, over the 103-byte limit for Unix sockets on this host`. Keep the path short, about 45 characters or fewer.
+A machine's sockets live under the data directory too. A long data directory path does not stop a machine: smolvm binds its sockets through a short alias under `/tmp` when the full path would not fit a Unix socket address. A named network (`--network`) is the exception: it binds its socket at the full path and fails under a long one with `path must be shorter than SUN_LEN`, so keep the path short if you use one.
 
 Test host failure, node replacement, and version upgrades before using a self-hosted deployment for production workloads.
 
