@@ -69,7 +69,7 @@ started with.
 | Method | Path | Operation |
 |---|---|---|
 | `POST` | `/api/v1/machines` | Create a machine |
-| `GET` | `/api/v1/machines` | List machines |
+| `GET` | `/api/v1/machines` | List machines. A machine whose guest agent does not answer is listed as `unreachable`; from v1.38.0 one 4 second bound covers the whole probe, connection included, so a slow guest cannot hold up the list |
 | `GET` | `/api/v1/machines/:name` | Get one machine |
 | `POST` | `/api/v1/machines/:name/start` | Start a machine |
 | `POST` | `/api/v1/machines/:name/stop` | Stop a machine |
@@ -88,7 +88,7 @@ started with.
 | `PUT` | `/api/v1/machines/:name/credential-bindings` | Replace a machine's credential bindings with the whole set, as `{"credentials": [{"name": "gh", "environment_variable": "GH_TOKEN", "allowed_hosts": ["api.github.com"]}]}`, and answer `{"bindings", "live", "atNextStart"}`. A running machine that started with bindings uses them from its next request (`live`); one running that started without bindings (`atNextStart`), or a stopped one (both `false`), from its next start. A running machine that smolvm v1.34 to v1.36 booted with bindings answers `409` when a server from v1.37.0 or later changes them: the bindings are saved and apply from its next start. From v1.37.0 a change that adds a binding to a machine whose networking is off answers `400`. Supply a new binding's value with `credential-values`. On an `atNextStart` machine that route answers `409` but keeps the value for that start, and every HTTPS request from a command started after the change fails its certificate check until it restarts, to a host with no binding too, so stop and start it right away |
 | `PUT` | `/api/v1/machines/:name/env` | From v1.37.0, replace a machine's environment with the whole set, as `{"env": {"NAME": "value"}}`, so a variable left out is removed. A running machine gives it to commands started from then on, a stopped one at its next start. A name must be ASCII letters, digits and `_`, start with a letter or `_`, and be at most 256 bytes; any other answers `400` |
 | `PUT` | `/api/v1/machines/:name/extra-ca-roots` | From v1.38.0, replace a stopped machine's extra CA roots, as `{"extraCaRoots": "<PEM certificates>"}`, or remove them with `null`, from its next start. The PEM text itself, never a path on the server, at most 2 MiB; a private key or text with no certificate answers `400`, and a running or paused machine `409`. A create body takes the same `extraCaRoots` |
-| `DELETE` | `/api/v1/machines/:name` | Delete a machine |
+| `DELETE` | `/api/v1/machines/:name` | Delete a machine. From v1.38.0, `?force=true` does not wait on a running guest: its staged mounts get 30 seconds to copy back, and later changes are lost, then it is ended without its shutdown handshake |
 | `PUT` | `/api/v1/machines/:name/ports` | Replace a machine's published ports with the whole set, as `{"ports": [{"host": 8080, "guest": 80}]}`; an empty list removes them all. TCP changes apply live while it runs; a UDP change on a running machine answers `409`, and so does a taken host port, with `PORT_IN_USE` |
 | `GET`, `POST`, `DELETE` | `/api/v1/machines/:name/mounts` | List, add or remove host directories mounted into a running machine; `POST` takes `source`, `target` and `readonly`, `DELETE` takes `?target=`, and a stopped machine answers `409` |
 | `POST` | `/api/v1/machines/:name/exec` | Execute a command |
@@ -97,7 +97,7 @@ started with.
 | `GET`, `DELETE` | `/api/v1/machines/:name/execs/:exec` | Read a session's output after `?after=`, or end it |
 | `POST` | `/api/v1/machines/:name/execs/:exec/stdin`, `/resize` | Send numbered stdin frames, or resize its terminal |
 | `PUT` | `/api/v1/machines/:name/files/*path` | Upload a file: up to 1 GiB with a `Content-Length`, 100 MiB without, `413` beyond. `?uid=`, `?gid=` and `?mode=` (octal) set its owner and permissions; with no owner it belongs to the workload's user |
-| `GET` | `/api/v1/machines/:name/files/*path` | Download a file |
+| `GET` | `/api/v1/machines/:name/files/*path` | Download a file. From v1.38.0 it streams as the guest sends it, with no `Content-Length`, and a guest error after the first bytes cuts the response short, so check the length you received |
 | `GET` | `/api/v1/machines/:name/logs` | Stream logs over SSE |
 | `POST` | `/api/v1/machines/:name/images/pull` | Pull an OCI image |
 | `POST` | `/api/v1/pools` | Create a warm pool of branched workers from a branchable source |
