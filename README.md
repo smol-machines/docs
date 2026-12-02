@@ -25,6 +25,7 @@ cloud.md · cloud/*.md
 local.md · local/*.md
 guides/*.md                 # →  /docs/guides/<name>
 guides/skills/*.md          # →  /docs/guides/skills/<name>
+integrations.md · integrations/*.md  # →  /docs/integrations/<name>
 ```
 
 A file at `<path>.md` is served at `/docs/<path>`, and folders nest:
@@ -44,6 +45,7 @@ repository meta and are never served as pages.
 | `cloud/` | Cloud | `cloud.md` |
 | `local/` | Local | `local.md` |
 | `guides/` | Guides | none — the group is a label only |
+| `integrations/` | Integrations | `integrations.md` |
 
 ## Page format
 

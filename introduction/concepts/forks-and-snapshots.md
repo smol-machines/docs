@@ -53,10 +53,10 @@ These mechanisms preserve different state:
 | Mechanism | Disk | RAM and processes | Independent artifact |
 |---|---|---|---|
 | Branch | Yes, then copy-on-write | Yes | No |
-| Pack from VM | Yes | No | Yes, `.smolmachine` |
+| Pack from VM | Yes, `/workspace` only with `--include-workspace` for an image machine | No | Yes, `.smolmachine` |
 | Checkpoint | Yes | Yes | Yes, `.checkpoint` |
 
-A pack from a VM requires the source VM to be stopped. It captures disk state and boots as a new machine later. It does not preserve running processes.
+A pack from a VM requires the source VM to be stopped. It captures disk state and boots as a new machine later; for a machine made from an image, `/workspace` comes only with `--include-workspace`. It does not preserve running processes.
 
 A branch is host-local, not an exportable artifact. Use a checkpoint when you
 need a file to retain or transfer independently of the live machine lifecycle.
@@ -91,6 +91,7 @@ be restored. The initial profile refuses a machine with any of:
 - named inter-VM networking, or the `host` network backend
 - Vulkan GPU state, CUDA state, or Rosetta
 - SSH agent forwarding or Docker socket forwarding
+- attached host disks (`--disk`), whose contents never travel with the checkpoint
 
 A checkpoint taken with `machine checkpoint --host-mounts` records each host mount. From smolvm v1.36.0 a restore attaches a recorded mount only where `-v HOST:GUEST` names its host directory (`:ro` for a read-only one); without it the restore is refused, and the error names the `-v` to pass. `machine pause` keeps a machine's host mounts without being asked.
 
@@ -98,8 +99,8 @@ The capture error names the ones in the way and asks you to stop or detach them 
 that needs a socket or a staged mount for its work is therefore a machine to pack, not to checkpoint.
 
 `machine branch` is the other way round: it takes no mount or socket flag at all, and children
-inherit whatever the source was created with. To give each child its own mount, build the base as
-an artifact and create from it, as the packs page shows.
+inherit whatever the source was created with. To give each child its own mount, pack the base and
+create each machine from the artifact, as [One prepared base, one machine per working directory](/docs/local/pack-and-smolmachine-cli#one-prepared-base-one-machine-per-working-directory) shows.
 
 ## Migration boundary
 
