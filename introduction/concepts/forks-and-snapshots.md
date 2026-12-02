@@ -24,9 +24,12 @@ Branch support is host and feature dependent. Native Windows branches a machine 
 A frozen source can be stopped once none of its branches is running, and cannot be started again
 while any branch of it still exists, because the branches' disks are layered on its own.
 
-On Linux, a source still running under an older smolvm engine is not branched after an upgrade:
-the branch is refused with `409` and a message to restart the source (stop, then start), which
-puts it on the new engine.
+From smolvm v1.38.0, a source still running under an older engine is branched after an upgrade,
+with no restart, when smolvm 1.35.0 or later started it. A source an older release started is
+refused with `409` (`CONFLICT`) and a message to restart it (stop, then start), which puts it on
+the new engine. On macOS a source that a release before 1.34.0 started is not recognized as
+older and is branched anyway, so restart it before branching. `GET /health` on `smolvm serve` names that oldest release as
+`branch_source_floor`.
 
 ### The older fork names
 
