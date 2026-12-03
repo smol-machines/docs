@@ -72,6 +72,14 @@ pass. The key this packet last ran with carries the five `machine:` scopes, `vol
 `volume:read`, `volume:delete` and `usage:read`, and no admin scope; scopes are per key, so read
 your own.
 
+Over HTTP, `GET /v1/me` returns the same list as `scopes`, beside `subject`, `tenantId`,
+`tenantName`, `tenantStatus` and `registryNamespace`. It answers any valid key, whatever its scopes:
+
+```bash
+printf 'header = "Authorization: Bearer %s"\n' "$SMOL_CLOUD_TOKEN" \
+  | curl -sS -K - https://api.smolmachines.com/v1/me
+```
+
 There is no cleanup step. **This packet creates nothing on the account**, so nothing bills and
 nothing has to be deleted. To undo route B, delete the `api_key` line under `[cloud]` in
 `~/.config/smolvm/config.toml`, or the file. An empty value makes every cloud verb fail with
@@ -161,6 +169,11 @@ when the reader of its output closes the pipe first, as `grep -q` does on its fi
 `pipefail` turned that into a failed check. The script now captures the output before matching it.
 The logged-out hint names `smol config set cloud.api_key`, the 401 text ends `: Unauthorized`, and
 the generated OpenAPI lists 140 paths.
+
+### 2026-12-03, smolfleet API 0.1.0
+
+`GET /v1/me` answered `200`, and its `scopes` listed the nine scopes the `Access` line shows for
+the same key. A key holding only the five `machine:` scopes got `200` from it as well.
 
 ## Scripts
 
