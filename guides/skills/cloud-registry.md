@@ -4,16 +4,17 @@ title: "Cloud registry: push an artifact and run a machine from it"
 
 # Cloud registry: push an artifact and run a machine from it
 
-Pulls a smolmachine artifact from the smol registry, pushes one into the account's own namespace, and runs a cloud machine from the artifact that was pushed. Use when a task needs a prebuilt artifact rather than an OCI image; when deciding which tag or digest to deploy; when a registry command reports it is not logged in while another one works; or before a first push, because a push cannot be undone. Do not use it to create the artifact from a machine, and do not expect it to remove one, because no shipped tool can delete a pushed artifact.
+Pulls a smolmachine artifact from the smol registry, pushes one into the account's own namespace, runs a cloud machine from the artifact that was pushed, and deletes the artifact again. Use when a task needs a prebuilt artifact rather than an OCI image; when deciding which tag or digest to deploy; when a registry command reports it is not logged in while another one works; or when a pushed artifact has to go, because no `smol` verb deletes one. Do not use it to create the artifact from a machine.
 
 Verified on **smol v1.14.3** against `registry.smolmachines.com` and smolfleet API 0.1.0, macOS
 26.6.2 arm64 client, on 2026-09-10. One pass cost **29 micros (USD 0.00003)** for 2
-uptime-seconds. **Re-run on smol v1.32.4 on 2026-11-09, twice, except the push**: see
-Corrections. Done means a machine is executing code that came out of the registry write
-performed earlier in the same run, proven by reading a value from inside it.
+uptime-seconds. **Re-run on smol v1.32.4 on 2026-11-09, twice, without the push, and on v1.38.1
+on 2026-12-02 with the push and a delete**: see Corrections. Done means a machine is executing
+code that came out of the registry write performed earlier in the same run, proven by reading a
+value from inside it, and, once deleted, neither the tag nor the catalog lists the artifact.
 
-**A push cannot be undone.** No verb in `smol pack` or `smol registry` deletes, and the OCI
-manifest delete is refused. Read "What cannot be undone" before pushing anything.
+**No `smol` verb deletes a pushed artifact.** `scripts/delete.sh` does, over the registry API
+with a token that may delete. Read "Deleting a pushed artifact" before pushing anything.
 
 ## Procedure
 
@@ -41,12 +42,13 @@ authenticates the write.
 
 ```bash
 scripts/push.sh "registry.smolmachines.com/tenants/<tenant>/smolskill-pack:v1" \
-  ./artifact.smolmachine --i-understand-this-cannot-be-undone
+  ./artifact.smolmachine --i-understand-this-stays-until-deleted
 ```
 
-The script refuses without that flag, because the operation has no inverse. It prints the
-**manifest digest**, which is the only immutable handle to what you pushed and the only thing the
-console can act on later. One push creates two tags, `v1` and `v1-linux-amd64`.
+The script refuses without that flag, because what it writes stays in the account, in the
+registry and in the catalog, until step 6 removes it. It prints the **manifest digest**, the
+immutable handle to the build you pushed. One push makes two manifests: `v1` names an OCI index,
+and its one child is that build, also tagged `v1-linux-amd64`. The catalog gains one entry, `v1`.
 
 **4. Run a machine from what you pushed.** This is the step the packet exists for.
 
@@ -70,27 +72,49 @@ image.
 scripts/cleanup.sh --reap
 ```
 
-The machine deletes normally and returns its settled bill. The artifact does not delete at all.
+The machine deletes normally and returns its settled bill. The artifact stays until step 6.
 
-## What cannot be undone
+**6. Delete the artifact**, once nothing should run from it any more.
+
+```bash
+scripts/delete.sh "tenants/<tenant>/smolskill-pack" v1 --delete-this-artifact
+```
+
+It exchanges the key for a registry token that may delete in that one repository, reads the index
+the tag names, deletes the index and then each build it lists, removes the tag's catalog entry,
+and reads both back. Done is `tags_left=none`, `catalog_entries_left=0` and `result=deleted`. On
+2026-12-02 it ran end to end against production on a fresh push: `202` for the index, `202` for
+the build, `204` for the catalog entry and `result=deleted`. Run again on the deleted artifact it
+printed `tag=v1 http=404 (no manifest left)`, a `404` from the catalog and `result=deleted`, and a
+`smol pack pull` of the tag then failed with `blob not found`.
+
+## Deleting a pushed artifact
 
 `smol pack` has create, push, pull and inspect. `smol registry` has ls, catalog, tags, login and
-logout. **Neither can delete.** The OCI manifest delete returns
-`{"code":"UNSUPPORTED","message":"the operation is unsupported"}` under an HTTP 401.
+logout. **Neither can delete.** The registry can, over its own API, in three parts:
 
-So a push creates durable, billable storage in the account with no supported way to remove it.
-Two consequences for anything built on this packet:
+- **A registry token, not the API key.** Sent as the bearer itself, the API key gets
+  `{"code":"UNSUPPORTED","message":"the operation is unsupported"}` under an HTTP 401 from every
+  registry route, `GET /v2/` included. Exchanged at
+  `https://api.smolmachines.com/v2/auth?service=registry.smolmachines.com&scope=repository:<repo>:pull,delete`,
+  it becomes a token that may delete there. smol cloud grants `delete` to a key holding
+  `machine:delete`, `registry:delete`, `image:delete` or `admin`.
+- **The index first, then each build.** Made by hand, the build's delete came first and answered
+  `405` `DENIED` while the `v1` index still listed it; the index's delete then answered `202`, and
+  the build's, tried again, `202`. `delete.sh` takes the index first for that reason.
+- **The catalog entry on its own.** `DELETE /v1/registry/machines?repo=<repo>&tag=v1` with the API
+  key removes it (`204`). `v1-linux-amd64` never had one (`404` `no such machine`).
 
-- **Plan the name before the first push, and reuse one tag across runs.** Minting a new tag each
-  run accumulates artifacts nobody can remove. Pushing the same content to the same tag changes
-  nothing, which is how this packet was verified without adding to the account.
-- **The console's registry page is the only candidate remover**, and it was not exercised here.
+Afterwards both digests answer 404, the tag list is `{"tags":[]}`, the catalog is as it was before
+the push, and `smol pack pull` of the tag fails with `blob not found`. Whether the registry also
+frees the layer blob cannot be seen from outside. **Plan the name and reuse one tag across runs**
+all the same: every push is storage in the account until it is deleted.
 
 ## Which reference resolves where
 
 | Written as | Through | Resolves to |
 |---|---|---|
-| `alpine:3.20` | `smol cloud deploy` | your tenant namespace, and 404s |
+| `alpine:3.20` | `smol cloud deploy` | `library/alpine` |
 | `alpine:3.20` | the API's `{"type":"image"}` source | `library/alpine` |
 | `library/alpine:3.20-linux-amd64` | either | the official artifact |
 | `tenants/<tenant>/name:tag` | the API's `{"type":"smolmachine"}` source | your own artifact |
@@ -100,27 +124,31 @@ client may not be that.
 
 ## Security defaults, and why they are the defaults
 
-- **`push.sh` refuses without an explicit confirmation flag.** An irreversible, account-visible
-  write should not happen because a script was run with the wrong argument.
-- **The manifest digest is captured and printed**, because a tag can be moved and a digest cannot,
-  and it is the only handle the console can use.
+- **`push.sh` and `delete.sh` refuse without an explicit confirmation flag.** A write that
+  outlives the run, and a delete that cannot be taken back, should not happen because a script was
+  run with the wrong argument. `delete.sh` also refuses a repository outside `tenants/`.
+- **The key and the registry token reach `curl` on stdin** (`curl -K -`), never in its arguments,
+  where another process on the host could read them. The registry token is scoped to one
+  repository.
+- **The manifest digest is captured and printed**, because a tag can be moved and a digest cannot.
 - **Nothing here logs in to the registry.** The ambient cloud key is enough for push and tags, so
   no second credential is stored on disk.
-- **Cleanup deletes only machines this packet recorded.** It cannot and does not touch artifacts.
+- **Cleanup deletes only machines this packet recorded.** It does not touch artifacts; that is
+  `delete.sh`, one repository and tag at a time.
 
 ## Platform arms
 
-- **macOS arm64 client**: verified. Note `smol pack inspect` refuses an `amd64` artifact on an
-  `arm64` host, so on a Mac you can push and deploy what you cannot inspect.
+- **macOS arm64 client**: verified. `smol pack inspect` read an `amd64` artifact on an `arm64`
+  host on v1.32.4 and v1.38.1; on v1.14.3 it refused, so a Mac could push and deploy what it could
+  not inspect.
 - **Linux and Windows clients**: **not run.**
 
 ## What was not run
 
-- **Deleting an artifact**, by any route. There is none in the shipped tooling, and the console
-  was not exercised.
+- **The console's registry page.** Deletion was exercised through `delete.sh` and by hand only.
 - **`smol pack create`**, which builds an artifact from an image or a machine snapshot. This
   packet pulls one that already exists.
-- **`smol pack inspect`** against a matching-architecture artifact. On this host it refuses.
+- **`smol pack inspect` on an `amd64` host.** On the arm64 Mac it read the `amd64` artifact.
 - **The catalog endpoint.** `smol registry catalog` returns a registry 401 with a normal key.
 
 ## Corrections
@@ -128,8 +156,8 @@ client may not be that.
 ### 2026-11-09, smol v1.32.4
 
 **The push was not run.** The account used has no `smolskill-pack` repository yet (`smol
-registry tags` answers `blob not found`), so a push would have created an artifact that cannot be
-deleted, rather than rewriting a tag that exists. Step 4 ran instead against the library artifact,
+registry tags` answers `blob not found`), so a push would have created an artifact with no known
+way to delete it then, rather than rewriting a tag that exists. Step 4 ran instead against the library artifact,
 `scripts/verify-registry.sh library/alpine:3.20-linux-amd64`, which gave `runs_from_artifact=ok
 (3.20.10)`, `guest_arch=ok (x86_64)` and `result=registry_ok` for 865 micros. That proves the
 `smolmachine` source and the deploy, not a write.
@@ -145,7 +173,26 @@ cleanup ran as written. These changed:
 - The `smolmachine` source no longer needs `"arch"`. A create without it was accepted and the
   record came back with `"arch":"amd64"`. Passing it is still harmless.
 - A bare reference through `smol cloud deploy` resolves to the library now, as the API's does;
-  see `cloud-machine`. The first row of the table above is out of date.
+  see `cloud-machine`. The first row of the table above was out of date.
+
+### 2026-12-02, smol v1.38.1
+
+The preflight, both pulls (18512547 bytes), the refusal of `push.sh` without its flag, and
+`verify-registry.sh library/alpine:3.20-linux-amd64` (`result=registry_ok`, 855 micros) ran
+against production. `smol cloud deploy alpine:3.20` made a machine
+whose source is `registry.smolmachines.com/library/alpine:3.20`, and `smol pack inspect` read the
+`amd64` artifact on the arm64 Mac, so the table, the preflight's note and the inspect traps now say
+so. `cleanup.sh` now reports a refused delete as `delete_failed=<id> http=<status>`; see
+`cloud-machine`.
+
+Later the same day the push ran: `push.sh` with its flag pushed `smolskill-pack:v1`, and
+`verify-registry.sh` on it gave `runs_from_artifact=ok (3.20.10)`, `guest_arch=ok (x86_64)` and
+`result=registry_ok` for 855 micros. The artifact was then deleted by hand, as "Deleting a pushed
+artifact" describes, and the packet no longer says a push cannot be undone. A second push was
+deleted by `delete.sh` as published: without its flag it refused, and with it it gave
+`result=deleted`, then `result=deleted` again on a rerun against the gone artifact. `smol
+registry tags tenants/<tenant>/smolskill-pack` fails with `first component 'tenants' doesn't look
+like a registry hostname`; give it the host.
 
 ## Related packets
 
@@ -167,15 +214,17 @@ STATE="${SMOLSKILL_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/smol-skills}"
 mkdir -p "$STATE"
 IDFILE="$STATE/cloud-machines.ids"
 
+# The key reaches curl on stdin, never in its arguments, where another process
+# on the host could read it.
+authed() { printf 'header = "Authorization: Bearer %s"\n' "$SMOL_CLOUD_TOKEN" | curl -K - "$@"; }
+
 api() { # api METHOD PATH [JSON_BODY]
   local method="$1" path="$2" body="${3:-}"
   if [ -n "$body" ]; then
-    curl -sS -X "$method" --max-time 120 \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" -H 'content-type: application/json' \
+    authed -sS -X "$method" --max-time 120 -H 'content-type: application/json' \
       -d "$body" "$API$path"
   else
-    curl -sS -X "$method" --max-time 120 \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" "$API$path"
+    authed -sS -X "$method" --max-time 120 "$API$path"
   fi
 }
 
@@ -211,10 +260,10 @@ echo "namespace=${ns:-unknown}"
 [ -n "$ns" ] || { echo "note=no Registry line in auth status; the credential is not resolving"; echo "result=blocked"; exit 0; }
 
 echo "host_arch=$(uname -m)"
-# `smol pack inspect` refuses an artifact whose arch is not the host's, while the
-# cloud runs amd64. On an arm64 host you can push and deploy what you cannot inspect.
+# The cloud runs amd64. smol v1.32.4 and v1.38.1 `pack inspect` read an amd64
+# artifact on an arm64 host as well; v1.14.3 refused it.
 case "$(uname -m)" in
-  arm64|aarch64) echo "note=cloud guests are amd64; pack inspect will refuse an amd64 artifact on this host, deploy still works";;
+  arm64|aarch64) echo "note=cloud guests are amd64; deploy and pack inspect both work on this host";;
 esac
 
 # These four verbs disagree about whether you are logged in. Measured without a
@@ -245,24 +294,24 @@ printf '%s' "$out" | grep -q 'Pulled successfully' && echo "result=pulled" || { 
 
 ```bash
 #!/usr/bin/env bash
-# Pushes a .smolmachine artifact into the account's namespace.
-# A PUSH CANNOT BE UNDONE with any shipped tool. Refuses without confirmation.
+# Pushes a .smolmachine artifact into the account's namespace. What it writes stays
+# in the account until scripts/delete.sh removes it. Refuses without confirmation.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 require_token
 REF="${1:-}"; FILE="${2:-}"; CONFIRM="${3:-}"
 if [ -z "$REF" ] || [ -z "$FILE" ]; then
-  echo "usage: push.sh <registry-reference> <file.smolmachine> --i-understand-this-cannot-be-undone"; exit 2
+  echo "usage: push.sh <registry-reference> <file.smolmachine> --i-understand-this-stays-until-deleted"; exit 2
 fi
-if [ "$CONFIRM" != "--i-understand-this-cannot-be-undone" ]; then
+if [ "$CONFIRM" != "--i-understand-this-stays-until-deleted" ]; then
   echo "refused=yes"
-  echo "note=a pushed artifact cannot be deleted by smol pack, smol registry, or an OCI manifest DELETE"
+  echo "note=a pushed artifact stays in the registry and the catalog until scripts/delete.sh removes it; no smol verb deletes"
   echo "note=reuse one tag across runs rather than minting a new one; pass the confirmation flag to proceed"
   exit 2
 fi
 out=$(smol pack push "$REF" -f "$FILE" 2>&1); echo "$out" | sed 's/^/  /'
-# The manifest digest is the only immutable handle to what was pushed, and the
-# console is the only thing that can remove it. Capture it now or lose it.
+# The manifest digest is the immutable handle to the build that was pushed, and
+# the CLI lists no digest afterwards. Capture it now.
 echo "manifest=$(printf '%s' "$out" | sed -n 's/.*Manifest: *\(sha256:[0-9a-f]*\).*/\1/p')"
 printf '%s' "$out" | grep -q 'Pushed successfully' && echo "result=pushed" || { echo "result=push_failed"; exit 1; }
 ```
@@ -318,17 +367,26 @@ CEILING_MICROS="${SMOLSKILL_CEILING_MICROS:-1000000}"   # USD 1, asserted below
 
 total=0
 if [ -f "$IDFILE" ]; then
+  keep=""
+  # Newest first: a machine with a live branch answers 409 to its delete, so the
+  # branch, recorded after it, has to go first.
   while read -r id; do
     [ -n "$id" ] || continue
     # ?includeUsage=true returns the settled bill. A mid-life /usage read is a
     # documented lower bound, so this is the only figure worth recording.
-    resp=$(api DELETE "/v1/machines/$id?includeUsage=true")
+    resp=$(authed -sS -X DELETE --max-time 120 -w '\n%{http_code}' \
+      "$API/v1/machines/$id?includeUsage=true")
+    code="${resp##*$'\n'}"; resp="${resp%$'\n'*}"
+    if [ "$code" != 200 ]; then
+      echo "delete_failed=$id http=$code"; keep="$keep$id"$'\n'; continue
+    fi
     micros=$(printf '%s' "$resp" | sed -n 's/.*"totalMicros":\([0-9]*\).*/\1/p')
     secs=$(printf '%s' "$resp" | sed -n 's/.*"totalUptimeSeconds":\([0-9]*\).*/\1/p')
     echo "deleted=$id uptime_s=${secs:-0} micros=${micros:-0}"
     total=$(( total + ${micros:-0} ))
-  done < "$IDFILE"
-  rm -f "$IDFILE"
+  done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' "$IDFILE")
+  # A failed delete stays recorded, so a second run retries it.
+  if [ -n "$keep" ]; then printf '%s' "$keep" > "$IDFILE"; else rm -f "$IDFILE"; fi
 fi
 echo "settled_micros=$total"
 
@@ -355,8 +413,110 @@ fi
 
 over=no; [ "$total" -gt "$CEILING_MICROS" ] && over=yes
 echo "over_ceiling=$over (ceiling=${CEILING_MICROS} micros)"
-[ "$left" -eq 0 ] && [ "$over" = no ] && echo "result=clean" || echo "result=NOT_CLEAN"
-[ "$left" -eq 0 ] && [ "$over" = no ]
+[ "$left" -eq 0 ] && [ "$over" = no ] && [ -z "${keep:-}" ] && echo "result=clean" || echo "result=NOT_CLEAN"
+[ "$left" -eq 0 ] && [ "$over" = no ] && [ -z "${keep:-}" ]
+```
+
+### `scripts/delete.sh`
+
+```bash
+#!/usr/bin/env bash
+# Deletes an artifact this account pushed: the index a tag names, then each
+# platform manifest it lists, then the tag's catalog entry, and proves that
+# nothing of it is left. The API key and the registry token reach curl on
+# stdin, never in its arguments.
+set -uo pipefail
+. "$(dirname "$0")/lib.sh"
+require_token
+REPO="${1:-}"; TAG="${2:-}"; CONFIRM="${3:-}"
+REG="${SMOL_REGISTRY_URL:-https://registry.smolmachines.com}"
+if [ -z "$REPO" ] || [ -z "$TAG" ]; then
+  echo "usage: delete.sh <tenants/<tenant>/name> <tag> --delete-this-artifact"; exit 2
+fi
+case "$REPO" in
+  tenants/*) ;;
+  *) echo "refused=yes"; echo "note=only a repository under tenants/ can be this account's"; exit 2 ;;
+esac
+if [ "$CONFIRM" != "--delete-this-artifact" ]; then
+  echo "refused=yes"
+  echo "note=this deletes $REPO:$TAG and every platform build it lists; pass --delete-this-artifact to proceed"
+  exit 2
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+key() { printf 'header = "Authorization: Bearer %s"\n' "$SMOL_CLOUD_TOKEN" | curl -K - -sS --max-time 60 "$@"; }
+
+# The API key is not a registry token: sent as one, every registry call answers
+# 401 UNSUPPORTED. Exchange it for a token scoped to this one repository.
+tok=$(key "$API/v2/auth?service=registry.smolmachines.com&scope=repository:$REPO:pull,delete" | python3 -c '
+import json, sys
+try: d = json.load(sys.stdin)
+except Exception: d = {}
+print(d.get("token") or d.get("access_token") or "")')
+[ -n "$tok" ] || { echo "delete_token=FAIL"; echo "result=cannot_run"; exit 1; }
+echo "delete_token=ok"
+reg() { printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -K - -sS --max-time 60 "$@"; }
+
+ACCEPT='Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json'
+code=$(reg -D "$tmp/head" -o "$tmp/top.json" -w '%{http_code}' -H "$ACCEPT" "$REG/v2/$REPO/manifests/$TAG")
+top=$(tr -d '\r' < "$tmp/head" 2>/dev/null | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest: *//p')
+# A 404 means no manifest is left under the tag, as after an earlier partial
+# run; the catalog entry and the proof below still apply.
+case "$code" in
+  200) [ -n "$top" ] || { echo "tag=$TAG http=200 without a digest"; echo "result=cannot_run"; exit 1; } ;;
+  404) echo "tag=$TAG http=404 (no manifest left)"; top="" ;;
+  *) echo "tag=$TAG http=$code"; echo "result=cannot_run"; exit 1 ;;
+esac
+kids=$(python3 -c '
+import json, sys
+try: d = json.load(open(sys.argv[1]))
+except Exception: d = {}
+print(" ".join(m["digest"] for m in d.get("manifests", []) if m.get("digest")))' "$tmp/top.json")
+[ -z "$top" ] || echo "index=$top"
+for k in $kids; do echo "child=$k"; done
+
+# The index goes first: a platform manifest that an index still lists answers
+# 405 DENIED, and 202 once the index is gone.
+left=0
+for d in $top $kids; do
+  code=$(reg -o "$tmp/del.out" -w '%{http_code}' -X DELETE "$REG/v2/$REPO/manifests/$d")
+  echo "delete_manifest=$d http=$code"
+  [ "$code" = 202 ] || left=$((left+1))
+done
+
+# The catalog entry is a separate record, written by the push for the tag
+# pushed. 404 means it had none. Kept while a manifest is left, so the
+# artifact stays visible.
+if [ "$left" -eq 0 ]; then
+  code=$(key -o "$tmp/dereg.out" -w '%{http_code}' -X DELETE "$API/v1/registry/machines?repo=$REPO&tag=$TAG")
+  echo "catalog_deregister=$TAG http=$code"
+  case "$code" in 204|404) ;; *) left=$((left+1)) ;; esac
+else
+  echo "catalog_deregister=skipped (a manifest delete failed)"
+fi
+
+# Proof, read back rather than assumed: neither the tag nor its platform tags
+# are listed, and the catalog has no entry for it.
+tags=$(reg "$REG/v2/$REPO/tags/list" | python3 -c '
+import json, sys
+tag = sys.argv[1]
+try: d = json.load(sys.stdin)
+except Exception: print("unreadable"); sys.exit()
+print(" ".join(t for t in (d.get("tags") or []) if t == tag or t.startswith(tag + "-")))' "$TAG")
+echo "tags_left=${tags:-none}"
+[ -z "$tags" ] || left=$((left+1))
+n=$(key "$API/v1/registry/mine" | python3 -c '
+import json, sys
+repo, tag = sys.argv[1], sys.argv[2]
+try: d = json.load(sys.stdin)
+except Exception: print("unreadable"); sys.exit()
+print(sum(1 for e in d if e.get("repo") == repo and e.get("tag") == tag))' "$REPO" "$TAG")
+echo "catalog_entries_left=$n"
+[ "$n" = 0 ] || left=$((left+1))
+
+[ "$left" -eq 0 ] && echo "result=deleted" || echo "result=NOT_DELETED ($left left)"
+[ "$left" -eq 0 ]
 ```
 
 ## Traps, with the observation behind each
@@ -364,10 +524,10 @@ echo "over_ceiling=$over (ceiling=${CEILING_MICROS} micros)"
 Reproduced on smol v1.14.3 against `registry.smolmachines.com` on 2026-09-10 unless an item says
 otherwise.
 
-### A pushed artifact cannot be removed with any shipped tool
+### The API key is not a registry token, and the 401 says the operation does not exist
 
 `smol pack` has create, push, pull, inspect. `smol registry` has ls, catalog, tags, login,
-logout. Neither deletes. The OCI manifest delete is refused:
+logout. Neither deletes. A manifest delete sent with the API key as the bearer is refused:
 
 ```
 DELETE https://registry.smolmachines.com/v2/tenants/<tenant>/<name>/manifests/sha256:...
@@ -375,12 +535,14 @@ DELETE https://registry.smolmachines.com/v2/tenants/<tenant>/<name>/manifests/sh
 http=401
 ```
 
-The status says "authenticate" and the body says "this operation does not exist", so a client
-doing the correct thing for a 401 and retrying with fresh credentials will never succeed.
+The status says "authenticate" and the body says "this operation does not exist", and on
+2026-12-02 `GET /v2/` with the key gave the same answer, so the body describes the credential, not
+the delete. Exchange the key at `/v2/auth` for a registry token first; with it the delete is
+answered, as "Deleting a pushed artifact" shows.
 
-The push command's own closing line is *"Registered in your catalog"*: it creates durable state
-in the account and offers no way to undo it, while every other resource in this product family
-has a delete. **Plan the name, and reuse one tag across runs.**
+The push command's own closing line is *"Registered in your catalog"*: that entry is a second
+record, removed by `DELETE /v1/registry/machines`, not by deleting the manifests.
+**Plan the name, and reuse one tag across runs.**
 
 ### The registry verbs disagree about whether you are logged in
 
@@ -409,22 +571,30 @@ scripts here have a `bash` shebang for that reason.
 
 ### `smol pack inspect` takes a registry reference, not a local file
 
-Passing a local `.smolmachine` path gets it treated as a reference and produces a bare registry
-`401 UNAUTHORIZED`, which reads like a credential problem rather than a usage error. Compare
+A local `.smolmachine` path is treated as a reference. On smol v1.38.1 `./artifact.smolmachine`
+fails with `invalid dns name`, `artifact.smolmachine` with a bare registry `401 UNAUTHORIZED`, and
+`../x` with `invalid reference` naming path traversal: a network error and a credential error
+where the real problem is usage. Compare
 `smol registry tags` on a missing repository, which correctly says `Error: blob not found: ...`.
 
-### `smol pack inspect` refuses an artifact whose architecture is not the host's
+### `smol pack inspect` on v1.14.3 refused an artifact whose architecture is not the host's
 
-From an arm64 Mac against the amd64 artifact:
+From an arm64 Mac against the amd64 artifact, on v1.14.3:
 
 ```
 invalid manifest: no linux/arm64 build available for this machine;
 the registry has: linux/amd64
 ```
 
-So you cannot read the metadata of an artifact you cannot run, even though deploying that same
-reference works, because the cloud is amd64. On a Mac, push and deploy are available and inspect
-is not.
+On v1.32.4 and v1.38.1 the same call against
+`registry.smolmachines.com/library/alpine:3.20-linux-amd64` printed `Platform: linux/amd64` and the
+image, so on a current Mac push, deploy and inspect all work.
+
+### `smol registry tags` needs the registry host
+
+`smol registry tags tenants/<tenant>/smolskill-pack` fails with `first component 'tenants' doesn't
+look like a registry hostname`. Write `registry.smolmachines.com/tenants/<tenant>/smolskill-pack`,
+as below. The API's `smolmachine` source and `verify-registry.sh` take the form without the host.
 
 ### Tags come in two families
 
@@ -440,10 +610,12 @@ A plain tag is a multi-arch index; `-<os>-<arch>` is a concrete build. The suffi
 visible architecture signal, and the catalog endpoint that might have told you more is
 unavailable to a normal key.
 
-### A bare reference means different things to the CLI and the API
+### A bare reference resolves to `library/` through both the CLI and the API
 
-`smol cloud deploy alpine:3.20` resolves under your tenant namespace and 404s. The API's
-`{"type":"image","reference":"alpine:3.20"}` resolves to `library/`. Same string, two resolvers.
+On smol v1.38.1 `smol cloud deploy alpine:3.20` made a machine whose source is
+`registry.smolmachines.com/library/alpine:3.20`, as the API's
+`{"type":"image","reference":"alpine:3.20"}` does. On v1.14.3 the CLI resolved it under your
+tenant namespace and got a 404.
 
 ### The `smolmachine` source needs an explicit arch
 
@@ -460,5 +632,6 @@ inferred from the host that is making the call.
 Manifest: sha256:758bc14a6e65d4437a387d2cd2eced960c852966aa6361f6553fdd9a6a4e3026
 ```
 
-A tag can be moved; a digest cannot. Since nothing in the CLI can delete or list by digest
-afterwards, the push output is the one moment this handle is offered.
+A tag can be moved; a digest cannot. This is the build's digest, not the index's; nothing in the
+CLI lists either afterwards, so the push output is the one moment the CLI offers it. `delete.sh`
+reads both from the registry by tag.

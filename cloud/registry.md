@@ -107,7 +107,7 @@ credentials separate from Docker's.
 
 The public catalog and local `smolvm pack pull` workflow are live.
 
-An account can also push an artifact into its own namespace, `tenants/<tenant>/name:tag`, authenticated by its cloud API key, and run a cloud machine from it with the `smolmachine` source below; the [cloud-registry](/docs/guides/skills/cloud-registry) skill packet does both end to end. A push cannot be undone, because no shipped command deletes a pushed artifact. One-click launch from the public catalog does not exist.
+An account can also push an artifact into its own namespace, `tenants/<tenant>/name:tag`, authenticated by its cloud API key, and run a cloud machine from it with the `smolmachine` source below; the [cloud-registry](/docs/guides/skills/cloud-registry) skill packet does both end to end, and deletes the artifact again. No `smol` command deletes a pushed artifact; the registry API does, with a registry token exchanged for the key, and the packet's `delete.sh` makes those calls. One-click launch from the public catalog does not exist.
 
 Creating a cloud machine from a `.smolmachine` reference, where enabled, uses a source shaped like:
 
