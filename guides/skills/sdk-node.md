@@ -8,7 +8,7 @@ Drives smol cloud machines from Node with the smolmachines package, from install
 
 Verified on **smolmachines 1.32.4** from npm, **Node v24.13.0**, against **smolfleet API 0.1.0**,
 macOS 27.2 arm64, on 2026-11-09, twice, each time in a fresh project directory; first written on
-smolmachines 1.14.3 with Node v25.9.0 on 2026-09-10. The published package is 1.37.3 as of 2026-12-02, and of this packet only the preflight has run on it. What the re-runs found changed is under Corrections; the steps and traps are as first written. Done means a machine was created, ran
+smolmachines 1.14.3 with Node v25.9.0 on 2026-09-10. The published package is 1.37.3 as of 2026-12-02, and of this packet only step 1 has run on it, on macOS arm64 and Linux aarch64. What the re-runs found changed is under Corrections; the steps and traps are as first written. Done means a machine was created, ran
 a command, round-tripped a file, and was deleted, with every assertion made on a value.
 
 **The one trap that is specific to this SDK: `console.log(machine)` prints your API key.**
@@ -123,7 +123,11 @@ non-enumerable on the transport first. Both are one line and neither ships in th
 ## Platform arms
 
 - **macOS arm64, Node v25.9.0**: verified, in a fresh project directory.
-- **Linux and Windows**: **not run.**
+- **Linux aarch64, Node v18.19.1 from Ubuntu 24.04's `nodejs` package**: step 1 only, on
+  2026-12-03 with `smolmachines` 1.37.3, twice, each in a fresh project with an empty npm cache.
+  `npm install smolmachines` installed `smolmachines-linux-arm64-gnu` beside it, and the preflight
+  gave `tls_to_api=ok`, then `result=blocked` at `credential=none`. No cloud call was made.
+- **Windows**: **not run.**
 - **TypeScript**: **not run.** Everything here was executed as JavaScript; the package's type
   definitions were never type-checked.
 
