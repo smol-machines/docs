@@ -8,7 +8,7 @@ Points the smol CLI and raw HTTP at a smol cloud account with an API key, and pr
 
 Verified on **smol v1.32.4** and **smolfleet API 0.1.0** (`apiVersion` 2), macOS 27.2 arm64,
 against `https://api.smolmachines.com` on 2026-11-09, twice, each time from a fresh `HOME`; first
-written on smol v1.14.3 on 2026-09-10. What the re-run found changed is under Corrections; the steps and traps are as first written. Done means the account body reports
+written on smol v1.14.3 on 2026-09-10. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match. Done means the account body reports
 `status: active`, a machine list comes back as a list, and the CLI agrees with raw HTTP.
 
 This is the first packet. Every other cloud packet assumes it has passed.
@@ -68,12 +68,14 @@ smol auth status
 ```
 
 The `Access` line is the scope list and is the cheapest way to find out that a later task cannot
-pass. The account this packet was verified on carries
-`machine:create, machine:read, machine:exec, machine:delete, machine:files` and no volume,
-usage or admin scope.
+pass. The key this packet last ran with carries the five `machine:` scopes, `volume:create`,
+`volume:read`, `volume:delete` and `usage:read`, and no admin scope; scopes are per key, so read
+your own.
 
 There is no cleanup step. **This packet creates nothing on the account**, so nothing bills and
-nothing has to be deleted. To undo route B, `smol config set cloud.api_key ""`.
+nothing has to be deleted. To undo route B, delete the `api_key` line under `[cloud]` in
+`~/.config/smolvm/config.toml`, or the file. An empty value makes every cloud verb fail with
+`API key is empty`, and there is no `smol config unset`.
 
 ## What the preflight reports
 
@@ -98,13 +100,15 @@ text here.
   used anyway, the CLI writes `~/.config/smolvm/config.toml` at mode 600, which is correct.
 - **Nothing here prints the key**, and neither should anything built on it. Both scripts read the
   credential from the environment and never echo it, because a key reaches a transcript once and
-  stays there.
+  stays there. They hand it to `curl` on stdin, never in its arguments, where another process on
+  the host could read it.
 - **A key belongs in a mode-600 file outside every repository**, and the path is what gets handed
   around, not the value. Rotate it when the session that used it ends.
 - **Read the `Access` line rather than assuming a scope.** A key that cannot do the task fails
   late and confusingly; the scope list costs one command.
-- **The API rejects every path without a credential, including paths that do not exist**, so a
-  404 cannot be told from a 401 while unauthenticated. Only `/health` answers.
+- **A real route without a credential is a 401, and an unknown path is a 404** with a problem
+  body naming the OpenAPI URL, with or without a key. Of the real routes, only `/health` answers
+  without a key.
 
 ## Platform arms
 
@@ -130,13 +134,12 @@ Every step ran as written, with route A, and gave the outputs above. These chang
 - An unknown path is a 404 now, with or without a key. `GET /v1/nope`, `/v1/health`, `/` and
   `/openapi.json` on the API host answer `404` with a problem body whose `detail` is `no such
   endpoint; the API is described at https://smolmachines.com/openapi.json`. Only a real route
-  without a key is a `401`. That replaces the traps "The API 401s every path" and the empty-bodied
-  401s in the `/health` trap, and the matching line under security defaults. `/health` is still the
-  one route that answers without a key, so the preflight is unchanged.
+  without a key is a `401`. The traps and the line under security defaults now say so. `/health`
+  is still the one route that answers without a key, so the preflight is unchanged.
 - The generated OpenAPI lists 112 paths, not 44, still at `https://smolmachines.com/openapi.json`.
 - A persisted CLI key wins over `SMOL_CLOUD_TOKEN`, and so does an empty one. With a valid
   token in the environment and a stale key in `~/.config/smolvm/config.toml`, `smol cloud ls` failed
-  with `unknown API key`. After `smol config set cloud.api_key ""`, the undo step above, the file
+  with `unknown API key`. After `smol config set cloud.api_key ""`, the undo step first given here, the file
   holds `api_key = ""` and every cloud verb fails with `Error: API key is empty`, whatever the
   environment holds; `smol config show` reports it as `(set)`. There is no `smol config unset`. To
   undo route B, delete the `api_key` line under `[cloud]` in that file, or the file; with the file
@@ -148,6 +151,16 @@ Every step ran as written, with route A, and gave the outputs above. These chang
   `volume:delete` and `usage:read` as well as the five `machine:` scopes, so read the `Access` line
   for your own key rather than the list above.
 - The preflight's stamp moves to 1.32.4.
+
+### 2026-12-02, smol v1.38.1
+
+Every step ran with route A against `https://api.smolmachines.com`; the preflight said
+`version_status=newer` and `result=ready`. `verify-auth.sh` said `result=auth_ok` on 3 of 5 runs
+and `cli_auth_text=FAIL` beside a working key on the other 2: smol 1.38.1 exits 101 with a panic
+when the reader of its output closes the pipe first, as `grep -q` does on its first match, and
+`pipefail` turned that into a failed check. The script now captures the output before matching it.
+The logged-out hint names `smol config set cloud.api_key`, the 401 text ends `: Unauthorized`, and
+the generated OpenAPI lists 140 paths.
 
 ## Scripts
 
@@ -165,6 +178,9 @@ set -uo pipefail
 VERIFIED_CLI="1.32.4"
 VERIFIED_API="0.1.0"
 API="${SMOL_CLOUD_URL:-https://api.smolmachines.com}"
+# The key reaches curl on stdin, never in its arguments, where another process
+# on the host could read it.
+authed() { printf 'header = "Authorization: Bearer %s"\n' "$SMOL_CLOUD_TOKEN" | curl -K - "$@"; }
 notes=()
 
 # --- the CLI -----------------------------------------------------------------
@@ -219,7 +235,7 @@ fi
 # be gated on at all (see references/traps.md).
 status=""
 if [ -n "${SMOL_CLOUD_TOKEN:-}" ]; then
-  acct=$(curl -fsS --max-time 25 -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" "$API/v1/account" 2>/dev/null)
+  acct=$(authed -fsS --max-time 25 "$API/v1/account" 2>/dev/null)
   if [ -n "$acct" ]; then
     echo "account_readable=yes"
     status=$(printf '%s' "$acct" | sed -n 's/.*"status":"\([^"]*\)".*/\1/p')
@@ -253,6 +269,9 @@ echo "tenant_status=${status:-unknown}"
 set -uo pipefail
 
 API="${SMOL_CLOUD_URL:-https://api.smolmachines.com}"
+# The key reaches curl on stdin, never in its arguments, where another process
+# on the host could read it.
+authed() { printf 'header = "Authorization: Bearer %s"\n' "$SMOL_CLOUD_TOKEN" | curl -K - "$@"; }
 fails=0
 check() { # name expected actual
   if [ "$2" = "$3" ]; then echo "$1=ok ($3)"
@@ -264,7 +283,7 @@ if [ -z "${SMOL_CLOUD_TOKEN:-}" ]; then
   echo "result=cannot_verify"; exit 1
 fi
 
-acct=$(curl -fsS --max-time 25 -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" "$API/v1/account" 2>/dev/null)
+acct=$(authed -fsS --max-time 25 "$API/v1/account" 2>/dev/null)
 check account_status active "$(printf '%s' "$acct" | sed -n 's/.*"status":"\([^"]*\)".*/\1/p')"
 
 # A tenant id proves the body is this account's, not a generic 200.
@@ -273,7 +292,7 @@ tenant=$(printf '%s' "$acct" | sed -n 's/.*"tenantId":"\(tenant-[^"]*\)".*/\1/p'
 
 # The machine list is the call that a well-formed but dead key cannot satisfy.
 # Assert it parses as a list, not that it is empty: the account may be in use.
-list=$(curl -fsS --max-time 25 -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" "$API/v1/machines" 2>/dev/null)
+list=$(authed -fsS --max-time 25 "$API/v1/machines" 2>/dev/null)
 if printf '%s' "$list" | grep -q '^\['; then
   echo "http_machine_list=ok (list of $(printf '%s' "$list" | grep -o '"id"' | wc -l | tr -d ' '))"
 else
@@ -284,9 +303,13 @@ fi
 if command -v smol >/dev/null 2>&1; then
   if smol cloud ls >/dev/null 2>&1; then echo "cli_machine_list=ok (reachable)"
   else echo "cli_machine_list=FAIL expected=exit 0 actual=exit 1"; fails=$((fails+1)); fi
-  # Assert the text, never `smol auth status`'s exit code: it is 0 logged out.
-  if smol auth status 2>/dev/null | grep -q 'Logged in'; then echo "cli_auth_text=ok (Logged in)"
-  else echo "cli_auth_text=FAIL expected=Logged in actual=not logged in"; fails=$((fails+1)); fi
+  # Assert the text, never `smol auth status`'s exit code: it is 0 logged out. Capture it first:
+  # smol can exit 101 when a pipe reader such as grep -q closes early, a false FAIL under pipefail.
+  st="$(smol auth status 2>/dev/null)"
+  case "$st" in
+    *"Logged in"*) echo "cli_auth_text=ok (Logged in)" ;;
+    *) echo "cli_auth_text=FAIL expected=Logged in actual=not logged in"; fails=$((fails+1)) ;;
+  esac
 else
   echo "cli_machine_list=skipped (smol not on PATH)"
   echo "cli_auth_text=skipped (smol not on PATH)"
@@ -337,7 +360,7 @@ fails as if no credential were present:
 
 ```
 smol cloud ls
-Error: list machines: not authenticated (401 Unauthorized). Run `smol auth login` to re-authenticate.
+Error: list machines: not authenticated (401 Unauthorized): Unauthorized. Run `smol auth login` to re-authenticate.
 ```
 
 which names a command that does not fix it. See the next item.
@@ -347,9 +370,8 @@ which names a command that does not fix it. See the next item.
 `smol auth status` says `Log in with your account: smol auth login`, and
 `smol auth login --help` describes itself as *"Log in to a registry"*, taking only `--registry`,
 `--token`, `--token-stdin` and `--no-browser`. For a cloud API credential the routes are
-`SMOL_CLOUD_TOKEN` or `smol config set cloud.api_key`. No command output says that the cloud
-credential and the registry credential are separate things, which is what the `Access` and
-`Registry` lines of `auth status` imply.
+`SMOL_CLOUD_TOKEN` or `smol config set cloud.api_key`. The logged-out hint now also names
+`smol config set cloud.api_key`; nothing names `SMOL_CLOUD_TOKEN`.
 
 ### A persisted CLI key does not reach `curl`
 
@@ -358,11 +380,12 @@ directory is `smolvm`, shared with the local engine). Nothing reads that file ex
 a procedure that mixes CLI and HTTP steps needs `SMOL_CLOUD_TOKEN` as well. `preflight.sh`
 reports `account_readable=via_cli` in that state and says so rather than reporting a bad key.
 
-### The API 401s every path, including ones that do not exist
+### An unknown path is a 404, and a real route without a key is a 401
 
-`GET /v1/nope` unauthenticated returns 401, not 404, with an empty body. So the route surface
-cannot be probed without a credential, and a 401 never distinguishes "wrong key" from "no such
-route". This is correct behaviour and worth knowing before concluding a route is missing.
+`GET /v1/nope` returns 404, with or without a key, and a problem body whose `detail` is `no such
+endpoint; the API is described at https://smolmachines.com/openapi.json`. `GET /v1/machines`
+without a key returns 401 with `detail` `Unauthorized`. So a 401 says the route exists and the
+credential is missing or wrong, and a 404 says the path is not a route.
 
 ### `/health` is the only unauthenticated route, and it is the best preflight available
 
@@ -374,8 +397,8 @@ curl -fsS https://api.smolmachines.com/health
  "nodesTotal":4,"nodesReady":4,"groupsTotal":0,"poolsTotal":0,"uptimeSecs":92947}
 ```
 
-Every other path probed returns 401 with an empty body, including `/v1/health`, `/openapi.json`
-and `/`. Because `/health` answers without a credential, it is what lets a preflight say "the API
+Every other path probed without a key is a 404 with a problem body, including `/v1/health`,
+`/openapi.json` and `/`, or a 401 on a real route such as `/v1/machines`. Because `/health` answers without a credential, it is what lets a preflight say "the API
 is reachable and your key is wrong" instead of "something returned 401".
 
 Two cautions on reading it. **An advertised capability is not a working one**: the list above is
@@ -384,16 +407,15 @@ low value means a recent deployment, which is a reason to re-verify rather than 
 
 ### The generated OpenAPI is on the website host, not the API host
 
-`https://smolmachines.com/openapi.json` returns 200 with 44 paths and reports
-`smolfleet API 0.1.0`. `https://api.smolmachines.com/openapi.json` returns 401. A reader who has
+`https://smolmachines.com/openapi.json` returns 200 and reports `smolfleet API 0.1.0` (140 paths on 2026-12-02). `https://api.smolmachines.com/openapi.json` returns 404. A reader who has
 just been told the base URL is `api.smolmachines.com` will try it there and conclude the spec is
 gone.
 
 ### Scopes are visible and worth reading first
 
 ```
-Access     machine:create, machine:read, machine:exec, machine:delete, machine:files
+Access     machine:create, machine:read, machine:exec, machine:files, machine:delete, volume:create, volume:read, volume:delete, usage:read
 ```
 
-The account behind this packet has no volume, usage or admin scope. A task that needs one of
+The key behind this packet's last run has no admin scope. A task that needs one of
 those fails at the call, not at authentication, so the scope list is the cheapest early warning.

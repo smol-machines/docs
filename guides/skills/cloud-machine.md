@@ -9,7 +9,7 @@ Creates a smol cloud machine, runs commands in it, moves files in and out, stops
 Verified on **smol v1.32.4** and **smolfleet API 0.1.0** (`apiVersion` 2), macOS 27.2 arm64
 client, against `https://api.smolmachines.com` on 2026-11-09, twice, each time from a fresh `HOME`;
 first written on smol v1.14.3 on 2026-09-10. Guest architecture served was `amd64`. One full pass
-cost **920 micros (USD 0.00092)** for 5 uptime-seconds. What the re-run found changed is under Corrections; the steps and traps are as first written.
+cost **920 micros (USD 0.00092)** for 5 uptime-seconds. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match.
 
 Done means a marker written before a stop is readable after the start, the guest's own uptime
 proves it really rebooted, a file round-tripped through the API, and the machine id is gone from
@@ -35,7 +35,7 @@ lifecycle rather than at the start.
 
 ```bash
 scripts/create.sh smolskill-m1
-scripts/create.sh smolskill-m1 library/alpine:3.20
+# or, naming the image: scripts/create.sh smolskill-m1 library/alpine:3.20
 ```
 
 It records the id in a state file so cleanup is exact even if a later step throws, then polls a
@@ -96,7 +96,7 @@ is a documented lower bound, so it is the only figure worth recording.
 | Path | Survives | Why |
 |---|---|---|
 | `/workspace` | yes | the machine's storage disk, `/dev/vda` |
-| `/tmp` | **no** | a `tmpfs` sized at half the machine's RAM |
+| `/tmp` | **no** | on the root overlay, emptied at each start |
 
 ## Moving files
 
@@ -123,16 +123,22 @@ Machine.create(MachineConfig(..., branchable=True), conn).branch("child-name")
 ```
 
 Verified on 2026-09-10 through the Python SDK: a branch child ran a command and returned
-`FROM_BRANCH`. `branch()` takes the child's name as a required first argument.
+`FROM_BRANCH`. `branch()` takes the child's name as a required first argument. On 2026-12-02,
+with `smolmachines` 1.38.1, the child was created in 0.6 s and read a file the parent had written
+to `/workspace`.
+
+**Delete the branch before its source.** While a branch of it is live, the source's delete answers
+`409` with `checkpoint has 1 live branch; delete its branches before deleting it`. `cleanup.sh`
+deletes the ids it recorded newest first for that reason, and prints `delete_failed=<id>
+http=<status>` for any delete that does not answer `200`.
 
 `fork` is the older name for the same operation and still works everywhere: the CLI accepts it as
 an alias of `branch`, `--forkable` as an alias of `--branchable`, and the SDK keeps a separate
 `fork()` method taking `forkable=True` at create. Prefer `branch`.
 
-**The published spec documents no branch route** among its 44 paths, so this is not discoverable
-from the schema. That is a known property of this spec rather than a sign the feature is missing;
-see `references/traps.md`. Earlier material recorded this call failing with a server 500 on this
-deployment, which no longer reproduces.
+The published spec documents it as `POST /v1/machines/{id}/branches` and `/branches/batch`, with
+`/fork` and `/fork-batch` kept as the older names. Earlier material recorded this call failing with
+a server 500 on this deployment, which no longer reproduces.
 
 ## Security defaults, and why they are the defaults
 
@@ -148,7 +154,7 @@ deployment, which no longer reproduces.
   the image pull needs it. Scoping egress is a separate concern and is not covered by this
   packet.
 - **Nothing here prints the credential.** The scripts read `SMOL_CLOUD_TOKEN` from the
-  environment and pass it in a header.
+  environment and hand it to `curl` on stdin, never in its arguments.
 
 ## Platform arms
 
@@ -159,12 +165,14 @@ deployment, which no longer reproduces.
 ## What was not run
 
 - **Branching from this packet's own scripts.** It was verified through the Python SDK rather
-  than raw HTTP, because the published spec documents no route for it. Snapshot, checkpoint and
+  than raw HTTP. Snapshot, checkpoint and
   export were not exercised at all.
 - **Published ports, ingress and egress scoping.** Deliberately out of scope, and the machine
   record's networking fields carry a defect that is not routed around here.
-- **`mounts`.** The field exists in the create schema and cloud volumes are not built, so a
-  request carrying it is accepted and produces a machine silently missing its storage.
+- **`mounts`, beyond a missing volume.** A mount names a cloud volume (`/v1/volumes`). One naming
+  a volume that does not exist is accepted at create, with `state: stopped`; the start then answers
+  `400` with `volume '<name>' not found` and leaves the machine in `state: error`. A volume another
+  machine holds was not tried.
 - **The automatic cleanup fields** `autoStopSeconds`, `ttlSeconds` and `ephemeral`. They are in
   the create schema and were not exercised in this pass.
 - **The CLI half of the lifecycle.** Everything above was driven over HTTP. `smol cloud ls` is
@@ -178,7 +186,7 @@ Every step ran as written and gave the outputs above, with `really_rebooted` at 
 These changed:
 
 - `/tmp` is on the machine's disk now, emptied at each start. `mount` in the guest shows
-  `/dev/vda on /tmp type ext4`, beside `/workspace`. The table's `tmpfs` row is out of date; the
+  `/dev/vda on /tmp type ext4`, beside `/workspace`. The table's `tmpfs` row was out of date; the
   answer to "does it survive" is still no, and `tmp_wiped` still passes.
 - The query form of the files route is told apart now. `?path=` answers `404` with a problem
   body, `no such endpoint`, where a missing machine says `machine not found` and the suffix form's
@@ -196,6 +204,17 @@ These changed:
 - `smol cloud logs` now reads back the output of a detached `smol cloud exec`.
 - Not re-run: branching, a published port and `ready`, ingress forwarding the key, and the CLI's
   exit code from `smol cloud exec`.
+
+### 2026-12-02, smol v1.38.1
+
+Every step ran against `https://api.smolmachines.com`: `result=up`, `result=lifecycle_ok` with
+`really_rebooted=ok (uptime 1s)`, and a clean cleanup at 1346 micros. Running both create lines of
+step 2 one after the other made the second fail with `409` `machine name 'smolskill-m1' already
+exists`, so step 2 now shows one. `/tmp` is no mount of its own: it sits on the root overlay, and
+`/dev/vda` is mounted at `/workspace` and `/storage`. A source with a live branch refused its
+delete with `409`, and `cleanup.sh` printed `deleted=` with `micros=0` for it, so cleanup now checks
+the status and deletes newest first. `smol cloud exec -n <name> -- sh -c 'exit 42'` exits 42; a
+positional id is refused with `machine name or ID required`.
 
 ## Related packets
 
@@ -216,15 +235,17 @@ STATE="${SMOLSKILL_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/smol-skills}"
 mkdir -p "$STATE"
 IDFILE="$STATE/cloud-machines.ids"
 
+# The key reaches curl on stdin, never in its arguments, where another process
+# on the host could read it.
+authed() { printf 'header = "Authorization: Bearer %s"\n' "$SMOL_CLOUD_TOKEN" | curl -K - "$@"; }
+
 api() { # api METHOD PATH [JSON_BODY]
   local method="$1" path="$2" body="${3:-}"
   if [ -n "$body" ]; then
-    curl -sS -X "$method" --max-time 120 \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" -H 'content-type: application/json' \
+    authed -sS -X "$method" --max-time 120 -H 'content-type: application/json' \
       -d "$body" "$API$path"
   else
-    curl -sS -X "$method" --max-time 120 \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" "$API$path"
+    authed -sS -X "$method" --max-time 120 "$API$path"
   fi
 }
 
@@ -354,11 +375,11 @@ check failing_exec_exit_code 42 "$(printf '%s' "$r" | sed -n 's/.*"exitCode":\([
 
 # Files are a path SUFFIX on the route, with no leading slash. The ?path= query
 # form returns an empty-bodied 404 that reads exactly like "no such machine".
-up=$(curl -sS -X PUT --max-time 60 -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" \
+up=$(authed -sS -X PUT --max-time 60 \
      -H 'content-type: application/octet-stream' --data-binary 'ROUNDTRIP-9f3a' \
      -o /dev/null -w '%{http_code}' "$API/v1/machines/$ID/files/workspace/rb-rt.txt")
 check file_upload 204 "$up"
-check file_download ROUNDTRIP-9f3a "$(curl -sS --max-time 60 -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" "$API/v1/machines/$ID/files/workspace/rb-rt.txt")"
+check file_download ROUNDTRIP-9f3a "$(authed -sS --max-time 60 "$API/v1/machines/$ID/files/workspace/rb-rt.txt")"
 check file_in_guest ROUNDTRIP-9f3a "$(exout 'cat /workspace/rb-rt.txt')"
 
 # One marker per filesystem. Everything after this is a read.
@@ -383,8 +404,8 @@ up_s=$(exout 'cut -d. -f1 /proc/uptime')
 if [ -n "$up_s" ] && [ "$up_s" -lt 120 ]; then echo "really_rebooted=ok (uptime ${up_s}s)"
 else echo "really_rebooted=FAIL expected=uptime under 120s actual=${up_s:-unknown}"; fails=$((fails+1)); fi
 
-# Reported honestly rather than attempted: there is no branch or fork route in
-# the published spec, and the machine record says it cannot.
+# Reported rather than attempted: branching needs a machine created with it, and
+# the machine record says whether this one was.
 rec=$(api GET "/v1/machines/$ID")
 echo "branchable=$(printf '%s' "$rec" | sed -n 's/.*"branchable":\([a-z]*\).*/\1/p') forkable=$(printf '%s' "$rec" | sed -n 's/.*"forkable":\([a-z]*\).*/\1/p')"
 
@@ -406,17 +427,26 @@ CEILING_MICROS="${SMOLSKILL_CEILING_MICROS:-1000000}"   # USD 1, asserted below
 
 total=0
 if [ -f "$IDFILE" ]; then
+  keep=""
+  # Newest first: a machine with a live branch answers 409 to its delete, so the
+  # branch, recorded after it, has to go first.
   while read -r id; do
     [ -n "$id" ] || continue
     # ?includeUsage=true returns the settled bill. A mid-life /usage read is a
     # documented lower bound, so this is the only figure worth recording.
-    resp=$(api DELETE "/v1/machines/$id?includeUsage=true")
+    resp=$(authed -sS -X DELETE --max-time 120 -w '\n%{http_code}' \
+      "$API/v1/machines/$id?includeUsage=true")
+    code="${resp##*$'\n'}"; resp="${resp%$'\n'*}"
+    if [ "$code" != 200 ]; then
+      echo "delete_failed=$id http=$code"; keep="$keep$id"$'\n'; continue
+    fi
     micros=$(printf '%s' "$resp" | sed -n 's/.*"totalMicros":\([0-9]*\).*/\1/p')
     secs=$(printf '%s' "$resp" | sed -n 's/.*"totalUptimeSeconds":\([0-9]*\).*/\1/p')
     echo "deleted=$id uptime_s=${secs:-0} micros=${micros:-0}"
     total=$(( total + ${micros:-0} ))
-  done < "$IDFILE"
-  rm -f "$IDFILE"
+  done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' "$IDFILE")
+  # A failed delete stays recorded, so a second run retries it.
+  if [ -n "$keep" ]; then printf '%s' "$keep" > "$IDFILE"; else rm -f "$IDFILE"; fi
 fi
 echo "settled_micros=$total"
 
@@ -443,8 +473,8 @@ fi
 
 over=no; [ "$total" -gt "$CEILING_MICROS" ] && over=yes
 echo "over_ceiling=$over (ceiling=${CEILING_MICROS} micros)"
-[ "$left" -eq 0 ] && [ "$over" = no ] && echo "result=clean" || echo "result=NOT_CLEAN"
-[ "$left" -eq 0 ] && [ "$over" = no ]
+[ "$left" -eq 0 ] && [ "$over" = no ] && [ -z "${keep:-}" ] && echo "result=clean" || echo "result=NOT_CLEAN"
+[ "$left" -eq 0 ] && [ "$over" = no ] && [ -z "${keep:-}" ]
 ```
 
 ## Traps, with the observation behind each
@@ -574,15 +604,14 @@ one is how a billed machine survives a run.
 
 ### The published schema is behind the API
 
-The generated OpenAPI omits routes that work, including per-machine usage, export and share, and
-documents no parameters for the files route. **Do not conclude a route is missing from its absence
-in the schema**, and do not conclude a parameter does not exist either.
+The generated OpenAPI has omitted routes that work, and share is still absent. **Do not conclude
+a route or a parameter is missing from its absence in the schema.**
 
 Branch and fork are the sharpest case. `/health` advertises `machine.branch`,
 `machine.branch_batch`, `machine.branch_source_continues`, `machine.lineage` and
-`machine.portable_checkpoint`; no branch or fork path exists among the spec's 44; and a machine
+`machine.portable_checkpoint`, and a machine
 created without asking for them reports `branchable: false`, `forkable: false` and
-`capabilities.branch: false`. All three of those are true **and both operations work**, provided
+`capabilities.branch: false`. Both are true **and both operations work**, provided
 the machine was created with `branchable` or `forkable` set. The record's fields report what you
 asked for at create time, not what the cluster can do.
 

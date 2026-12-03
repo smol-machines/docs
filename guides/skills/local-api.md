@@ -6,10 +6,8 @@ title: "Local API: drive smolvm over HTTP"
 
 Drives smolvm programmatically over its local HTTP API (smolvm serve) instead of the CLI: create machines, exec and stream commands, move files in and out, and tear them down. Use when building a client, harness, agent tool or MCP backend over smolvm; when a create call is accepted but the machine behaves as if a field was ignored; when a file uploaded over the API has disappeared; when an exec that failed still returned HTTP 200; or when choosing between the Unix socket and loopback TCP. Do not use it as a substitute for the CLI in a shell script, and do not bind a plain listener beyond loopback: a server started without mutual TLS has no authentication of any kind.
 
-Verified on **smolvm v1.34.0** on macOS arm64 and Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24. Done means a machine went through
+Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a machine went through
 its whole lifecycle over HTTP and `GET /api/v1/machines/<name>` answers `NOT_FOUND` at the end.
-The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 Two rules run through everything here, and both are the same shape: **a 200 is not a result.**
 
@@ -173,17 +171,17 @@ messages, and `branch-and-checkpoint` covers pause alongside checkpoints.
 
 ## Platform arms
 
-- **macOS arm64**: v1.34.0 and v1.29.0 over both, v1.27.3 over the Unix socket, and v1.22.2 over both.
+- **macOS arm64**: v1.38.2, v1.34.0 and v1.29.0 over both, v1.27.3 over the Unix socket, and v1.22.2 over both.
 - **Linux aarch64**: v1.18.2 over the Unix socket, 2026-09-24, `result=lifecycle_ok` with all
   eleven checks. The single v1.22.2 run failed only at `machines_empty`, the check that then
   required an empty machine list, on `image-seed-*` helpers an interrupted run had left listed. On
-  v1.23.0 the current script passed over the Unix socket, run once.
+  v1.23.0 the current script passed over the Unix socket, run once, and on v1.38.2 over both.
 - **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, over both transports.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-11-09 against v1.34.0** on
-  Windows 11 Home build 10.0.26200 UBR 9711, where the whole lifecycle passed over loopback TCP. A `unix://` listen is refused there.
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
+  Windows 11 Home build 10.0.26300 UBR 9974, where the whole lifecycle passed over loopback TCP. A `unix://` listen is refused there.
   Error bodies arrive as on Unix; in PowerShell 5.1 read `$_.ErrorDetails.Message`, or use
   `curl.exe`. Routes live under `/api/v1/`; a bodiless POST to `start` is accepted from v1.21.0.
-  `pause` on a machine started without `branchable` answers 500 there from v1.28.1.
+  After a `resume` there, `stop` and `DELETE` answer 409 until an `exec` has run.
 
 ## Eval prompts, and what they produced
 
@@ -213,6 +211,15 @@ POST /api/v1/machines {"name":"...","image":"alpine","network":true,"memory":102
 ```
 
 A 404 returns `{"error":"machine 'nope-does-not-exist' not found","code":"NOT_FOUND"}`.
+
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). Every step on both hosts, over the Unix
+socket and over TCP: `result=lifecycle_ok`; `serve openapi` wrote 62 paths. `serve start --listen
+0.0.0.0:<port>` without TLS was refused with a message naming `SMOLVM_SERVE_TLS_CERT`,
+`SMOLVM_SERVE_TLS_KEY`, `SMOLVM_SERVE_TLS_CLIENT_CA` and `--insecure-no-auth`.
 
 ## Re-verified on v1.34.0
 
@@ -307,7 +314,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.34.0"
+VERIFIED_VERSION="1.38.2"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -367,14 +374,21 @@ case "$kernel" in
         # A VM's agent socket lives under the cache directory. macOS sockaddr_un
         # holds 104 bytes including the terminator.
         sock="$HOME/Library/Caches/smolvm/vms/0123456789abcdef/agent.sock"
+        netsock="$HOME/Library/Caches/smolvm/net/0123456789abcdef/1.sock"
         len=${#sock}
         emit socket_path_bytes "$len"
-        if [ "$len" -gt 100 ]; then
+        if [ "$len" -le 100 ]; then
+            emit socket_path_status ok
+        elif [ -n "${version:-}" ] && [ "$(printf '%s\n%s\n' "$version" 1.35.4 | sort -V | head -1)" != "1.35.4" ]; then
             emit socket_path_status too_long
             blocked=1
-            note "HOME is too deep: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install under a shorter HOME."
+            note "HOME is too deep for smolvm $version: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install v1.35.4 or later, or use a shorter HOME."
         else
-            emit socket_path_status ok
+            emit socket_path_status aliased
+            note "HOME puts VM sockets past the macOS path limit. From v1.35.4 smolvm binds them through a short alias in /tmp and the VM starts; before v1.35.4 every VM start fails here."
+            if [ "${#netsock}" -gt 103 ]; then
+                note "a named network (--network) binds its socket at full length and fails under this HOME with 'path must be shorter than SUN_LEN'; use a shorter HOME for it."
+            fi
         fi
         emit unsupported "cuda"
         emit unix_socket_transport yes
@@ -402,7 +416,7 @@ case "$kernel" in
         emit accel_access unknown
         blocked=1
         emit unix_socket_transport no
-        note "this script covers macOS and Linux. On Windows the API works over loopback TCP only; a unix:// listen is refused on v1.22.2. See references/windows.md."
+        note "this script covers macOS and Linux. On Windows the API works over loopback TCP only; a unix:// listen is refused on v1.38.2. See references/windows.md."
         ;;
 esac
 
@@ -715,6 +729,7 @@ list_vm_processes() {
             printf '%s\n' "$procs" | while read -r pid ppid rest; do
                 case "$rest" in "$SMOLVM_PREFIX"/smolvm-bin*) ;; *) continue ;; esac
                 case "$rest" in
+                    *" _boot-vm-owned "*) cfg="${rest#* _boot-vm-owned }"; printf '%s %s\n' "$pid" "${cfg% *}"; continue ;;
                     *" _boot-vm "*) printf '%s %s\n' "$pid" "${rest#* _boot-vm }"; continue ;;
                 esac
                 # An orphan counts only if it is a run; a fork has its parent's command line.
@@ -905,9 +920,9 @@ client with no certificate was refused during the handshake, one signed by the c
 `{"status":"ok","version":"1.22.2",...}` from `/health`, and with `--mtls-client-cn` set to another
 name the same certificate was refused. The server warns that without `--mtls-client-cn` any
 certificate the CA signed has full access. **It also opens a plain listener beside the TLS one**,
-`smolvm local API (loopback, plain) on http://127.0.0.1:<port + 1>` (`SMOLVM_SERVE_LOCAL_ADDR`
-moves it, to a loopback address only). It has no authentication and answers only `/health`,
-`/readyz`, `/capacity` and `/metrics`; the machine, exec and file routes are on the TLS port. Only
+`smolvm local API (loopback, plain) on http://127.0.0.1:<port + 1>` (`SMOLVM_SERVE_LOCAL_ADDR` moves
+it, to a loopback address only). It has no authentication and answers only `/health`, `/readyz`,
+`/capacity`, `/metrics` and `/inflight`; the machine, exec and file routes are on the TLS port. Only
 `/health` was requested here.
 
 ### Local image archives can be OCI layouts

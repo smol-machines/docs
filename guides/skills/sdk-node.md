@@ -8,7 +8,7 @@ Drives smol cloud machines from Node with the smolmachines package, from install
 
 Verified on **smolmachines 1.32.4** from npm, **Node v24.13.0**, against **smolfleet API 0.1.0**,
 macOS 27.2 arm64, on 2026-11-09, twice, each time in a fresh project directory; first written on
-smolmachines 1.14.3 with Node v25.9.0 on 2026-09-10. What the re-run found changed is under Corrections; the steps and traps are as first written. Done means a machine was created, ran
+smolmachines 1.14.3 with Node v25.9.0 on 2026-09-10. The published package is 1.37.3 as of 2026-12-02, and of this packet only the preflight has run on it. What the re-runs found changed is under Corrections; the steps and traps are as first written. Done means a machine was created, ran
 a command, round-tripped a file, and was deleted, with every assertion made on a value.
 
 **The one trap that is specific to this SDK: `console.log(machine)` prints your API key.**
@@ -154,6 +154,12 @@ changed:
 Not a re-run. The cloud API's create now takes a string `command` as well as an array and runs the
 string with `sh -lc`, as the cloud API reference describes, so the 422 in the trap below no
 longer holds. What this SDK does with a string was not run again; pass an array, as before.
+
+### 2026-12-02, smolmachines 1.37.3
+
+Only the preflight ran, with no key, on Node v24.13.0 on macOS arm64, twice: `sdk_version=1.37.3`,
+`package_smolmachines=resolvable` and `tls_to_api=ok`, then `result=blocked` at `credential=none`.
+The steps after it were not run on this version.
 
 ## Related packets
 

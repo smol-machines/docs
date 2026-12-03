@@ -8,7 +8,7 @@ A pack is a portable, self-contained machine artifact. Its `.smolmachine` file c
 
 ## What a pack captures
 
-A pack created from an image captures the prepared disk environment. A pack created from an existing VM also captures disk state.
+A pack created from an image captures the prepared disk environment. A pack created from an existing VM made from an image captures the image with the changes made to its root filesystem, such as installed packages; `/workspace` is on a separate storage disk, which such a pack carries only when `pack create --from-vm` is given `--include-workspace`. A VM made without an image is packed with both of its disks.
 
 The source VM must be stopped before `pack create --from-vm` can package it. The pack does not capture RAM or running processes. Starting the artifact boots a new machine from its packaged disk state.
 

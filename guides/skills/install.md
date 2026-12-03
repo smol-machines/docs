@@ -6,11 +6,9 @@ title: "Install: set up smolvm and prove the host boots"
 
 Installs smolvm from a published release and proves the host can actually boot a microVM before any other work starts. Use when setting smolvm up on a new machine, a CI runner or an agent's own environment; when a first boot fails with krun_start_enter -22, KVM_DENIED or "agent did not become ready"; when checking whether a host meets smolvm's requirements at all; or when an install has to be isolated from an existing one and then removed. Do not use it to remove an existing install (see the teardown packet) or for anything after the first boot has succeeded.
 
-Verified on **smolvm v1.34.0** on macOS arm64 and Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
+Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
 one command and exited. A version number alone proves nothing: on every
 platform here there is at least one way for the install to succeed and every VM start to fail.
-The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 `scripts/preflight.sh` reports the host as `key=value` lines and ends with `result=ready`,
 `result=not_installed` or `result=blocked`. Run it first, and run it again after the install if
@@ -27,11 +25,13 @@ scripts/preflight.sh
 `result=not_installed` on a fresh host means the host is fit and smolvm is simply missing: go on
 to step 2 and run this again afterwards. With another smolvm first on `PATH`, it describes that one
 instead and can end `result=ready`: read `smolvm_path=` and the `note=` before trusting it. Stop on `result=blocked` and read the `note=` lines. The
-two that block a fresh host are
-`accel_access=denied` on Linux (your user cannot open `/dev/kvm`) and `socket_path_status=too_long`
-on macOS (the install path is too deep for a VM's Unix socket). Both have a fix in
-`references/traps.md`, and neither announces itself later: the installer warns about KVM and
-continues, and before v1.28.0 the path limit surfaces as an error about disks.
+one that blocks a fresh host is `accel_access=denied` on Linux (your user cannot open `/dev/kvm`);
+the installer warns about it and continues. On macOS a deep `HOME` gives
+`socket_path_status=aliased`: from v1.35.4 smolvm binds a socket path over the macOS limit through
+a short alias in /tmp and the VM starts, though a named network (`--network`) still fails there.
+With a binary older than v1.35.4 the same `HOME` gives `socket_path_status=too_long` and
+`result=blocked`, and before v1.28.0 that limit surfaces as an error about disks.
+`references/traps.md` has both fixes.
 
 **2. Install from the published release.**
 
@@ -60,8 +60,11 @@ On Linux `info: KVM access verified` appears only when your user can already ope
 
 To install without touching an existing one, point `HOME` at a scratch directory: every path
 smolvm uses moves with it on macOS, and on Linux once `XDG_DATA_HOME` and `XDG_CACHE_HOME` are
-unset, since both outrank `HOME` there. Keep that directory shallow on macOS. This does not work on
-Windows, where state cannot be relocated at all. See `references/layout.md`.
+unset, since both outrank `HOME` there. Keep that directory shallow on macOS if you use a named
+network (`--network`) or a release before v1.35.4. On Windows `HOME` does not move smolvm's state.
+`SMOLVM_DATA_DIR=<root>` moved it to `<root>\AppData\Local\smolvm` on v1.38.2, the one release
+that ran it there; `--state-dir`, which sets the same variable, was not run there. Otherwise it
+stays in `%LOCALAPPDATA%\smolvm`. See `references/layout.md`.
 
 Windows does not use this installer. See `references/windows.md`.
 
@@ -79,13 +82,14 @@ guest kernel is not the host's. `--image <ref>` boots another image; when Docker
 failure it prints the three misreadings that cost the most time, before you clean up and lose the
 evidence.
 
-It boots a 2048 MiB guest, and a machine you create without `--mem` asks for 8192. A host can pass
-this step and still fail every default-size machine with `agent did not become ready within 30
+It boots a 2048 MiB guest, and a machine you create without `--mem` asks for the default: from
+v1.34.1 half of this host's RAM, between 1024 and 8192 MiB, and 8192 MiB before it. A host can pass
+this step and still fail every default-size machine with `agent did not become ready within N
 seconds`; if your work uses the default, boot one at that size too. `references/traps.md` has the
-measurement. From v1.22.0 the first run of each registry image also starts a seed helper at 8192
-MiB whatever `--mem` says. When that helper cannot start the run prints
-`WARN no image seed; pulling in the guest` and goes on: after the helper's 30 s timeout on a host
-that cannot boot 8192 MiB, or at once when the helper's own pull is refused, as it is under the rate
+measurement. From v1.22.0 the first run of each registry image also starts a seed helper at that
+default memory whatever `--mem` says. When that helper cannot start the run prints
+`WARN no image seed; pulling in the guest` and goes on: after the helper's readiness timeout on a
+host that cannot boot it, or at once when the helper's own pull is refused, as it is under the rate
 limit.
 
 **4. Clean up.**
@@ -109,7 +113,7 @@ included, so read the plain report first.
 | `platform` | `darwin-aarch64`, `linux-aarch64`, `linux-x86_64` |
 | `accel`, `accel_access` | `hvf` and `kern.hv_support`, or `kvm` and whether `/dev/kvm` is readable and writable |
 | `macos_version`, `hardware_verified` | `hardware_verified=no` and `result=blocked` on an Intel Mac: no `darwin-x86_64` archive is published for v1.34.0 |
-| `socket_path_bytes`, `socket_path_status` | macOS only, and the single most common cause of "macOS is broken" |
+| `socket_path_bytes`, `socket_path_status` | macOS only: `ok`; `aliased` when a VM socket path passes the limit and the binary is v1.35.4 or later, or not installed yet, which boots; `too_long` with an older binary, which blocks |
 | `unsupported` | features this platform does not have |
 | `result` | `ready`, `not_installed` (the host is fit and smolvm is missing) or `blocked` |
 
@@ -132,18 +136,19 @@ included, so read the plain report first.
 
 ## Platform arms
 
-- **macOS arm64**: verified on v1.34.0. The path-length rule in `references/traps.md` applies to
-  every install.
-- **Linux aarch64**: verified on v1.18.2, and run once on v1.22.2 and on v1.34.0. **Linux x86_64**: verified on
+- **macOS arm64**: verified on v1.38.2. The path-length rule in `references/traps.md` applies before
+  v1.35.4, and to a named network (`--network`) on every release.
+- **Linux aarch64**: verified on v1.38.2 and v1.18.2, and run once on v1.22.2 and on v1.34.0. **Linux x86_64**: verified on
   v1.34.0, twice, on an NVIDIA A10 cloud host. The `kvm` group check applies to every
   fresh host.
 - **Intel Mac**: the installer accepts macOS 11 or later on Intel and then stops at the download,
   because no `darwin-x86_64` archive is published for v1.34.0; `preflight.sh` says so.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-11-09 against v1.34.0** on
-  Windows 11 Home build 10.0.26200 UBR 9711, where it confirmed. The
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
+  Windows 11 Home build 10.0.26300 UBR 9974, where it confirmed. The
   three facts that break a Unix-shaped script are there: the zip unpacks into a nested versioned
-  folder, state lives in `%LOCALAPPDATA%\smolvm` and cannot be moved, and a script must never
-  capture `machine start` output because it never returns.
+  folder, state lives in `%LOCALAPPDATA%\smolvm` unless `SMOLVM_DATA_DIR` moves it, as it did on
+  v1.38.2 ([smolvm#2432](https://github.com/smol-machines/smolvm/issues/2432)), and a script
+  must not capture `machine start` output through a file redirect, which never returns.
 
 ## Eval prompts, and what they produced
 
@@ -152,8 +157,8 @@ arm64 on v1.23.0: `result=not_installed`, the install, then `result=ready`, `gue
 `guest_kernel=Linux 6.12.95`, `is_a_vm=yes`, `result=boot_ok`.
 
 **2. "smolvm is installed but every `machine run` fails with `krun_start_enter returned: -22`.
-What is wrong?"** Reproduced on macOS on v1.22.2 by installing into a 52-character `HOME`. The
-preflight names the cause before any VM is started:
+What is wrong?"** On a release before v1.35.4: reproduced on macOS on v1.22.2 by installing into a
+52-character `HOME`. The preflight names the cause before any VM is started:
 
 ```
 socket_path_bytes=106
@@ -162,11 +167,25 @@ result=blocked
 ```
 
 and the boot then fails with `krun_start_enter returned: -22 (EINVAL ...)`, whose text blames
-disks and device options.
+disks and device options. From v1.35.4 the same `HOME` gives `socket_path_status=aliased` and the
+boot succeeds.
 
 **3. "Set up smolvm somewhere throwaway so it does not touch my existing install, then remove
 it."** Install under a scratch `HOME`, then `install.sh --uninstall`; on v1.22.2 it printed
 `success: smolvm has been uninstalled`, and `find "$HOME" -iname '*smolvm*'` was empty afterwards.
+
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). On macOS: `result=not_installed`, the
+installer printed `Installing version: 1.38.2` and `Checksum verified`, then `result=ready`,
+`guest_kernel=Linux 6.18.60`, `result=boot_ok` and a clean cleanup. Under a `HOME` that puts the
+socket path at 207 bytes the preflight said `socket_path_status=aliased` and `result=ready`, and a
+VM booted with its state root (`SMOLVM_DATA_DIR`) that deep; a `machine run --network` under the
+same root failed with `path must be shorter than SUN_LEN`, and under a short root it ran. On Linux
+the same install, `KVM access verified`, then `result=boot_ok` with `guest_kernel=Linux 6.18.60` on
+the first boot.
 
 ## Re-verified on v1.34.0
 
@@ -267,7 +286,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.34.0"
+VERIFIED_VERSION="1.38.2"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -336,14 +355,21 @@ case "$kernel" in
         # A VM's agent socket lives under the cache directory. macOS sockaddr_un
         # holds 104 bytes including the terminator.
         sock="$HOME/Library/Caches/smolvm/vms/0123456789abcdef/agent.sock"
+        netsock="$HOME/Library/Caches/smolvm/net/0123456789abcdef/1.sock"
         len=${#sock}
         emit socket_path_bytes "$len"
-        if [ "$len" -gt 100 ]; then
+        if [ "$len" -le 100 ]; then
+            emit socket_path_status ok
+        elif [ -n "${version:-}" ] && [ "$(printf '%s\n%s\n' "$version" 1.35.4 | sort -V | head -1)" != "1.35.4" ]; then
             emit socket_path_status too_long
             blocked=1
-            note "HOME is too deep: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install under a shorter HOME."
+            note "HOME is too deep for smolvm $version: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install v1.35.4 or later, or use a shorter HOME."
         else
-            emit socket_path_status ok
+            emit socket_path_status aliased
+            note "HOME puts VM sockets past the macOS path limit. From v1.35.4 smolvm binds them through a short alias in /tmp and the VM starts; before v1.35.4 every VM start fails here."
+            if [ "${#netsock}" -gt 103 ]; then
+                note "a named network (--network) binds its socket at full length and fails under this HOME with 'path must be shorter than SUN_LEN'; use a shorter HOME for it."
+            fi
         fi
         emit unsupported "cuda"
         ;;
@@ -368,7 +394,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows use references/windows.md, run there by hand on v1.22.2."
+        note "this script covers macOS and Linux. On Windows use references/windows.md, run there by hand on v1.38.2."
         ;;
 esac
 
@@ -548,6 +574,7 @@ list_vm_processes() {
             printf '%s\n' "$procs" | while read -r pid ppid rest; do
                 case "$rest" in "$SMOLVM_PREFIX"/smolvm-bin*) ;; *) continue ;; esac
                 case "$rest" in
+                    *" _boot-vm-owned "*) cfg="${rest#* _boot-vm-owned }"; printf '%s %s\n' "$pid" "${cfg% *}"; continue ;;
                     *" _boot-vm "*) printf '%s %s\n' "$pid" "${rest#* _boot-vm }"; continue ;;
                 esac
                 # An orphan counts only if it is a run; a fork has its parent's command line.
@@ -631,15 +658,17 @@ fi
 
 ### `krun_start_enter returned: -22 (EINVAL ...)` on macOS
 
-**It means your install path is too long.** The error text names disks and device options; the
-cause is the path length. The one other cause is a binary that lost its hypervisor entitlement by being
-re-signed or built locally; [known limitations](https://github.com/smol-machines/smolvm/blob/main/docs/limitations.md) has the fix for that, and the
-release binary the installer lays down has it.
+**Before v1.35.4 it means your install path is too long.** The error text names disks and device
+options; the cause is the path length. The one other cause is a binary that lost its hypervisor
+entitlement by being re-signed or built locally; [known limitations](https://github.com/smol-machines/smolvm/blob/main/docs/limitations.md) has the
+fix for that, and the release binary the installer lays down has it.
 
 A VM's agent socket is `$HOME/Library/Caches/smolvm/vms/<16 hex>/agent.sock`. macOS
 `sockaddr_un.sun_path` holds 104 bytes including the terminator, so once `$HOME` is deep enough
-the socket path no longer fits and **every** VM start fails immediately. Measured by installing
-into `$HOME` directories of increasing length:
+the socket path no longer fits and **every** VM start fails immediately on those releases. From
+v1.35.4 smolvm binds a longer path through a short alias in /tmp and the VM starts; a named network
+(`--network`) still binds its socket at full length and fails with `path must be shorter than
+SUN_LEN`. Measured by installing into `$HOME` directories of increasing length:
 
 | socket path bytes | result |
 |---|---|
@@ -649,7 +678,8 @@ into `$HOME` directories of increasing length:
 | 106 | `-22` |
 
 `scripts/preflight.sh` computes that path and reports `socket_path_bytes` and
-`socket_path_status` before you install anything.
+`socket_path_status` before you install anything, and from v1.35.4 says `aliased` instead of
+blocking.
 
 Of the traps here this one took longest to diagnose, and it was first concluded to be "macOS is
 broken". Everything else was ruled out by running it. The same release boots from a short `$HOME`
@@ -658,9 +688,9 @@ not a regression; the installed binary matches the tarball byte for byte; `kern.
 and an ad-hoc-signed C program linking the release's own `libkrun.dylib` runs a VM to completion
 and accepts smolvm's own `storage.raw` and `overlay.raw`.
 
-**A CI job or an agent harness that installs under a deep temporary directory will hit this and
-will not be able to tell why.** Nothing in the README or the installer mentions a path-length
-limit.
+**A CI job or an agent harness on a release before v1.35.4 that installs under a deep temporary
+directory will hit this and will not be able to tell why.** Nothing in the README or the installer
+mentions a path-length limit.
 
 ### `KVM_DENIED` on a fresh Linux box
 
@@ -695,20 +725,24 @@ guest and time out on a large one, and the message is the same. Measured on Lima
 | 2048 | booted, 33 s | booted, 36 s |
 | 2560 to 8192 | `agent did not become ready within 30 seconds` | the same at 4096 and 8192 |
 
-The default is 8192, so on such a host `machine create` without `--mem` gives a machine that never
-starts, while `scripts/verify-boot.sh` at 2048 passes. Bisect on `--mem` before designing around
-it: the same host booted 8192 on v1.14.6 on 2026-09-10, when its host was not paging.
+The default was 8192 on these releases, so on such a host `machine create` without `--mem` gives a
+machine that never starts, while `scripts/verify-boot.sh` at 2048 passes. Bisect on `--mem` before
+designing around it: the same host booted 8192 on v1.14.6 on 2026-09-10, when its host was not
+paging.
 
 **From v1.22.0 a first boot can wait out that timeout before it starts.** The first run of each
 registry image builds a shared seed of it in a helper machine, `image-seed-<hash>-<pid>`, which
-boots at 8192 MiB whatever `--mem` asks for. On Lima `linux-kvm` on 2026-10-03, which booted 2048
-and timed out at 4096 and 8192, `scripts/verify-boot.sh` printed
-`WARN no image seed; pulling in the guest ... agent did not become ready within 30 seconds`, fell
-back to pulling inside its own 2048 MiB guest, and passed in 87 s. On a host that boots 8192 the
-seed is built once and later runs of that image start in about a second.
+boots at the default memory (8192 MiB on these releases) whatever `--mem` asks for. On Lima
+`linux-kvm` on 2026-10-03, which booted 2048 and timed out at 4096 and 8192,
+`scripts/verify-boot.sh` printed `WARN no image seed; pulling in the guest ... agent did not become
+ready within 30 seconds`, fell back to pulling inside its own 2048 MiB guest, and passed in 87 s. On
+a host that boots 8192 the seed is built once and later runs of that image start in about a second.
 
-The 30 s limit is a hard-coded constant (`src/agent/manager.rs`, `AGENT_READY_TIMEOUT`) and
-**there is no flag or environment variable that raises it** for `machine run` or `machine start`.
+From v1.29.0 a cold boot fails after 30 seconds without boot progress, with `agent did not become
+ready within N seconds: no boot progress for 30 seconds`, or after 180 seconds in all, with `agent
+did not become ready within 180 seconds` (`src/agent/manager.rs`, `AGENT_READY_TIMEOUT` and
+`AGENT_READY_MAX`). **No flag or environment variable changes either** for `machine run` or
+`machine start`.
 `SMOLVM_AGENT_READY_TIMEOUT_SECS` exists but is read only by `pack run`.
 
 ### `TOOMANYREQUESTS` from `crane manifest`
@@ -789,3 +823,9 @@ so the stripping is harmless and tells you nothing about a library problem.
   it still fails as `-22`, measured on v1.29.0, most likely because `control.sock` in the same
   directory is two bytes longer and is not checked. Keep `agent.sock` at 101 bytes or less; the
   preflight's `socket_path_status` check is unchanged.
+- **2026-12-02, v1.38.2 run.** On macOS 27.2 arm64, with a state root (`SMOLVM_DATA_DIR`) that
+  puts the agent socket path at 207 bytes, a VM booted, where the preflight then in use said
+  `socket_path_status=too_long` and `result=blocked` for a `HOME` that deep; it now blocks only a
+  binary older than v1.35.4 (#2234) and says `aliased` otherwise. `machine run --network` under
+  that root failed with `failed to lease a subnet on network '<name>': path must be shorter than
+  SUN_LEN`, and ran under a short one.

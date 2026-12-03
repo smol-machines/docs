@@ -88,4 +88,4 @@ smolvm pack create --image python:3.12-alpine -o python312
 ./python312 run -- python3 --version
 ```
 
-For project-specific dependencies, put the image, initialization commands, resources, and entrypoint in a Smolfile, then create a pack from that file.
+For project dependencies, create a machine from a Smolfile whose `init` installs them, start and stop it once, then run `smolvm pack create --from-vm <machine> -o <name>`; a pack made straight from the Smolfile does not run its `init` commands.

@@ -9,7 +9,7 @@ Provokes every failure the smol cloud API can return and shows what a client mus
 Verified on **smolfleet API 0.1.0** and **smol v1.32.4**, macOS 27.2 arm64 client, on
 2026-11-09, twice, each time from a fresh `HOME`; first written on smol v1.14.3 on 2026-09-10. One
 pass cost **911 micros (USD 0.00091)** for 5 uptime-seconds; most of the packet costs nothing,
-because most failures happen before a machine exists. What the re-run found changed is under Corrections; the steps and traps are as first written.
+because most failures happen before a machine exists. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match.
 
 Three rules:
 
@@ -125,8 +125,8 @@ So a client cannot triage by status alone. The `code` narrows it, but every `422
 - **`402`, billing restriction.** Needs a suspended or over-budget tenant. Not provokable on a
   healthy account, and not guessed.
 - **`429`, rate limiting.** The budget is roughly 10000 requests per period and a burst did not
-  approach it. `x-ratelimit-remaining` is returned and is undocumented; it is the cheapest way to
-  see what a burst consumed.
+  approach it. `ratelimit-remaining` comes back on a 200 and a 404, and `x-ratelimit-remaining` on a
+  200; either is the cheapest way to see what a burst consumed.
 - **`5xx`.** Nothing here can cause one on purpose. `machine_interrupted` is covered by the
   control plane's tests instead: an exec whose machine is stopped under it.
 - **`501`** was recorded from the export route by an earlier run and was not re-provoked here.
@@ -144,6 +144,14 @@ line but one:
   Probe a route your own key's `Access` line does not cover.
 - The rate limit headers have standard names too. Besides `x-ratelimit-remaining`, responses
   carry `ratelimit-limit` (10000 on this account) with `ratelimit-remaining` and `ratelimit-reset`.
+
+### 2026-12-02, smol v1.38.1
+
+Both scripts ran against `https://api.smolmachines.com`. `provoke-exec.sh` said `result=all_provoked`;
+`provoke-http.sh` failed only `missing_scope_403`, as above, so the probe now asks for
+`/v1/billing/meters`. The bad-key 401 carried no rate limit header. `cleanup.sh` printed
+`deleted=` with `micros=0` for a machine whose delete was refused, so it now prints
+`delete_failed=<id> http=<status>`, keeps that id for the next run, and deletes newest first.
 
 ## Related packets
 
@@ -166,15 +174,17 @@ STATE="${SMOLSKILL_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/smol-skills}"
 mkdir -p "$STATE"
 IDFILE="$STATE/cloud-machines.ids"
 
+# The key reaches curl on stdin, never in its arguments, where another process
+# on the host could read it.
+authed() { printf 'header = "Authorization: Bearer %s"\n' "$SMOL_CLOUD_TOKEN" | curl -K - "$@"; }
+
 api() { # api METHOD PATH [JSON_BODY]
   local method="$1" path="$2" body="${3:-}"
   if [ -n "$body" ]; then
-    curl -sS -X "$method" --max-time 120 \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" -H 'content-type: application/json' \
+    authed -sS -X "$method" --max-time 120 -H 'content-type: application/json' \
       -d "$body" "$API$path"
   else
-    curl -sS -X "$method" --max-time 120 \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" "$API$path"
+    authed -sS -X "$method" --max-time 120 "$API$path"
   fi
 }
 
@@ -205,11 +215,13 @@ set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 require_token
 fails=0
-# probe NAME EXPECTED_STATUS EXPECTED_BODY_SUBSTRING curl-args...
+# probe NAME EXPECTED_STATUS EXPECTED_BODY_SUBSTRING key|nokey curl-args...
+# "key" sends the account key, on curl's stdin.
 probe() {
-  local name="$1" want="$2" needle="$3"; shift 3
+  local name="$1" want="$2" needle="$3" auth="$4"; shift 4
   local body status
-  body=$(curl -sS --max-time 45 -o /tmp/ce.$$ -w '%{http_code}' "$@"); status="$body"
+  if [ "$auth" = key ]; then status=$(authed -sS --max-time 45 -o /tmp/ce.$$ -w '%{http_code}' "$@")
+  else status=$(curl -sS --max-time 45 -o /tmp/ce.$$ -w '%{http_code}' "$@"); fi
   body=$(head -c 300 /tmp/ce.$$ | tr '\n' ' ')
   if [ "$status" = "$want" ] && case "$body" in *"$needle"*) true;; *) false;; esac; then
     echo "$name=ok ($status)"
@@ -217,23 +229,23 @@ probe() {
     echo "$name=FAIL expected=$want+'$needle' actual=$status '$body'"; fails=$((fails+1))
   fi
 }
-H="Authorization: Bearer $SMOL_CLOUD_TOKEN"
 J='content-type: application/json'
 
 # Every error is problem+json; 401 carries code unknown_key.
-probe unknown_key_401 401 unknown_key -H 'Authorization: Bearer smk_wrong' "$API/v1/machines"
+probe unknown_key_401 401 unknown_key nokey -H 'Authorization: Bearer smk_wrong' "$API/v1/machines"
 # A route that does not exist is 404 even without a key, and points at the OpenAPI document.
-probe nonexistent_path_404 404 "openapi.json" "$API/v1/nope"
-# 403 names the exact missing scope in its detail.
-probe missing_scope_403 403 "missing scope" -H "$H" "$API/v1/volumes"
+probe nonexistent_path_404 404 "openapi.json" nokey "$API/v1/nope"
+# 403 names the exact missing scope in its detail. The meters answer missing scope: admin,
+# a scope a working key rarely holds.
+probe missing_scope_403 403 "missing scope" key "$API/v1/billing/meters"
 # 400 is reserved for a body that is not JSON at all.
-probe not_json_400 400 "" -X POST -H "$H" -H "$J" -d 'not json' "$API/v1/machines"
+probe not_json_400 400 "" key -X POST -H "$J" -d 'not json' "$API/v1/machines"
 # 422 is everything that parses but does not satisfy the schema: three causes, one status.
-probe missing_field_422 422 source -X POST -H "$H" -H "$J" -d '{"name":"x"}' "$API/v1/machines"
-probe wrong_type_422 422 "" -X POST -H "$H" -H "$J" \
+probe missing_field_422 422 source key -X POST -H "$J" -d '{"name":"x"}' "$API/v1/machines"
+probe wrong_type_422 422 "" key -X POST -H "$J" \
   -d '{"source":{"type":"image","reference":"library/alpine:3.20"},"resources":{"cpus":"lots"}}' "$API/v1/machines"
 # 404 carries a message, unlike the unauthenticated 401 above.
-probe no_such_machine_404 404 "not found" -H "$H" "$API/v1/machines/mach-does-not-exist"
+probe no_such_machine_404 404 "not found" key "$API/v1/machines/mach-does-not-exist"
 
 echo "---"
 echo "note=every error is problem+json: branch on code, read detail, retry only when retryable"
@@ -269,14 +281,12 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
 done
 
 # A duplicate name is one of the few real 4xx a running machine can produce.
-dup=$(curl -sS --max-time 45 -o /tmp/ce2.$$ -w '%{http_code}' -X POST \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" -H 'content-type: application/json' \
-      -d "$body" "$API/v1/machines")
+dup=$(authed -sS --max-time 45 -o /tmp/ce2.$$ -w '%{http_code}' -X POST \
+      -H 'content-type: application/json' -d "$body" "$API/v1/machines")
 check duplicate_name_409 409 "$dup"; rm -f /tmp/ce2.$$
 
-ex() { curl -sS --max-time 60 -o /tmp/ce3.$$ -w '%{http_code}' -X POST \
-       -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" -H 'content-type: application/json' \
-       -d "$1" "$API/v1/machines/$id/exec"; }
+ex() { authed -sS --max-time 60 -o /tmp/ce3.$$ -w '%{http_code}' -X POST \
+       -H 'content-type: application/json' -d "$1" "$API/v1/machines/$id/exec"; }
 field() { python3 -c "import json,sys;print(json.load(open('/tmp/ce3.$$')).get(sys.argv[1],''))" "$1" 2>/dev/null; }
 
 # 1. A command that exited non-zero.
@@ -310,17 +320,26 @@ CEILING_MICROS="${SMOLSKILL_CEILING_MICROS:-1000000}"   # USD 1, asserted below
 
 total=0
 if [ -f "$IDFILE" ]; then
+  keep=""
+  # Newest first: a machine with a live branch answers 409 to its delete, so the
+  # branch, recorded after it, has to go first.
   while read -r id; do
     [ -n "$id" ] || continue
     # ?includeUsage=true returns the settled bill. A mid-life /usage read is a
     # documented lower bound, so this is the only figure worth recording.
-    resp=$(api DELETE "/v1/machines/$id?includeUsage=true")
+    resp=$(authed -sS -X DELETE --max-time 120 -w '\n%{http_code}' \
+      "$API/v1/machines/$id?includeUsage=true")
+    code="${resp##*$'\n'}"; resp="${resp%$'\n'*}"
+    if [ "$code" != 200 ]; then
+      echo "delete_failed=$id http=$code"; keep="$keep$id"$'\n'; continue
+    fi
     micros=$(printf '%s' "$resp" | sed -n 's/.*"totalMicros":\([0-9]*\).*/\1/p')
     secs=$(printf '%s' "$resp" | sed -n 's/.*"totalUptimeSeconds":\([0-9]*\).*/\1/p')
     echo "deleted=$id uptime_s=${secs:-0} micros=${micros:-0}"
     total=$(( total + ${micros:-0} ))
-  done < "$IDFILE"
-  rm -f "$IDFILE"
+  done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' "$IDFILE")
+  # A failed delete stays recorded, so a second run retries it.
+  if [ -n "$keep" ]; then printf '%s' "$keep" > "$IDFILE"; else rm -f "$IDFILE"; fi
 fi
 echo "settled_micros=$total"
 
@@ -347,8 +366,8 @@ fi
 
 over=no; [ "$total" -gt "$CEILING_MICROS" ] && over=yes
 echo "over_ceiling=$over (ceiling=${CEILING_MICROS} micros)"
-[ "$left" -eq 0 ] && [ "$over" = no ] && echo "result=clean" || echo "result=NOT_CLEAN"
-[ "$left" -eq 0 ] && [ "$over" = no ]
+[ "$left" -eq 0 ] && [ "$over" = no ] && [ -z "${keep:-}" ] && echo "result=clean" || echo "result=NOT_CLEAN"
+[ "$left" -eq 0 ] && [ "$over" = no ] && [ -z "${keep:-}" ]
 ```
 
 ## Traps, with the observation behind each
@@ -428,7 +447,7 @@ body.
 ### The 403 body names the exact missing scope
 
 ```
-{"code":"forbidden","detail":"missing scope: volume:read","retryable":false,"status":403,...}
+{"code":"forbidden","detail":"missing scope: admin","retryable":false,"status":403,...}
 ```
 
 That is more useful than the status and more reliable than comparing against `smol auth status`,
@@ -440,11 +459,13 @@ A create that fails after the record exists rolls the record back. `smol cloud d
 image prints `Created: ... (id: mach-...)` and then deletes it, and that id 404s afterwards. Do
 not chase the id from a failed deploy, and do not infer a leak from the printed line.
 
-### `x-ratelimit-remaining` exists and is undocumented
+### The rate limit headers are on a 200 and a 404, not on a bad-key 401
 
-It is returned on responses and appears in no reference page. It is the cheapest way to see how
-much of the request budget a burst consumed, which matters because the rate limit is the one
-documented failure that a healthy account cannot easily provoke.
+`ratelimit-limit` (10000 on this account), `ratelimit-remaining` and `ratelimit-reset` came back on
+a 200 and on a 404, `x-ratelimit-remaining`, which no reference page names, only on the 200, and the
+401 for a bad key carried none. The remaining count is the cheapest way to see how much of the
+request budget a burst consumed, which matters because the rate limit is the one documented
+failure that a healthy account cannot easily provoke.
 
 ### A duplicate name is one of the few real 4xx a healthy account produces
 

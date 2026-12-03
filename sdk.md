@@ -117,7 +117,7 @@ r, err := m.Run(ctx, "python:3.12-alpine", []string{"python", "-c", "print(2 ** 
 fmt.Print(r.Stdout)
 ```
 
-To run the same code on smol cloud, give the config an `Image` and pass `&smol.ConnectOptions{Target: smol.TargetCloud}` as the last argument to `Create`. Set `SMOLMACHINES_NO_DOWNLOAD=1` to fail instead of downloading the runtime on a host that may not reach the network at run time.
+To run it on smol cloud, give the config an `Image`, pass `&smol.ConnectOptions{Target: smol.TargetCloud}` as the last argument to `Create`, and call `m.Exec` instead of `m.Run`, which is local only. Set `SMOLMACHINES_NO_DOWNLOAD=1` to fail instead of downloading the runtime on a host that may not reach the network at run time.
 
 ## Complete examples
 

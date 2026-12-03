@@ -317,7 +317,7 @@ TLS_KEY = { from_file = "/absolute/path/to/tls.key" }
 NPM_TOKEN = { from_keychain = "npm/ci" }
 ```
 
-`from_env` reads a host environment variable, `from_file` reads an absolute host file path, and `from_keychain` reads a macOS Keychain or Linux Secret Service item, `SERVICE[/ACCOUNT]`, at workload launch. The resolved plaintext is injected into the guest, while the reference is stored in the machine record and packed artifact so it can be resolved again on a trusted local host. See [Isolation, networking, and credentials](/docs/introduction/concepts/isolation-networking-credentials).
+`from_env` reads a host environment variable, `from_file` reads an absolute host file path, and `from_keychain` reads a macOS Keychain or Linux Secret Service item, `SERVICE[/ACCOUNT]`, at workload launch. The resolved plaintext is injected into the guest, and the reference is stored in the machine record and resolved again at each launch on that host. A packed artifact cannot resolve one: running a pack that carries secret references is refused, and `machine create --from` the artifact is refused until a secret of the same name is bound with `--secret-env`, `--secret-file` or `--secret-keychain`. See [Isolation, networking, and credentials](/docs/introduction/concepts/isolation-networking-credentials).
 
 When the workload only needs to *use* a key in request headers, bind it as a credential instead of injecting it. The guest receives a placeholder in the variable; the host substitutes the real value only on HTTPS requests to the listed hosts, read from the `[secrets]` reference of the same variable name or from the host environment.
 
@@ -345,7 +345,7 @@ Only the key names in this table are constrained. A misspelled key such as
 
 ## Configuration precedence
 
-When the same setting is supplied in multiple places, command-line flags take precedence over the Smolfile. The development profile extends the top-level environment, mounts, ports, and initialization commands.
+When the same setting is supplied in multiple places, command-line flags take precedence over the Smolfile for single values. `[dev] env` is added to the top-level `env`. A non-empty `[dev]` `volumes`, `ports` or `init` list replaces the top-level list of the same name rather than adding to it, and values given on the command line are added after whichever list applies.
 
 For workload commands, the precedence is:
 

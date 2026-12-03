@@ -6,11 +6,8 @@ title: "Dev env: a persistent machine you re-enter"
 
 Keeps a persistent smolvm machine with its dependencies already installed and re-enters it cheaply across sessions. Use when a project needs an isolated development environment that survives stop and start; when deciding what belongs in a Smolfile's init versus what has to run on every boot; when a package installed in a machine has vanished after a restart; or when exec answers "the container smolvm-<hash> is not running". Do not use it for untrusted code, which needs a machine that leaves nothing behind (see the throwaway-machine packet), or for running a Docker daemon inside the machine (see docker-in-machine).
 
-Verified on **smolvm v1.34.0** on macOS arm64 and Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24; the aarch64 runs used
-the Smolfile with `memory = 1024`, for the host reason in "Platform arms". Done means a second `start` is fast, skips provisioning, and the packages installed in
+Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a second `start` is fast, skips provisioning, and the packages installed in
 the first session are still there.
-The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.22.2 on 2026-10-03.
 
 The whole use case turns on one fact: **`init` runs once, not on every start**, as
 [`smolfile.md`](https://github.com/smol-machines/smolvm/blob/main/docs/smolfile.md) says, and as the docs site (smolmachines.com/docs) says under "When
@@ -171,15 +168,16 @@ Full detail in `references/traps.md`. The ones that cost the most:
 - **Linux aarch64**: the scripts were run here on v1.18.2 with the Smolfile's memory at 1024 MiB,
   and once on v1.22.2 at 1024. At 2048 on v1.18.2 the restart failed with `agent did not become
   ready within 30 seconds`: on a small or busy host lower `memory` before suspecting smolvm, and
-  check the mount source first (the `install` packet's traps have the numbers).
-- **macOS arm64**: the scripts were run here on v1.34.0 as shipped, and every check passed.
+  check the mount source first (the `install` packet's traps have the numbers). On v1.38.2 the
+  Smolfile as shipped passed every check.
+- **macOS arm64**: the scripts were run here on v1.38.2 and v1.34.0 as shipped, and every check passed.
 - **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, with the Smolfile as
   shipped.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-11-09 against v1.34.0** on
-  Windows 11 Home build 10.0.26200 UBR 9711. Create, three stops and three starts, with a marker read back after each start: **a
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
+  Windows 11 Home build 10.0.26300 UBR 9974. Create, three stops and three starts, with a marker read back after each start: **a
   stopped machine starts again and its state survives**, as on v1.14.6, where on v1.14.2 it did
   not. That page also carries the WHP device ceiling a Windows preflight needed through v1.22.2,
-  four `-v` mounts and three when a port is published; v1.34.0 boots eight with two ports.
+  four `-v` mounts and three when a port is published; v1.38.2 boots ten, or eight with two ports.
 
 ## Eval prompts, and what they produced
 
@@ -236,6 +234,14 @@ failures_after_restart=0/20
 
 The changing hash is the tell: the workload container is being relaunched between execs.
 
+## Re-verified on v1.38.2
+
+Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
+and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). Every step on both hosts, with the
+Smolfile as shipped: `result=up`, `init_ran_once=ok (yes)`, `package_version=ok (2.34.2)`,
+`tmp_file=ok (WIPED)` and `result=persistent`.
+
 ## Re-verified on v1.34.0
 
 Run 2026-11-09 PT against v1.34.0 from the published release, checksum checked, under a fresh
@@ -277,9 +283,9 @@ verified on v1.18.2, at `memory = 1024`.
 
 ## What was not run
 
-- **Windows beyond the restart.** The v1.22.2 run covered create, three stops and starts, the
+- **Windows beyond the restart.** The v1.38.2 run covered create, three stops and starts, the
   marker and `init` running once; the WHP device ceiling was confirmed by the `install`
-  packet's Windows run on 2026-10-03.
+  packet's Windows run on 2026-12-02.
 - **`init` after a checkpoint restore.** Nowhere, on any platform.
 - **The `USER` interaction still settling.** `init` runs as root on v1.22.2, and whether the
   image's own `USER` still governs it in some paths is open as
@@ -308,7 +314,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.34.0"
+VERIFIED_VERSION="1.38.2"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -368,14 +374,21 @@ case "$kernel" in
         # A VM's agent socket lives under the cache directory. macOS sockaddr_un
         # holds 104 bytes including the terminator.
         sock="$HOME/Library/Caches/smolvm/vms/0123456789abcdef/agent.sock"
+        netsock="$HOME/Library/Caches/smolvm/net/0123456789abcdef/1.sock"
         len=${#sock}
         emit socket_path_bytes "$len"
-        if [ "$len" -gt 100 ]; then
+        if [ "$len" -le 100 ]; then
+            emit socket_path_status ok
+        elif [ -n "${version:-}" ] && [ "$(printf '%s\n%s\n' "$version" 1.35.4 | sort -V | head -1)" != "1.35.4" ]; then
             emit socket_path_status too_long
             blocked=1
-            note "HOME is too deep: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install under a shorter HOME."
+            note "HOME is too deep for smolvm $version: every VM start will fail. From v1.28.0 the error names the socket path and its length; before it, krun_start_enter -22, whose text blames disks and device options. Install v1.35.4 or later, or use a shorter HOME."
         else
-            emit socket_path_status ok
+            emit socket_path_status aliased
+            note "HOME puts VM sockets past the macOS path limit. From v1.35.4 smolvm binds them through a short alias in /tmp and the VM starts; before v1.35.4 every VM start fails here."
+            if [ "${#netsock}" -gt 103 ]; then
+                note "a named network (--network) binds its socket at full length and fails under this HOME with 'path must be shorter than SUN_LEN'; use a shorter HOME for it."
+            fi
         fi
         emit unsupported "cuda"
         emit restart_after_stop verified
@@ -403,7 +416,7 @@ case "$kernel" in
         emit accel_access unknown
         blocked=1
         emit restart_after_stop unknown
-        note "this script covers macOS and Linux. On Windows a stopped machine starts again, on v1.14.6 and v1.22.2, and through v1.22.2 the WHP device budget caps you at four -v mounts, three when a port is published. See references/windows.md."
+        note "this script covers macOS and Linux. On Windows a stopped machine starts again, from v1.14.6 to v1.38.2, and through v1.22.2 the WHP device budget caps you at four -v mounts, three when a port is published. See references/windows.md."
         ;;
 esac
 
@@ -750,6 +763,7 @@ list_vm_processes() {
             printf '%s\n' "$procs" | while read -r pid ppid rest; do
                 case "$rest" in "$SMOLVM_PREFIX"/smolvm-bin*) ;; *) continue ;; esac
                 case "$rest" in
+                    *" _boot-vm-owned "*) cfg="${rest#* _boot-vm-owned }"; printf '%s %s\n' "$pid" "${cfg% *}"; continue ;;
                     *" _boot-vm "*) printf '%s %s\n' "$pid" "${rest#* _boot-vm }"; continue ;;
                 esac
                 # An orphan counts only if it is a run; a fork has its parent's command line.

@@ -7,7 +7,7 @@ title: "Cloud usage: find out what a run cost"
 Reads what a smol cloud account has spent, and reconciles one machine's bill against its own uptime and the plan's published rate. Use when a run needs a spend figure, a budget gate or a cost regression check; when a bill looks wrong and the arithmetic needs checking; when deciding where to read usage from, because the surfaces disagree; or when a machine was deleted before its bill was taken. Do not use it to read tenant usage over an arbitrary window, which needs a scope a machine key does not have, and do not use it as a leak check, because the machine count it reports is cumulative.
 
 Verified on **smolfleet API 0.1.0**, macOS 27.2 arm64 client, on 2026-11-09, twice, each time
-from a fresh `HOME`; first written on 2026-09-10. What the re-run found changed is under Corrections; the steps and traps are as first written. **This packet
+from a fresh `HOME`; first written on 2026-09-10. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match. **This packet
 costs nothing**: it only reads, and the usage it reads was produced by other work.
 
 **Every cost field on this API is in micros.** One million micros is one US dollar. Reading them
@@ -23,7 +23,7 @@ scripts/preflight.sh
 
 ```
 account_route=200
-tenant_usage_route=403
+tenant_usage_route=200
 billing_meters_route=403
 result=ready
 ```
@@ -73,17 +73,17 @@ recover a bill you forgot to take at delete time.
 | `GET /v1/account` | **200** | The whole current period: plan, rates, `periodUsage`, `periodCost` |
 | `GET /v1/machines/{id}/usage` | **200** | One machine, for 30 days after deletion |
 | `DELETE /v1/machines/{id}?includeUsage=true` | **200** | The settled bill at delete time |
-| `GET /v1/usage` | **403** | Tenant usage over a time range. Needs `admin` or `usage:read` |
+| `GET /v1/usage` | **200** | Tenant usage over a time range. Answers `admin`, `usage:read` or `machine:read` for its own tenant; in a sub-organization it needs `usage:read` |
 | `GET /v1/billing/meters` | **403** | Needs `admin` |
 
-So a deploy key can account for its own machines and for the current period, and cannot build a
-usage report over an arbitrary window.
+So a deploy key can account for its own machines and for the current period, and, outside a
+sub-organization, build a usage report for its own tenant over a time range.
 
 ## The arithmetic that reconciles, and the one that does not
 
 **One machine reconciles exactly.** The base term is uptime hours times the plan's
-`rateBaseHourMicros`, and for a short-lived small machine it dominates everything else. Three
-machines checked, all exact to the micro:
+`rateBaseHourMicros`, and it reconciles exactly; for a run under a minute the CPU term, about 830
+micros, is larger. Three machines checked, all exact to the micro:
 
 | Uptime | Expected base | Actual base |
 |---|---|---|
@@ -113,8 +113,8 @@ not equal `periodCost.baseMicros`. Reconcile a machine, not a period.
 
 ## What was not run
 
-- **`GET /v1/usage` and `GET /v1/billing/meters`.** Both 403 on a `machine:*` key. The scope was
-  not widened to reach them.
+- **`GET /v1/billing/meters`.** It 403s on a `machine:*` key, and the scope was not widened to
+  reach it.
 - **The console.** `smolmachines.com/console` and its usage page are a human surface, and this
   packet is the API half only.
 - **A month boundary.** Everything read here is inside one billing period.
@@ -144,6 +144,14 @@ changed:
 - A machine's usage route answered for machines deleted minutes earlier, as above. The 30 day
   window was not re-tested.
 
+### 2026-12-02, smolfleet API 0.1.0
+
+The three scripts ran against production with a key holding `usage:read`: the preflight printed
+`account_route=200`, `tenant_usage_route=200` and `billing_meters_route=403`, the report said
+`result=reported` for the period from 2026-12-01 with no credit, and `machine-bill.sh` on two
+deleted machines gave `base_rate_arithmetic=ok`, each equal to the figure its delete returned
+(1346 and 899 micros). A machine that ran 42 s billed a base of 467 micros and 838 of CPU.
+
 ## Related packets
 
 - `cloud-machine` for the delete that returns the settled bill, and for the leak check the
@@ -165,15 +173,17 @@ STATE="${SMOLSKILL_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/smol-skills}"
 mkdir -p "$STATE"
 IDFILE="$STATE/cloud-machines.ids"
 
+# The key reaches curl on stdin, never in its arguments, where another process
+# on the host could read it.
+authed() { printf 'header = "Authorization: Bearer %s"\n' "$SMOL_CLOUD_TOKEN" | curl -K - "$@"; }
+
 api() { # api METHOD PATH [JSON_BODY]
   local method="$1" path="$2" body="${3:-}"
   if [ -n "$body" ]; then
-    curl -sS -X "$method" --max-time 120 \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" -H 'content-type: application/json' \
+    authed -sS -X "$method" --max-time 120 -H 'content-type: application/json' \
       -d "$body" "$API$path"
   else
-    curl -sS -X "$method" --max-time 120 \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" "$API$path"
+    authed -sS -X "$method" --max-time 120 "$API$path"
   fi
 }
 
@@ -201,12 +211,12 @@ record() { echo "$1" >> "$IDFILE"; }   # only ids this packet created
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 require_token
-code() { curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" "$API$1"; }
+code() { authed -sS --max-time 30 -o /dev/null -w '%{http_code}' "$API$1"; }
 echo "account_route=$(code /v1/account)"
 echo "tenant_usage_route=$(code /v1/usage)"
 echo "billing_meters_route=$(code /v1/billing/meters)"
-echo "note=/v1/usage needs admin or usage:read and /v1/billing/meters needs admin; a machine:* key gets 403"
-echo "note=what a machine:* key can read is /v1/account for the period and /v1/machines/<id>/usage for one machine"
+echo "note=/v1/usage answers a key holding machine:read, usage:read or admin for its own tenant, and needs usage:read in a sub-organization; /v1/billing/meters needs admin"
+echo "note=a machine:* key also reads /v1/account for the period and /v1/machines/<id>/usage for one machine"
 [ "$(code /v1/account)" = "200" ] && echo "result=ready" || echo "result=blocked"
 ```
 
@@ -266,8 +276,9 @@ for k in ("baseMicros","cpuMicros","memoryMicros","diskMicros","egressMicros","e
 if "totalMicros" in c:
     print("total_usd=%.6f" % (c["totalMicros"] / 1000000))
     # For one machine the base term reconciles exactly against the plan rate:
-    # uptime hours times rateBaseHourMicros. It dominates a short small machine,
-    # so a mismatch here means the rate or the uptime is not what you think.
+    # uptime hours times rateBaseHourMicros. For a run under a minute the CPU term,
+    # about 830 micros, is larger; a mismatch here means the rate or the uptime is
+    # not what you think.
     rate = int(sys.argv[1]) if len(sys.argv) > 1 else 0
     if rate and "baseMicros" in c and u.get("totalUptimeSeconds") is not None:
         exp = u["totalUptimeSeconds"] / 3600 * rate
@@ -318,16 +329,18 @@ not build an equality assertion on it.
 `GET /v1/machines/{id}/usage` keeps answering for 30 days after deletion. That is the recovery
 path when a run deleted a machine without passing `?includeUsage=true`, and it is the only one.
 
-### Tenant-wide usage needs a scope a deploy key does not have
+### Tenant usage needs `usage:read` in a sub-organization
 
 ```
-GET /v1/usage           -> missing scope: admin or usage:read   http=403
+GET /v1/usage           -> missing scope: usage:read            http=403
 GET /v1/billing/meters  -> missing scope: admin                 http=403
 ```
 
-The reference pages name `/v1/usage` for usage over a time range without mentioning the scope, so
-a reader with a working `machine:*` key gets a 403 from a documented endpoint and reasonably
-concludes something is broken.
+The first line is a sub-organization key without `usage:read`. Outside a sub-organization
+`GET /v1/usage` answers a key holding `admin`, `usage:read` or `machine:read` for its own tenant,
+so a working `machine:*` key that gets this 403 is acting in a sub-organization. The reference
+pages name `/v1/usage` for usage over a time range without mentioning the scope, so such a reader
+reasonably concludes something is broken.
 
 ### The period aggregate does not reconcile against the base rate
 
