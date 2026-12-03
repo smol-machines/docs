@@ -4,7 +4,7 @@ title: "Cloud usage: find out what a run cost"
 
 # Cloud usage: find out what a run cost
 
-Reads what a smol cloud account has spent, and reconciles one machine's bill against its own uptime and the plan's published rate. Use when a run needs a spend figure, a budget gate or a cost regression check; when a bill looks wrong and the arithmetic needs checking; when deciding where to read usage from, because the surfaces disagree; or when a machine was deleted before its bill was taken. Do not use it to read tenant usage over an arbitrary window, which needs a scope a machine key does not have, and do not use it as a leak check, because the machine count it reports is cumulative.
+Reads what a smol cloud account has spent, and reconciles one machine's bill against its own uptime and the plan's published rate. Use when a run needs a spend figure, a budget gate or a cost regression check; when a bill looks wrong and the arithmetic needs checking; when deciding where to read usage from, because the surfaces disagree; or when a machine was deleted before its bill was taken. Do not use it to read consumption over an arbitrary window, because `/v1/usage` reports CPU, memory, disk and egress for the current billing period whatever window it is given, and do not use it as a leak check, because the machine count it reports is cumulative.
 
 Verified on **smolfleet API 0.1.0**, macOS 27.2 arm64 client, on 2026-11-09, twice, each time
 from a fresh `HOME`; first written on 2026-09-10. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match. **This packet
@@ -63,17 +63,18 @@ total_usd=0.001811
 base_rate_arithmetic=ok (expected=1744 actual=1744)
 ```
 
-**This route keeps working for 30 days after the machine is deleted**, which is the only way to
-recover a bill you forgot to take at delete time.
+**This route keeps answering for 30 days after the machine is deleted, but for the current billing
+period only.** A machine deleted in an earlier month reads 0, so take the bill at delete time and
+read it back here only within the same month.
 
 ## Where usage can be read from, and by whom
 
 | Route | A `machine:*` key | Covers |
 |---|---|---|
 | `GET /v1/account` | **200** | The whole current period: plan, rates, `periodUsage`, `periodCost` |
-| `GET /v1/machines/{id}/usage` | **200** | One machine, for 30 days after deletion |
+| `GET /v1/machines/{id}/usage` | **200** | One machine, current billing period only, also after deletion |
 | `DELETE /v1/machines/{id}?includeUsage=true` | **200** | The settled bill at delete time |
-| `GET /v1/usage` | **200** | Tenant usage over a time range. Answers `admin`, `usage:read` or `machine:read` for its own tenant; in a sub-organization it needs `usage:read` |
+| `GET /v1/usage` | **200** | Tenant uptime and machine count over `from` and `to`; CPU, memory, disk and egress for the current period only. Answers `admin`, `usage:read` or `machine:read` for its own tenant; in a sub-organization it needs `usage:read` |
 | `GET /v1/billing/meters` | **403** | Needs `admin` |
 
 So a deploy key can account for its own machines and for the current period, and, outside a
@@ -151,6 +152,17 @@ The three scripts ran against production with a key holding `usage:read`: the pr
 `result=reported` for the period from 2026-12-01 with no credit, and `machine-bill.sh` on two
 deleted machines gave `base_rate_arithmetic=ok`, each equal to the figure its delete returned
 (1346 and 899 micros). A machine that ran 42 s billed a base of 467 micros and 838 of CPU.
+
+### 2026-12-03, smolfleet API 0.1.0
+
+`GET /v1/usage` was read with windows reaching 30, 31 and 90 days back: each answered `200` with
+the same keys, `from` and `to` echoed as given, and `consumedFrom` at 2026-12-01. The machine
+count over those windows was 411, 463 and 595, against 141 for the period. A key holding only
+the five `machine:` scopes also read `/v1/usage` and `/v1/account` with `200`, and got `403`
+from `/v1/volumes` (`missing scope: volume:read`) and `/v1/billing/meters`
+(`missing scope: admin`); the sub-organization case was not run. `machine-bill.sh` on a machine
+deleted on 2026-11-09 read 0 micros where its delete had reported 1619; it now prints a `note=`
+line when a machine reads 0.
 
 ## Related packets
 
@@ -257,8 +269,8 @@ print("result=reported")
 
 ```bash
 #!/usr/bin/env bash
-# The settled bill for one machine. Works for 30 days after the machine is
-# deleted, which is the only way to get a bill you forgot to take at delete time.
+# The settled bill for one machine, for the current billing period only: it
+# answers after the delete, but a machine deleted in an earlier month reads 0.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 require_token
@@ -285,6 +297,8 @@ if "totalMicros" in c:
         ok = abs(exp - c["baseMicros"]) <= 1
         print("base_rate_arithmetic=" + ("ok" if ok else "MISMATCH") +
               " (expected=%.0f actual=%d)" % (exp, c["baseMicros"]))
+    if c["totalMicros"] == 0 and not u.get("totalUptimeSeconds"):
+        print("note=zero for this billing period; a machine deleted in an earlier month reads 0 here")
 else:
     print("note=no cost block on this response; take the bill from DELETE ?includeUsage=true")
 print("result=billed")
@@ -324,10 +338,23 @@ the delete can be a micro or two above what the delete itself reported:
 So the delete-time figure is the right one to record, and it is not final to the last micro. Do
 not build an equality assertion on it.
 
-### The per-machine route outlives the machine
+### The per-machine route outlives the machine, not the month
 
-`GET /v1/machines/{id}/usage` keeps answering for 30 days after deletion. That is the recovery
-path when a run deleted a machine without passing `?includeUsage=true`, and it is the only one.
+`GET /v1/machines/{id}/usage` keeps answering for 30 days after deletion, and it is the recovery
+path when a run deleted a machine without passing `?includeUsage=true`. Its window is the current
+billing period and it takes no other: a machine whose delete reported 1619 micros on 2026-11-09
+answered `200` on 2026-12-03 with `totalUptimeSeconds` 0 and `totalMicros` 0. Recover a bill
+within the month it was made.
+
+### `/v1/usage` takes any window, and only two of its figures follow it
+
+`from` and `to` are query parameters (`YYYY-MM-DD`), the current billing period when left out.
+No window is refused: 30, 31 and 90 days back, and a `from` in 2025, all answered `200`.
+`totalUptimeSeconds` and `machineCount` follow the window. `cpuHours`, `memoryGbHours`,
+`diskGbHours` and `egressGb` do not: `consumedFrom` and `consumedTo` stayed at the start of the
+current period and now for every window asked. Nor is the window checked. `from=not-a-date`, and
+a `from` later than its `to`, answered `200` with a machine count of 1 rather than a `400`, so a
+typo reads as an idle month.
 
 ### Tenant usage needs `usage:read` in a sub-organization
 
