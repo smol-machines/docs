@@ -145,9 +145,10 @@ And one false alarm: **`ls ~/.cache/smolvm/vms/ | wc -l` is not a leak check.** 
 `machine create --from` or a checkpoint restore, `_shared` lives there: the shared pack store. Both
 scripts exclude it. An `--oci-cache` bake goes to `init-layers/` beside `vms/` and to the pack
 cache. The opposite case is real residue: **a boot that timed out leaves its VM directory**,
-`verify-clean.sh` reports `vm_dirs=FAIL`, and running `smolvm serve start` once reclaims it; on
-Linux on v1.38.2 an ephemeral run whose CLI was killed stays `stopped (eph)` after that, and
-`machine delete --name <it> --force` removes it. And
+`verify-clean.sh` reports `vm_dirs=FAIL`, and running `smolvm serve start` once reclaims it; an
+ephemeral run it picks up while the run's CLI is still alive stays `stopped (eph)` after that, on
+Linux and macOS, until `machine delete --name <it> --force` or the first `machine` command 630
+seconds after the run started removes it. And
 one cache that is sensitive: **on macOS smolvm keeps a clone of the last restored checkpoint**,
 memory included, in `vms/_restore-base`, after every machine and checkpoint is gone.
 `verify-clean.sh` reports it as `restore_base=present` rather than as a leak; remove it with
@@ -227,11 +228,13 @@ said `result=clean`. `--protected` gave `ok` for the real installation's three d
 `--uninstall`, `find` listed `Library/Caches/smolvm-image-archives` (21 MB) and the packets' own
 `.local/state/smolvm-skills`. With the reaper as it was on v1.34.0, which matched only `_boot-vm`,
 the first pass found the CLI and not its VM, and `verify-clean.sh` said `machines=FAIL` and
-`vm_dirs=FAIL` until `smolvm serve start` ran once. On Linux `--reap` killed the orphaned VM, and
-the run's ephemeral record stayed: `verify-clean.sh` said `machines=FAIL` and `vm_dirs=FAIL` before
-and after one `smolvm serve start`, which left it `stopped (eph)`, and `machine delete --name <it>
---force` removed it in a repeat run. `--protected` gave `ok` for the box's real directories, and
-`--uninstall` left the same two paths.
+`vm_dirs=FAIL` until `smolvm serve start` ran once. On Linux `--reap` killed the orphaned VM while
+the run's CLI lived on, and its ephemeral record stayed: `verify-clean.sh` said `machines=FAIL` and
+`vm_dirs=FAIL` before and after one `smolvm serve start`, which picked it up and left it `stopped
+(eph)`. macOS on v1.38.2 and Lima on v1.34.0 left the same record when `serve start` ran while the
+CLI was alive. `machine delete --name <it> --force` removed it in a repeat run, and in a separate
+run the first `machine` command 630 seconds after the run started removed it and its directory.
+`--protected` gave `ok` for the box's real directories, and `--uninstall` left the same two paths.
 
 ## Re-verified on v1.34.0
 
@@ -767,7 +770,7 @@ if [ -d "$cache_dir/vms/_restore-base" ]; then
 fi
 check vm_dirs "$left" 0
 if [ "$left" != 0 ]; then
-    printf 'note=a boot that timed out or was killed leaves its VM directory; run smolvm serve start once to reclaim it, then check again. A machine still listed as stopped (eph) after that goes with smolvm machine delete --name <it> --force\n'
+    printf 'note=a boot that timed out or was killed leaves its VM directory; run smolvm serve start once to reclaim it, then check again. A machine still listed as stopped (eph) after that goes with smolvm machine delete --name <it> --force, or with the first machine command 630 seconds after its run started\n'
 fi
 
 procs="$(list_vm_processes | grep -c . )"
@@ -915,12 +918,16 @@ actual=7`. Starting `smolvm serve start` once and stopping it printed `Reclaimed
 dir(es)`, and the check then passed. Read `agent-startup-error.log` first if you want to know why
 the boot failed.
 
-**An ephemeral run whose CLI was killed and whose VM was reaped is not reclaimed on Linux on
-v1.38.2.** On Lima `linux-kvm`, 2026-12-02, its record stayed `running (eph)` with its directory;
-`serve start` printed `Reconnected to 1 existing machine(es)` and left it `stopped (eph)`, so
-`verify-clean.sh` still said `machines=FAIL` and `vm_dirs=FAIL`. `smolvm machine delete --name
-<it> --force` removed both. On v1.34.0 one `serve start` had cleared the same case, and on macOS on
-v1.38.2 it did not arise: `--reap` killed the orphaned CLI and its VM and the check passed.
+**An ephemeral run that `serve start` picks up while its CLI is still alive stays `stopped
+(eph)`.** On Lima `linux-kvm` on v1.38.2, 2026-12-02, after a killed wrapper and `--reap`, a run's
+record stayed `running (eph)` with its directory while its CLI lived on; `serve start` printed
+`Reconnected to 1 existing machine(es)`, the record was `stopped (eph)` once the CLI exited, and
+`verify-clean.sh` still said `machines=FAIL` and `vm_dirs=FAIL`. v1.34.0 and v1.35.4 left the same
+record when `serve start` began after the run had written it, and so did macOS on v1.38.2. Up to
+v1.35.4 a `serve start` that began before the record existed printed `Reclaimed 1 dangling VM data
+dir(es)` instead, removing the directory of a run that was still starting. Two ways out: `smolvm
+machine delete --name <it> --force`, or wait: the first `machine` command 630 seconds after the run
+started removed the record and its directory, on Lima and on macOS.
 
 **`machine stop` on a name that does not exist leaves an empty directory** there on v1.18.2, so a
 cleanup that stops every recorded name after `--cascade` removed the children leaves one per child.
