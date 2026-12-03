@@ -137,8 +137,17 @@ an alias of `branch`, `--forkable` as an alias of `--branchable`, and the SDK ke
 `fork()` method taking `forkable=True` at create. Prefer `branch`.
 
 The published spec documents it as `POST /v1/machines/{id}/branches` and `/branches/batch`, with
-`/fork` and `/fork-batch` kept as the older names. Earlier material recorded this call failing with
-a server 500 on this deployment, which no longer reproduces.
+`/fork` and `/fork-batch` kept as the older names. Over raw HTTP, on a source created with
+`"branchable": true` and started:
+
+```bash
+api POST "/v1/machines/$ID/branches"       '{"name":"smolskill-child"}'       # 201, the child
+api POST "/v1/machines/$ID/branches/batch" '{"names":["smolskill-b1"]}'       # 201, {"clones":[...]}
+api POST "/v1/machines/$ID/fork"           '{"name":"smolskill-f1"}'          # 201, the child
+```
+
+Each child comes back already `started`, with `parentMachineId` set to the source and
+`branchGeneration` 1, and its first exec read the file the source had written to `/workspace`.
 
 ## Security defaults, and why they are the defaults
 
@@ -164,9 +173,9 @@ a server 500 on this deployment, which no longer reproduces.
 
 ## What was not run
 
-- **Branching from this packet's own scripts.** It was verified through the Python SDK rather
-  than raw HTTP. Snapshot, checkpoint and
-  export were not exercised at all.
+- **Branching from this packet's own scripts.** It was verified through the Python SDK and by
+  hand over raw HTTP, as above; no script here branches. Snapshot, checkpoint and export were not
+  exercised at all.
 - **Published ports, ingress and egress scoping.** Deliberately out of scope, and the machine
   record's networking fields carry a defect that is not routed around here.
 - **`mounts`, beyond a missing volume.** A mount names a cloud volume (`/v1/volumes`). One naming
@@ -215,6 +224,13 @@ exists`, so step 2 now shows one. `/tmp` is no mount of its own: it sits on the 
 delete with `409`, and `cleanup.sh` printed `deleted=` with `micros=0` for it, so cleanup now checks
 the status and deletes newest first. `smol cloud exec -n <name> -- sh -c 'exit 42'` exits 42; a
 positional id is refused with `machine name or ID required`.
+
+### 2026-12-03, smolfleet API 0.1.0
+
+Branching ran over raw HTTP against `https://api.smolmachines.com` on a 1 CPU, 256 MiB source:
+`/branches`, `/branches/batch` and `/fork` each answered `201` within a second, and each child,
+already `started`, read the source's `/workspace` file. The children were deleted first and billed
+12, 12 and 1 micros; the source billed 917.
 
 ## Related packets
 
