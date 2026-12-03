@@ -9,7 +9,7 @@ Drives smol cloud machines from Python with the smolmachines SDK, from install t
 Verified on **smolmachines 1.32.4** from PyPI (wheel `cp39-abi3-macosx_11_0_arm64`, 43.9 MB),
 CPython **3.13.9** from python.org in a fresh venv, against **smolfleet API 0.1.0**, macOS 27.2
 arm64, on 2026-11-09, twice, each time from a fresh venv; first written on smolmachines 1.14.3 on
-2026-09-10. The published package is 1.38.1 as of 2026-12-02; on it step 1 ran, with no key, on macOS arm64 and Windows x86_64, and step 2 did not. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match. Done means a machine was created, ran a command, round-tripped a file, and
+2026-09-10. The published package is 1.38.1 as of 2026-12-02; on it step 1 ran, with no key, on macOS arm64, Windows x86_64 and Linux aarch64, and step 2 did not. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match. Done means a machine was created, ran a command, round-tripped a file, and
 was deleted, with every assertion made on a value rather than on the absence of an exception.
 
 Two facts break more first attempts than anything else in this packet:
@@ -125,14 +125,17 @@ catches transport errors only.
 ## Platform arms
 
 - **macOS arm64, CPython 3.13.9 from python.org**: verified, in a fresh venv.
-- **A system or Homebrew interpreter**: **not run.** Those usually carry a CA bundle, so the
-  certificate trap may not appear; the preflight reports which case you are in rather than
-  assuming.
+- **A system interpreter**: Ubuntu 24.04's, under Linux below. **A Homebrew interpreter**: **not
+  run.** The preflight reports which case you are in rather than assuming.
 - **Windows x86_64, CPython 3.13.0 from python.org**: the local steps only, on 2026-12-02 with
   `smolmachines` 1.38.1 (the `win_amd64` wheel), twice, each in a fresh venv: the install and the
   import trap as written. The certificate trap does not appear: Windows Python reads the system
   store, so TLS verifies before `certifi` is installed. No cloud call was made.
-- **Linux**: **not run.**
+- **Linux aarch64, CPython 3.12.3 from Ubuntu 24.04 with its `python3-venv` package**: the local
+  steps only, on 2026-12-03 with `smolmachines` 1.38.1 (the `manylinux_2_28_aarch64` wheel), twice,
+  each in a fresh venv: the install and the import trap as written. The certificate trap does not
+  appear: in a venv with no `certifi`, whose default CA file is the system's
+  `/usr/lib/ssl/cert.pem`, the preflight gave `tls_to_api=ok`. No cloud call was made.
 
 ## What was not run
 
