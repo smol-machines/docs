@@ -10,7 +10,7 @@ The Cloud API is the hosted REST interface for smol cloud.
 - Generated OpenAPI: [smolmachines.com/openapi.json](/openapi.json)
 - Interactive client: [API Explorer](/docs/cloud/api-explorer)
 
-Use the generated OpenAPI document for the routes and schemas it includes. It is generated from the service, so it still lists volume routes; those are not a supported part of the API and a machine created with a `mounts` field comes up without the storage. Specialized operations and newly added fields can land ahead of the website's generated snapshot, so use this page and the linked lifecycle guides for behavior that the schema does not yet describe.
+Use the generated OpenAPI document for the routes and schemas it includes. It is generated from the service, so it still lists volume routes; those are not a supported part of the API. Specialized operations and newly added fields can land ahead of the website's generated snapshot, so use this page and the linked lifecycle guides for behavior that the schema does not yet describe.
 
 ## Authentication
 
