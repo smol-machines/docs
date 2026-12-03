@@ -154,7 +154,8 @@ included, so read the plain report first.
 
 **1. "Install smolvm on this machine and tell me whether it can actually run a VM."** On macOS
 arm64 on v1.23.0: `result=not_installed`, the install, then `result=ready`, `guest_ran=yes`,
-`guest_kernel=Linux 6.12.95`, `is_a_vm=yes`, `result=boot_ok`.
+`guest_kernel=Linux 6.12.95`, `is_a_vm=yes`, `result=boot_ok`. On v1.38.2, 2026-12-03, the same,
+with `Installing version: 1.38.2`, `version_status=match` and `guest_kernel=Linux 6.18.60`.
 
 **2. "smolvm is installed but every `machine run` fails with `krun_start_enter returned: -22`.
 What is wrong?"** On a release before v1.35.4: reproduced on macOS on v1.22.2 by installing into a
@@ -168,11 +169,26 @@ result=blocked
 
 and the boot then fails with `krun_start_enter returned: -22 (EINVAL ...)`, whose text blames
 disks and device options. From v1.35.4 the same `HOME` gives `socket_path_status=aliased` and the
-boot succeeds.
+boot succeeds. On v1.38.2, 2026-12-03, a fresh install into a 52-character `HOME`:
+
+```
+socket_path_bytes=106
+socket_path_status=aliased
+note=HOME puts VM sockets past the macOS path limit. From v1.35.4 smolvm binds them through a short alias in /tmp and the VM starts; before v1.35.4 every VM start fails here.
+result=ready
+```
+
+and `verify-boot.sh` gave `result=boot_ok`: on a current release a long `HOME` is not the cause.
 
 **3. "Set up smolvm somewhere throwaway so it does not touch my existing install, then remove
 it."** Install under a scratch `HOME`, then `install.sh --uninstall`; on v1.22.2 it printed
 `success: smolvm has been uninstalled`, and `find "$HOME" -iname '*smolvm*'` was empty afterwards.
+
+On v1.38.2, 2026-12-03, twice from fresh `HOME`s with other packets run first: the uninstall removed
+`.smolvm`, the launcher, `Library/Application Support/smolvm` and `Library/Caches/smolvm`, the
+second time `Library/Caches/smolvm-pack` too, and printed `success: smolvm has been uninstalled`.
+`find` then listed `.local/state/smolvm-skills`, the packets' own state, both times, and
+`Library/Caches/smolvm-image-archives` the first time, which the uninstall does not remove.
 
 ## Re-verified on v1.38.2
 
@@ -744,6 +760,18 @@ did not become ready within 180 seconds` (`src/agent/manager.rs`, `AGENT_READY_T
 `AGENT_READY_MAX`). **No flag or environment variable changes either** for `machine run` or
 `machine start`.
 `SMOLVM_AGENT_READY_TIMEOUT_SECS` exists but is read only by `pack run`.
+
+**The 30 seconds count from the start of the boot, and on a nested host the silent start grows
+with the guest's memory.** On v1.38.2 on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, on a 16 GiB
+Mac), 2026-12-03, two passes on a quiet host: an alpine `machine run` reported `boot_ms` of about 2 s
+at 1024 MiB, 14 s at 2048, 21 to 22 s at 3072, 23 to 26 s at 4096 and 26 to 32 s at the default
+5464, and its console first grew at 26 to 28 s at 5464. So the default size boots with a few
+seconds to spare, and any other work on the host can end it with `no boot progress for 30
+seconds`. Three default-size starts in a row did right after the CUDA probe on 2026-12-02; the
+first boot after the Vulkan line of `gpu.md` did on 2026-12-03; and once the coding-agent
+packet's ten-minute first starts had run, 4096 MiB boots failed this way six times in seven, that
+packet's restarts and branch sources among them, while 1024 booted in 2 s and 2048 in 21 s.
+`--mem 2048` is the size that held throughout.
 
 ### `TOOMANYREQUESTS` from `crane manifest`
 

@@ -193,11 +193,20 @@ the output shown in step 4, including `failing_exec_exit_code=ok (3)`, the asser
 guest failure hiding behind a 200. The final `machine_gone` check ran over loopback TCP on
 2026-10-03 and over the Unix socket on 2026-10-04; the earlier runs ended with `machines_empty`.
 
+On v1.38.2, 2026-12-03, macOS arm64: `result=lifecycle_ok` over the Unix socket and over loopback
+TCP, each of the ten checks it printed `ok`, with `failing_exec_exit_code=ok (3)` and
+`machine_gone=ok (NOT_FOUND)`.
+
 **2. "I uploaded a file right after starting the machine and now the API says it does not
 exist."**
 
 Reproduced on Linux aarch64 on v1.14.6 and on v1.18.2 by doing exactly that, with the output in
 `references/traps.md`; on v1.22.2 it did not reproduce, 0 of 3 on each host.
+
+On v1.38.2, 2026-12-03, macOS arm64, over the Unix socket, three fresh `alpine` machines with no
+command: the PUT to `/tmp/r1.txt` straight after `POST /start` answered `200
+{"path":"/tmp/r1.txt","size":6}`, and the GET read `ROUND1` (then `ROUND2`, `ROUND3`) at once and
+20 s later. It did not reproduce, 0 of 3.
 
 **3. "My create call returned 200 but the machine has the wrong settings."**
 
@@ -211,6 +220,9 @@ POST /api/v1/machines {"name":"...","image":"alpine","network":true,"memory":102
 ```
 
 A 404 returns `{"error":"machine 'nope-does-not-exist' not found","code":"NOT_FOUND"}`.
+
+On v1.38.2, 2026-12-03, macOS arm64: the same `422` and `404`, the 422 now ending `at line 1
+column 62` after a longer list of fields, and no machine was created.
 
 ## Re-verified on v1.38.2
 

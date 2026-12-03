@@ -218,6 +218,12 @@ token."**
 `result=ready`, `guest_sees=placeholder`, then `result=contained` with all six checks as shown
 above. The guest's variable read `SMOL_PLACEHOLDER_DEMO_E0226293E472287B661DFAB687C5DE0C` on macOS.
 
+On v1.38.2, 2026-12-03, macOS arm64, bound to `httpbin.org` with the test value from step 4: the
+same three results, the six checks `ok` with `query_refused=ok (403)`, and the guest's variable
+read `SMOL_PLACEHOLDER_API_TOKEN_<32 hex>`. The guest then asked for
+`https://httpbin.org/basic-auth/user/pass` with `Authorization: Basic $API_TOKEN` and got `200` with
+`"authenticated": true`, so the value arrived; the output held the value 0 times.
+
 **2. "Every request from my machine to the API now comes back 502 from smolvm."**
 
 The machine was started without the variable in its environment. Reproduced on both hosts by
@@ -229,6 +235,10 @@ smolvm credentials: credential unavailable [502]
 
 and by contrast, unsetting it only for `machine exec` on a machine started with it did not produce
 the 502. Start the machine with the variable set.
+
+On v1.38.2, 2026-12-03, macOS arm64: `machine start` with the variable unset succeeded, and the
+basic-auth request then answered `502 smolvm credentials: credential unavailable`. Restarted with
+it set and called from a shell without it, the same request answered `200`.
 
 **3. "Prove the key cannot be sent anywhere but the API I named."**
 
@@ -253,6 +263,14 @@ Create-time rules, both hosts, on v1.22.2: `*.example.com` and an IP address are
 with `is not reachable under the machine's network allow_hosts`. From v1.26.0 `*.example.com` is
 accepted, and an IP address is refused with `must be a lowercase DNS name, optionally` followed by
 the wildcard form.
+
+On v1.38.2, 2026-12-03, macOS arm64, bound to `httpbin.org`: the same five refusals, with the body
+case reading `403 smolvm credentials: body substitution is disabled for this binding`. A binding
+made with `:body` answered `200` to the same form POST, and httpbin's echo of the field read
+`SMOL_PLACEHOLDER_B_<32 hex>`, the response scrub from v1.35.0. At create, `*.example.com` was
+accepted, `192.0.2.10` was refused with ``must be a lowercase DNS name, optionally `*.` plus a
+name with at least two labels (no scheme, port or IP)``, and `httpbin.org` under `--allow-host
+example.org` with `is not reachable under the machine's network allow_hosts`.
 
 ## Re-verified on v1.38.2
 

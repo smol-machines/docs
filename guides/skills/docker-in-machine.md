@@ -195,11 +195,25 @@ host_network=ok (HOSTNET_OK)
 result=docker_ok
 ```
 
+On v1.38.2, 2026-12-03, macOS arm64, with `assets/docker.smolfile`: `docker_version=Docker version
+29.10.1, build c48360f`, `result=installed`, `result=dockerd_up`, `storage_driver=ok (overlayfs)`,
+`docker_root_device=ok (/dev/vda)`, `nested_container=ok (NESTED_OK)`, `host_network=ok
+(HOSTNET_OK)` and `result=docker_ok`.
+
 **2. "Docker worked yesterday and today `dockerd` will not start. Nothing changed."**
 
 Reproduced on both hosts by stopping and starting the machine, with the lines shown under the
 trap above; `scripts/start-dockerd.sh` then brought it back to `result=docker_ok` with
 `alpine:latest` still listed.
+
+On v1.38.2, 2026-12-03, macOS arm64, twice from fresh `HOME`s, it did not reproduce with
+`assets/docker.smolfile`: after the stop and start the workload had `dockerd` up, `start-dockerd.sh`
+only waited for it (the second run's `docker info` answered before it ran), and `verify-docker.sh`
+gave `result=docker_ok` with `alpine:latest` listed. With `assets/docker-bind-mounts.smolfile`, run
+once, it did: `Init already completed, skipping 5 command(s)`, then `NO_BIND_MOUNTS_AFTER_RESTART`
+and `DOCKERD_DOWN` from a `mountpoint` and `docker info` check, and `start-dockerd.sh` printed
+`starting dockerd on the bind mounts` and brought it back to `result=docker_ok` with `alpine:latest`
+listed. So the first question is which Smolfile the machine was created from.
 
 **3. "Can I do this on Windows?"**
 
@@ -207,7 +221,8 @@ trap above; `scripts/start-dockerd.sh` then brought it back to `result=docker_ok
 has no `CONFIG_POSIX_MQUEUE`, so every container fails on `/dev/mqueue`. On v1.38.2 the daemon
 comes up with its bridge network and then no container starts; through v1.22.2 `CONFIG_BRIDGE` was
 off too, and `dockerd` failed on `error creating default "bridge" network: operation not
-supported`. `references/windows.md` has both runs.
+supported`. `references/windows.md` has both runs. Not re-run on 2026-12-03: it needs a Windows
+host, and this run was macOS only.
 
 ## Re-verified on v1.38.2
 

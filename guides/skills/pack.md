@@ -284,6 +284,9 @@ result=artifacts_good
 
 macOS produced a 31572 KB sidecar in 3 s, Linux aarch64 a 31491 KB sidecar in 32 s.
 
+On v1.38.2, 2026-12-03, macOS arm64: the same lines, ending `result=artifacts_good (2 of 2
+artifacts)`, with a 33621 KB sidecar packed in 1 s.
+
 **2. "The artifact runs fine but the thing I installed is not in it."**
 
 That is the failure this packet is shaped against, and the answer is that running proves nothing.
@@ -296,6 +299,17 @@ result=FAILED the source does not carry the marker, so packing it would produce 
 
 The image pack is the control: it runs and does not carry the machine's state. State written
 under `/workspace` needs `--include-workspace`.
+
+On v1.38.2, 2026-12-03, macOS arm64, `verify-pack.sh --machine ./from-image`, the image pack read
+as if it were the machine's, boots and fails on the marker alone:
+
+```
+machine_pack_carried_rootfs=FAIL expected=PACKED_STATE_PRESENT actual=cat: can't open '/marker.txt': No such file or directory
+machine_pack_is_a_vm=ok (Linux)
+result=FAILED
+```
+
+The refusal in `pack-machine.sh` was not triggered there; it is read from the script.
 
 **3. "`pack create --from-vm` fails with `agent did not become ready within 30 seconds` and says
 nothing else."**
@@ -318,6 +332,10 @@ That is the v1.14.6 output, when the export helper was fixed at 8192 MiB. From v
 failure names the figure it asked for and `SMOLVM_EXPORT_HELPER_MEMORY_MIB`, and
 `exporter_memory_mib` is what the binary will ask for, 4096 or less. The recorded note's last
 sentence was never right: `pack create --image` boots its own 8192 MiB VM on every release here.
+
+On v1.38.2, 2026-12-03, macOS arm64, the preflight gave `exporter_memory_mib=4096`,
+`exporter_memory_basis=default`, `free_memory_mib=2863`, `exporter_memory_ok=no`, a note for each
+of the two VMs and `result=ready`; `pack-machine.sh` then exported in 1 s anyway.
 
 ## Re-verified on v1.38.2
 
