@@ -10,7 +10,7 @@ The Cloud API is the hosted REST interface for smol cloud.
 - Generated OpenAPI: [smolmachines.com/openapi.json](/openapi.json)
 - Interactive client: [API Explorer](/docs/cloud/api-explorer)
 
-Use the generated OpenAPI document for the routes and schemas it includes. It is generated from the service, so it still lists volume routes; those are not a supported part of the API and a machine created with a `mounts` field comes up without the storage. Specialized operations and newly added fields can land ahead of the website's generated snapshot, so use this page and the linked lifecycle guides for behavior that the schema does not yet describe.
+Use the generated OpenAPI document for the routes and schemas it includes. It is generated from the service, so it still lists volume routes; those are not a supported part of the API. Specialized operations and newly added fields can land ahead of the website's generated snapshot, so use this page and the linked lifecycle guides for behavior that the schema does not yet describe.
 
 ## Authentication
 
@@ -321,7 +321,7 @@ POST   /v1/agents/{name}/resume
 
 ### Usage and account
 
-Use `/v1/usage` for usage over a time range and `GET /v1/machines/{id}/usage` for one machine's totals and cost. The API also exposes account and billing-meter endpoints where enabled. Plan limits and pricing can change; use the [pricing page](/pricing) for current public rates.
+Use `/v1/usage` for usage over a time range (`from` and `to` as `YYYY-MM-DD`, the current billing period by default; only `totalUptimeSeconds` and `machineCount` follow the window, and the CPU, memory, disk and egress figures cover the period `consumedFrom` and `consumedTo` name) and `GET /v1/machines/{id}/usage` for one machine's totals and cost. The API also exposes account and billing-meter endpoints where enabled. Plan limits and pricing can change; use the [pricing page](/pricing) for current public rates.
 
 ::: tip
 `exec` calls are never charged. They are metered for the event timeline but
@@ -334,7 +334,7 @@ Metering semantics to build billing on:
 - Uptime, base, and disk accrue in near real time. CPU and memory accrue through a metering rollup that samples every few minutes, so a mid-life `/usage` read is a lower bound on the eventual cost — not the settled number.
 - Stop and delete take a synchronous final metering sample, so usage is fully settled the moment a machine ends.
 - `DELETE /v1/machines/{id}?includeUsage=true` returns `200` with the settled usage and cost in the response body — the recommended pattern for short-lived machines (create, run a job, delete, bill from the DELETE response). Without the flag, DELETE returns `204` as before.
-- `GET /v1/machines/{id}/usage` keeps working for 30 days after a machine is deleted.
+- `GET /v1/machines/{id}/usage` keeps answering for 30 days after a machine is deleted, for the current billing period only: a machine deleted in an earlier month reads 0.
 
 When the prepaid balance runs out, running work continues for 48 hours, with an email at the start and before the end. Then running machines are stopped, and requests that start or create work are refused with `402` (`payment_required`, detail "balance exhausted"). Reads, stop and delete still work. A plan with a monthly budget, or the egress budget, refuses the same way when reached. `PATCH /v1/account` from a signed-in session, with `lowBalanceThresholdMicros`, sets the low-balance email (`0` turns it off), and auto-recharge, set from [billing](/console/billing), charges the card on file a chosen amount when the balance falls to a threshold.
 
