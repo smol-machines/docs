@@ -255,12 +255,24 @@ result=skipped
 note=a capture of smolskill-src is still running (pid 13935). Run one capture at a time per source: ...
 ```
 
+On v1.38.2, 2026-12-03, macOS arm64, at the default memory: the same, `captures_ok=4`,
+`longest_capture_s=1`, `kept=2` from the second capture on, and `~0`, `~1`, `~2` on the newest. The
+markers were written before three further `checkpoint.sh` captures; `--at '~2'` came back `GEN1` and
+the newest `GEN3`, both with the source's RAM token and their own counter (36 and 40, the source
+then at 42). The overlapping capture gave `result=skipped` with exit code 3 while the first finished
+`result=captured`.
+
 **2. "Fan this prepared machine out into workers, and keep a copy of exactly the state they started
 from."**
 
 `branch-point.sh --count 2` on a `--branch-ready` source, macOS: the source wrote `8445` to RAM
 before parking; both children read `SETUP_DONE`, their own `CHILD=` name and `8445`, and a restore of
 the branch-point checkpoint read `8445`. Linux the same with `22642`. `source_state=running` on both.
+
+On v1.38.2, 2026-12-03, macOS arm64: `source_parked_after_s=1`, `child=smolskill-w-0`,
+`child=smolskill-w-1`, `source_state=running` and `result=branched`; both children read
+`SETUP_DONE`, their own `CHILD=` name and `13918`, and the restore of the branch-point checkpoint
+read `SETUP_DONE` and `13918`.
 
 **3. "Pause the machine I restored and bring it back later without losing what is running."**
 
@@ -269,6 +281,9 @@ Linux, across a 10 s pause. Separately, on macOS a restored machine paused while
 full failed its first resume with `extract paused checkpoint: failed to unpack ...`, and the same
 `machine resume` succeeded once space was freed: counter 8 before the pause, 14 after, still
 counting.
+
+On v1.38.2, 2026-12-03, macOS arm64: `machine ls` showed the restored machine `paused`, and its
+counter read `ram before=40 after=41` across a 10 s pause, then 44 three seconds later.
 
 ## Re-verified on v1.38.2
 

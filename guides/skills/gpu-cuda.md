@@ -170,6 +170,18 @@ on the A10)**
 
 `cuda-probe.py`'s output is the block under step 2 above, from this run.
 
+On macOS arm64 on v1.38.2, 2026-12-03, where the preflight blocks by design, `run-cuda-probe.sh`
+still boots its `--cuda` machine and reaches the CPU emulation device, and says so, exiting 1:
+
+```
+  cuDeviceGetName -> 0 name = smolvm CPU emulation device
+  roundtrip first 16 bytes match: True
+device_named=ok
+data_roundtrip=ok
+device_kind=cpu_emulation
+result=cpu_emulation_not_gpu
+```
+
 **2. "`nvidia-smi` is not in my `--cuda` guest and there is no `/dev/nvidia0`. Is the GPU
 working?" (re-run on v1.14.6 on the A10)**
 
@@ -195,6 +207,10 @@ SMOLVM_CUDA_ZEROCOPY=1
 
 The driver API is the check, and the probe above is what runs it.
 
+On macOS arm64 on v1.38.2, 2026-12-03, the same guest at `--mem 2048` showed the same absences and
+`SMOLVM_CUDA_ZEROCOPY=1`; `/opt/smolvm-cuda` also held `libcudart` and `libcudnn` libraries and a
+`proto-hash` file.
+
 **3. "Can this machine run CUDA?"**
 
 On the A10 on v1.14.6, where the answer is yes:
@@ -213,7 +229,7 @@ result=ready
 
 And where it is no:
 
-macOS 27.0.1 arm64 on v1.22.2:
+macOS 27.0.1 arm64 on v1.22.2, and the same five lines on macOS 27.2 on v1.38.2 (2026-12-03):
 
 ```
 platform=darwin-aarch64

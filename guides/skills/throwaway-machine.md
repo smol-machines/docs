@@ -256,6 +256,9 @@ On macOS before v1.20.2, where #1192 blocks that route, the network-on route giv
 with `inside_network=ok (REACHED)`, which is the reason it is the second choice: the network was
 open for the whole run.
 
+On v1.38.2, 2026-12-03, macOS arm64: the same nine values, with `bake.sh` printing `result=baked`
+after a 5 s bake.
+
 **2. "The isolated job is hung. Stop it."**
 
 With a `sleep 600` workload and the wrapper interrupted, the VM was still listed as running, and
@@ -272,6 +275,20 @@ That is Lima on v1.14.2, on the network-on route. On the offline route the VM is
 on v1.22.2 and v1.23.0 on macOS the same cancel printed
 `cancelled=<pid> config=forked-under <HOME>/.smolvm`.
 
+On v1.38.2, 2026-12-03, macOS arm64, the offline route with a `sleep 600` workload: 25 s in,
+`smolvm machine ls` printed `No machines found`, because that route boots the packed artifact and
+not a listed machine, and the cancel found the VM by the pid `run.sh` recorded:
+
+```
+cancelled=61023 config=<HOME>/Library/Caches/smolvm-pack/2930c332/runtime/.tmpiin5AJ/boot-config.json
+machines=clean
+vm_processes=none
+result=clean
+```
+
+`run.sh` returned 26 s after it began, with `cli_exit=1` and `Error: io operation failed:
+connection closed`.
+
 **3. "Can I run untrusted code on this host?"**
 
 On macOS arm64 on v1.23.0 and v1.34.0 the preflight says `offline_shape=available` and
@@ -279,6 +296,8 @@ On macOS arm64 on v1.23.0 and v1.34.0 the preflight says `offline_shape=availabl
 v1.20.2 it says `offline_shape=unavailable`, `offline_shape_blocker=smol-machines/smolvm#1192` and
 `result=blocked`, and `bake.sh` refuses with `result=unsupported_on_macos` rather than baking
 something unusable.
+
+On v1.38.2, 2026-12-03: `offline_shape=available` and `result=ready`.
 
 ## Re-verified on v1.38.2
 

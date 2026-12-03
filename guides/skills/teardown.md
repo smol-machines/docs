@@ -204,6 +204,8 @@ On macOS arm64 on v1.23.0, under an isolated `HOME`:
 created, started, recorded and cleaned up: `Deleted machine: smolskill-td`, `machines=clean`,
 `vm_processes=none`, then `machines=ok`, `vm_dirs=ok`, `vm_processes=ok`, `result=clean`.
 
+On v1.38.2, 2026-12-03, the same seven lines.
+
 **2. "Is anything still running that `smolvm machine list` cannot see?"** On v1.22.2 and v1.23.0 an
 interrupted run stays listed, so the answer is "nothing the list cannot see"; the reaper still
 names the process and its boot config. With a wrapper killed:
@@ -213,10 +215,30 @@ vm_process=89092 config=/tmp/u23/Library/Caches/smolvm/vms/ea8c396d10b0f0b9/boot
   killed 89092
 ```
 
+On v1.38.2, 2026-12-03, with only the wrapper killed and the `machine run` CLI left alive, the run
+stayed listed as `running (eph)`, and the reaper named the orphaned CLI and the VM:
+
+```
+vm_process=72901 config=orphaned-under <HOME>/.smolvm
+  killed 72901
+vm_process=72994 config=<HOME>/Library/Caches/smolvm/vms/6f11b0578631f64b/boot-config.json
+  killed 72994
+```
+
+`verify-clean.sh` then gave `result=clean`. With the CLI killed as well, in the run before, nothing
+was left: `No machines found`, `vm_processes=none` and `result=clean`.
+
 **3. "Prove my test run did not touch my real smolvm install."** `verify-clean.sh --protected
 $HOME/.smolvm` against the real installation beside the isolated one:
 `protected_untouched_since_2026-10-04:<dir>=ok` for each `--protected` directory, and
 `result=clean`.
+
+On v1.38.2, 2026-12-03, with the real `.smolvm`, `Library/Application Support/smolvm` and
+`Library/Caches/smolvm` protected: `ok` for all three and `result=clean`. The run before gave
+`result=dirty`, `actual=1` for `Library/Application Support/smolvm`: a `smolvm machine ls` against
+the real install in the same minute as `--since` had written its `server/smolvm.db-shm`, and a
+second `machine ls` moved that file's time again. Even a listing counts, so run nothing against the
+real install after `--since`.
 
 ## Re-verified on v1.38.2
 

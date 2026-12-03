@@ -201,6 +201,10 @@ workdir=ok (/app)
 result=persistent
 ```
 
+On v1.38.2, 2026-12-03, macOS arm64: step 3 gave `result=up` with `init_ran_as=root` and
+`exec_user=app`, and `verify-persistence.sh` printed the twelve lines above unchanged, among its
+start messages.
+
 **2. "My bind mount is gone after I restarted the machine. It is right there in `init`."**
 
 `init` ran once. The second start reports it, on v1.22.2 as in eval 1:
@@ -211,6 +215,9 @@ Init already completed, skipping 3 command(s)
 
 There is no `machine start --init`, so the mount has to be re-applied by the command that needs
 it. `docker-in-machine` is the packet built entirely around this.
+
+On v1.38.2, 2026-12-03, macOS arm64, the same line, in `verify-persistence.sh` and again on a later
+`machine start`.
 
 **3. "`smolvm machine exec` just told me the container is not running, but the machine is
 running."**
@@ -233,6 +240,11 @@ failures_after_restart=0/20
 ```
 
 The changing hash is the tell: the workload container is being relaunched between execs.
+
+On v1.38.2, 2026-12-03, macOS arm64, the same 20 execs on a `python:3.12-alpine` machine created
+with no command, then again after a stop and start, twice from fresh `HOME`s: `failures=0/20` and
+`failures_after_restart=0/20` both times; the machine from `scripts/create-dev-machine.sh`, run
+once, was 0 of 20 fresh and after a restart. The long-lived workload stays the rule.
 
 ## Re-verified on v1.38.2
 
