@@ -6,7 +6,7 @@ title: "Dev env: a persistent machine you re-enter"
 
 Keeps a persistent smolvm machine with its dependencies already installed and re-enters it cheaply across sessions. Use when a project needs an isolated development environment that survives stop and start; when deciding what belongs in a Smolfile's init versus what has to run on every boot; when a package installed in a machine has vanished after a restart; or when exec answers "the container smolvm-<hash> is not running". Do not use it for untrusted code, which needs a machine that leaves nothing behind (see the throwaway-machine packet), or for running a Docker daemon inside the machine (see docker-in-machine).
 
-Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a second `start` is fast, skips provisioning, and the packages installed in
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05. Done means a second `start` is fast, skips provisioning, and the packages installed in
 the first session are still there.
 
 The whole use case turns on one fact: **`init` runs once, not on every start**, as
@@ -172,7 +172,7 @@ Full detail in `references/traps.md`. The ones that cost the most:
   Smolfile as shipped passed every check.
 - **macOS arm64**: the scripts were run here on v1.39.0, v1.38.3, v1.38.2 and v1.34.0 as shipped, and every
   check passed.
-- **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, with the Smolfile as
+- **Linux x86_64**: verified on v1.39.4 and v1.34.0, twice each, on an NVIDIA A10 cloud host, with the Smolfile as
   shipped.
 - **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
   Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.3 the same day and v1.38.2 on 2026-12-02. Create, three stops and three starts, with a marker read back after each start: **a
@@ -255,6 +255,15 @@ once, was 0 of 20 fresh and after a restart. The long-lived workload stays the r
 
 On v1.38.3, 2026-12-04, twice from fresh `HOME`s: 0 of 20 fresh and 0 of 20 after a restart, with
 and without a workload command.
+
+## Re-verified on v1.39.4, Linux x86_64
+
+Run 2026-12-05 PT against v1.39.4 from the published release, checksum checked, on an
+**NVIDIA A10** cloud instance (Ubuntu 22.04.5 x86_64, 30 cores, 222 GiB), twice, each pass from a
+fresh isolated `HOME`, with this version's scripts.
+Both passes: the first `start` ran `init` once as root, the second skipped it with the packages
+still installed, `/tmp` was wiped, and `result=persistent`. Eval prompts, twice: `0/20` failures
+with and without a workload, before and after a restart.
 
 ## Re-verified on v1.39.0, macOS arm64
 

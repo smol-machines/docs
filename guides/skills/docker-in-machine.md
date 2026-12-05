@@ -6,7 +6,7 @@ title: "Docker in machine: run a Docker daemon inside a machine"
 
 Runs a Docker daemon inside a smolvm machine and shows it working there, which is what tools that call Docker themselves need, such as a test suite that starts containers, an image build, or a coding agent that launches containers. Use when dockerd will not start inside a machine; when Docker worked on the first boot and broke after a stop and start; when deciding where Docker's data directory has to live; or when checking whether this is possible on a given platform at all. Do not use it to run OCI images, which smolvm boots natively without Docker, and do not attempt it on Windows, where the bundled guest kernel cannot support it.
 
-Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `docker info` succeeds inside the guest, a nested container runs, and
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05. Done means `docker info` succeeds inside the guest, a nested container runs, and
 Docker's data sits on the ext4 storage disk rather than the rootfs overlay.
 
 **On Windows no container runs in a machine.** Up to and including v1.22.2 the guest kernel had
@@ -171,7 +171,7 @@ verified**: neither host used here has a `docker` client.
   packet's traps have the numbers. On a small or busy host, lower `memory` before suspecting
   Docker; 1024 MiB was enough for `dockerd` and a nested alpine container. On v1.38.2 the Smolfile
   as shipped passed every check, before and after a stop and start.
-- **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, with the Smolfile as
+- **Linux x86_64**: verified on v1.39.4 and v1.34.0, twice each, on an NVIDIA A10 cloud host, with the Smolfile as
   shipped.
 - **Windows x86_64**: **does not run on v1.39.0**, re-run twice on 2026-12-04 with the same
   results as on v1.38.3 the same day and v1.38.2. On 2026-12-02 (Windows 11 Home build 10.0.26300 UBR 9974) the packet's
@@ -233,6 +233,17 @@ off too, and `dockerd` failed on `error creating default "bridge" network: opera
 supported`. `references/windows.md` has both runs. Re-run on Windows on 2026-12-04 against
 v1.38.3 and v1.39.0, twice each, with the same results, so the answer stays no until a smolvm
 release carries libkrunfw #63.
+
+## Re-verified on v1.39.4, Linux x86_64
+
+Run 2026-12-05 PT against v1.39.4 from the published release, checksum checked, on an
+**NVIDIA A10** cloud instance (Ubuntu 22.04.5 x86_64, 30 cores, 222 GiB), twice, each pass from a
+fresh isolated `HOME`, with this version's scripts.
+Both passes: Docker 29.10.1 on `overlayfs` with its data on `/dev/vda`, `NESTED_OK`, `HOSTNET_OK`
+and `result=docker_ok`, the same after a restart. Eval prompts 1 and 2, twice: the shipped
+Smolfile gave `docker_ok` after a restart with `alpine:latest` still listed; the bind-mount
+Smolfile (Docker 29.9.3) said `NO_BIND_MOUNTS_AFTER_RESTART` and `DOCKERD_DOWN`, and
+`start-dockerd` brought it back to `docker_ok`. Prompt 3 needs a Windows host and was not run.
 
 ## Re-verified on v1.39.0, macOS arm64
 

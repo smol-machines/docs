@@ -8,7 +8,7 @@ Runs untrusted code in a throwaway smolvm microVM against a repo it must not mod
 
 Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, and on **v1.38.2** on Linux aarch64,
 2026-12-02, by the offline route, the network-on route and the cancel, and on Linux x86_64 by all
-three on v1.34.0, 2026-11-09. Done
+three on v1.39.4, 2026-12-05. Done
 means the command's output landed in your writable directory,
 the repo is unchanged, the workload could not reach the network, and nothing is left running.
 
@@ -221,8 +221,8 @@ Read these when the situation calls for them; they are not needed for a normal r
 - **Linux aarch64**: **the offline route and the cancel path on both routes were run here on
   v1.20.2**, 2026-09-29; the network-on route end to end on v1.18.2, and once on v1.22.2. Every
   step on v1.38.2, 2026-12-02, the bake helper at its default memory included.
-- **Linux x86_64**: **every step, twice, on v1.34.0**, 2026-11-09, on an NVIDIA A10 cloud host,
-  the 8192 MiB bake helper included. The mount ceiling in step 1 was measured there.
+- **Linux x86_64**: **every step, twice, on v1.39.4**, 2026-12-05, and on v1.34.0, 2026-11-09, there
+  with the 8192 MiB bake helper, on an NVIDIA A10 cloud host. The mount ceiling in step 1 was measured there.
 - **macOS arm64**: **the offline route, the network-on route and the cancel path on both were run
   here on v1.23.0**, 2026-10-04, on v1.34.0, 2026-11-09, on v1.38.2, 2026-12-02, and on v1.38.3 and
   v1.39.0, 2026-12-04; on v1.24.0 to v1.29.0 everything but
@@ -311,6 +311,18 @@ something unusable.
 On v1.38.2, 2026-12-03: `offline_shape=available` and `result=ready`.
 
 On v1.38.3, 2026-12-04, twice: the same.
+
+## Re-verified on v1.39.4, Linux x86_64
+
+Run 2026-12-05 PT against v1.39.4 from the published release, checksum checked, on an
+**NVIDIA A10** cloud instance (Ubuntu 22.04.5 x86_64, 30 cores, 222 GiB), twice, each pass from a
+fresh isolated `HOME`, with this version's scripts.
+Both passes: the preflight said `offline_shape=available` and `result=ready`; the bake printed
+`baked in 9s`; the offline route and the network-on route each said `result=isolation_held`; with
+`--allow-host example.com` that host was reached and `example.org` blocked; the cancel found the
+boot and killed it, then `result=clean`; the persistent machine kept its value. Eval prompts 1 to
+3, twice: `result=baked`, `result=isolation_held`, and the cancel during a run matched its VM as
+`forked-under <HOME>/.smolvm`, then `result=clean`.
 
 ## Re-verified on v1.39.0, macOS arm64
 

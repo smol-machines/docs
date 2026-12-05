@@ -6,7 +6,7 @@ title: "Credentials: an API key the machine uses and never holds"
 
 Gives a workload in a smolvm machine an API key or token it can use but never read, by binding the credential to named HTTPS hosts so the guest holds only a placeholder and the host substitutes the value on the way out, then proves on the host that the value never entered the machine. Use when an agent or untrusted code inside a machine has to call an API with your key; when deciding between a credential binding and --secret-env; when a request from a credentialed machine comes back 403 or 502 from smolvm itself; or when you need evidence that a key stayed out of a machine. Do not use it for a value the program must read and parse, such as a database URL, which is --secret-env, or for git and ssh keys, which is SSH agent forwarding.
 
-Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05, for everything that
 is decided on the host; on v1.39.0, v1.38.3 and v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
 that answers only the right credentials, a test value. Done means the guest's variable is a placeholder, the value
 is nowhere in the guest, the machine's record or smolvm's database, TLS to the bound host goes
@@ -204,7 +204,7 @@ Full detail in `references/traps.md`.
 results on v1.18.2, on the default virtio-net backend and on `--net-backend tsi`. Windows ran by
 hand on v1.39.0, v1.38.3, v1.38.2 and v1.34.0 with the same answers, except that its guest search needs another
 route, because
-`machine exec -i` passes no piped input there. Linux x86_64 ran every script on v1.34.0 with the same results.
+`machine exec -i` passes no piped input there. Linux x86_64 ran every script on v1.39.4, twice, and on v1.34.0, with the same results.
 
 ## Eval prompts, and what they produced
 
@@ -280,6 +280,17 @@ example.org` with `is not reachable under the machine's network allow_hosts`.
 
 On v1.38.3, 2026-12-04, twice: the same five refusals, the `:body` binding's `200` with the
 placeholder in the echo, and the same three answers at create.
+
+## Re-verified on v1.39.4, Linux x86_64
+
+Run 2026-12-05 PT against v1.39.4 from the published release, checksum checked, on an
+**NVIDIA A10** cloud instance (Ubuntu 22.04.5 x86_64, 30 cores, 222 GiB), twice, each pass from a
+fresh isolated `HOME`, with this version's scripts.
+Both passes: `result=contained`, `bound_host_real_value_count=0`, and an echo in the guest showed
+the placeholder. Eval prompts 1 to 3, twice: the same five refusals and the basic-auth header's
+`200`; unset at start `502 credential unavailable`, set at start and unset at exec `200`; at
+create `*.example.com` accepted, an IP address and a host outside `--allow-host` refused with the
+texts above; the `:body` binding's `200` with `SMOL_PLACEHOLDER_B_<32 hex>` echoed.
 
 ## Re-verified on v1.39.0, macOS arm64
 

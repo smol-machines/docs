@@ -6,7 +6,7 @@ title: "Branch and checkpoint: scheduled checkpoints, restores and branch points
 
 Saves a running smolvm machine as checkpoints on a schedule, keeps a bounded history, restores any generation in it, pauses and resumes machines without losing running processes, and branches a warm machine into children with a checkpoint of the exact point they started from. Use when a machine's state has to survive the machine; when an agent or a job needs to roll back; when checkpoints must be taken periodically, since smolvm has no scheduler or retention of its own; when fanning a prepared machine out into workers; or when a checkpoint, a pause or a branch fails with an error that names none of its preconditions. Do not use it to ship an environment to another host as a file, which is the pack packet, or for state that only has to survive a stop and start, which is the dev-env packet.
 
-Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a restore
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05. Done means a restore
 brings back both the disk and the memory you left, the schedule keeps exactly the checkpoints you
 asked for and no fewer, and every child of a branch starts from a state you still hold as a
 checkpoint after the children are gone.
@@ -229,7 +229,7 @@ Full detail in `references/traps.md`. The ones that cost the most:
 and **Linux aarch64** on v1.39.0, v1.18.2 and once on v1.22.2, with the one difference that Linux needs no
 `--branchable`. On v1.16.1 Linux aarch64 refused `--store` and froze a branch source; from v1.18.2
 it does neither. **Linux x86_64**
-ran every script on v1.34.0, twice, with the same results. **Windows** on v1.39.0 checkpoints to a file and restores it, and pauses and
+ran every script on v1.39.4 and v1.34.0, twice each, with the same results. **Windows** on v1.39.0 checkpoints to a file and restores it, and pauses and
 resumes, from a machine with `--net`, with or without `--branchable`: 8 of 8 each, 14 restores of
 14, and 26 pauses of 26 in a loop. On v1.38.3 the checkpoint without `--branchable` wrote its file
 3 times in 8, and 4 in 8 in the same hour as v1.39.0 wrote 8 in 8, the rest timing out (`os error
@@ -297,6 +297,18 @@ counter read `ram before=40 after=41` across a 10 s pause, then 44 three seconds
 
 On v1.38.3, 2026-12-04, twice: `paused` listed, and the counter read `ram before=41 after=42` across
 the pause, then 45 three seconds later.
+
+## Re-verified on v1.39.4, Linux x86_64
+
+Run 2026-12-05 PT against v1.39.4 from the published release, checksum checked, on an
+**NVIDIA A10** cloud instance (Ubuntu 22.04.5 x86_64, 30 cores, 222 GiB), twice, each pass from a
+fresh isolated `HOME`, with this version's scripts.
+Both passes: the schedule kept 4 of 4, longest capture 2 s; the restores of `~2` and of the
+newest came back with the source's RAM token; pause and resume continued the counter. Eval prompts
+1 to 3, twice: `schedule_ok`; the overlapping second capture was captured in one pass and
+`skipped` with the one-at-a-time note in the other; generations 1 and 3 restored as asked; the
+counter read 40 before a 10 s pause and 41 after it; the children and a restore from a branch
+kept the source's token; clean.
 
 ## Re-verified on v1.39.0, macOS arm64
 
