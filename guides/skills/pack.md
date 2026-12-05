@@ -9,7 +9,7 @@ Turns an image, or a machine already provisioned, into a single self-contained a
 For macOS first-import performance, storage seed behavior and a file-heavy
 reproduction, see [macOS storage seeds](https://github.com/smol-machines/smolvm/blob/main/docs/pack/references/macos-storage-seeds.md).
 
-Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means the artifact runs a command in a real VM and, for a machine pack, **the state you installed is still
+Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means the artifact runs a command in a real VM and, for a machine pack, **the state you installed is still
 inside it**.
 
 **The assertion that matters is a value, not a boot.** A pack that lost its rootfs still boots,
@@ -244,10 +244,10 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
 
 ## Platform arms
 
-- **macOS arm64**: verified on v1.38.2, the SSH agent forwarding included; on v1.22.2 also a branched source, and
+- **macOS arm64**: verified on v1.39.0, v1.38.3 and v1.38.2, the SSH agent forwarding included; on v1.22.2 also a branched source, and
   a pack of a restored machine on v1.18.2. An extra `Signing binary with hypervisor entitlements`
   step runs here that does not on Linux.
-- **Linux aarch64**: verified on v1.38.2 and v1.14.6. Not run on v1.18.2 or v1.22.2: `pack create --image`
+- **Linux aarch64**: verified on v1.38.2 and v1.14.6, and partly on v1.39.0, below. Not run on v1.18.2 or v1.22.2: `pack create --image`
   failed with `agent did not become ready within 30 seconds`, with or without `--mem 1024`,
   because the pull helper does not take `--mem`, and the golden machine's start failed the same
   way. That host could not boot guests above 2048 MiB in time, which the `install` packet's traps
@@ -255,8 +255,8 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   memory was not what failed, so read the memory lines as hints about the helper VMs only.
 - **Linux x86_64**: the scripts verified on v1.34.0, twice, on an NVIDIA A10 cloud host; the
   branched and restored cases rest on v1.14.6, in the material behind this packet.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
-  Windows 11 Home build 10.0.26300 UBR 9974: both paths pack and run, through the stub's
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
+  Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.3 the same day and v1.38.2 on 2026-12-02: both paths pack and run, through the stub's
   `run --`, `pack run --sidecar` and `machine create --from`, with the marker read back out of a
   `--from-vm` artifact, and `--single-file` too. From v1.18.2 to v1.22.2 every artifact failed
   extracting its first layer with `os error 123`. From v1.38.0 `--output <name>` writes
@@ -494,7 +494,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.38.2"
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -593,7 +593,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows v1.38.2 packs and runs both ways, and --output <name> writes <name>.exe and <name>.exe.smolmachine; see references/windows.md."
+        note "this script covers macOS and Linux. On Windows v1.39.0 packs and runs both ways, and --output <name> writes <name>.exe and <name>.exe.smolmachine; see references/windows.md."
         ;;
 esac
 

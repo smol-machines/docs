@@ -6,7 +6,7 @@ title: "Local API: drive smolvm over HTTP"
 
 Drives smolvm programmatically over its local HTTP API (smolvm serve) instead of the CLI: create machines, exec and stream commands, move files in and out, and tear them down. Use when building a client, harness, agent tool or MCP backend over smolvm; when a create call is accepted but the machine behaves as if a field was ignored; when a file uploaded over the API has disappeared; when an exec that failed still returned HTTP 200; or when choosing between the Unix socket and loopback TCP. Do not use it as a substitute for the CLI in a shell script, and do not bind a plain listener beyond loopback: a server started without mutual TLS has no authentication of any kind.
 
-Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a machine went through
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a machine went through
 its whole lifecycle over HTTP and `GET /api/v1/machines/<name>` answers `NOT_FOUND` at the end.
 
 Two rules run through everything here, and both are the same shape: **a 200 is not a result.**
@@ -171,14 +171,14 @@ messages, and `branch-and-checkpoint` covers pause alongside checkpoints.
 
 ## Platform arms
 
-- **macOS arm64**: v1.38.2, v1.34.0 and v1.29.0 over both, v1.27.3 over the Unix socket, and v1.22.2 over both.
+- **macOS arm64**: v1.39.0, v1.38.3, v1.38.2, v1.34.0 and v1.29.0 over both, v1.27.3 over the Unix socket, and v1.22.2 over both.
 - **Linux aarch64**: v1.18.2 over the Unix socket, 2026-09-24, `result=lifecycle_ok` with all
   eleven checks. The single v1.22.2 run failed only at `machines_empty`, the check that then
   required an empty machine list, on `image-seed-*` helpers an interrupted run had left listed. On
   v1.23.0 the current script passed over the Unix socket, run once, and on v1.38.2 over both.
 - **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, over both transports.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
-  Windows 11 Home build 10.0.26300 UBR 9974, where the whole lifecycle passed over loopback TCP. A `unix://` listen is refused there.
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
+  Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.3 the same day and v1.38.2 on 2026-12-02, where the whole lifecycle passed over loopback TCP. A `unix://` listen is refused there.
   Error bodies arrive as on Unix; in PowerShell 5.1 read `$_.ErrorDetails.Message`, or use
   `curl.exe`. Routes live under `/api/v1/`; a bodiless POST to `start` is accepted from v1.21.0.
   After a `resume` there, `stop` and `DELETE` answer 409 until an `exec` has run.
@@ -364,7 +364,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.38.2"
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -466,7 +466,7 @@ case "$kernel" in
         emit accel_access unknown
         blocked=1
         emit unix_socket_transport no
-        note "this script covers macOS and Linux. On Windows the API works over loopback TCP only; a unix:// listen is refused on v1.38.2. See references/windows.md."
+        note "this script covers macOS and Linux. On Windows the API works over loopback TCP only; a unix:// listen is refused on v1.39.0. See references/windows.md."
         ;;
 esac
 

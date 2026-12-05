@@ -6,12 +6,12 @@ title: "Teardown: stop everything and remove smolvm's state"
 
 Stops every smolvm machine a session started, removes smolvm's state, and proves the host is clean. Use after any smolvm session; when a machine seems to have survived a Ctrl-C or a crash; when disk space has disappeared; when uninstalling smolvm; when tearing down the Kubernetes runtime from a node; or when a borrowed or shared host has to be handed back with nothing left behind. Also use it as the cleanup step for other smolvm work, because the obvious assertions here give false results. Do not use it to delete machines another session created: it removes only what a script recorded under its own name prefix.
 
-Verified on **smolvm v1.38.2** on macOS arm64, 2026-12-02, on **v1.34.0** on Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24; on Linux aarch64 v1.38.2 passed only in part, since `verify-clean.sh` stayed dirty until a separate `machine delete --force` (see "Re-verified on v1.38.2"). This packet exists on its own because **the obvious cleanup steps fail here**: the
+Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, on **v1.34.0** on Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24; on Linux aarch64 v1.39.0 passed only in part, since `verify-clean.sh` said `result=dirty` in one pass of two (see "Re-verified on v1.39.0, Linux aarch64"), and so did v1.38.2, where it stayed dirty until a separate `machine delete --force` (see "Re-verified on v1.38.2"). This packet exists on its own because **the obvious cleanup steps fail here**: the
 obvious assertion gives a false failure, the obvious reaper matches the wrong process or nothing
 at all, and killing a wrapper around a run does not stop its machine. Anything that starts machines
 needs this more than it needs any single feature.
 The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
-on Linux aarch64 on v1.38.2 on 2026-12-02, in part.
+on Linux aarch64 on v1.39.0 on 2026-12-04, in part.
 
 The cleanup scripts of credentials, dev-env, docker-in-machine, gpu-cuda and install are this
 packet's `scripts/cleanup.sh` with the `PACKET=` line changed; branch-and-checkpoint, local-api, pack
@@ -183,15 +183,16 @@ session's; delete it by name with `--force`.
 
 ## Platform arms
 
-- **macOS arm64**: the scripts were run here on v1.38.2. **Linux aarch64**: on v1.18.2, once on
-  v1.22.2, and on v1.38.2 in part.
+- **macOS arm64**: the scripts were run here on v1.39.0, v1.38.3 and v1.38.2. **Linux aarch64**: on v1.18.2, once on
+  v1.22.2, and on v1.38.2 and v1.39.0 in part.
 - **Linux x86_64**: the scripts ran on v1.34.0, twice, on an NVIDIA A10 cloud host.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
-  Windows 11 Home build 10.0.26300 UBR 9974 as the cleanup after runs that had created
-  machines, packs and bakes, after which the profile matched its listing from before them. The
-  scripts are bash and do not run there. On v1.38.2 `SMOLVM_DATA_DIR` moved the state
-  ([smolvm#2432](https://github.com/smol-machines/smolvm/issues/2432));
-  without it two passes of runs left 63 GB apparent in `%LOCALAPPDATA%\smolvm`.
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0**, twice, as
+  against v1.38.3 the same day and v1.38.2 on 2026-12-02, on Windows 11 Home build 10.0.26300 UBR
+  9974 as the cleanup after runs that had created machines, packs and bakes, after which the
+  profile matched its listing from before them. The scripts are bash and do not run there. From
+  v1.38.2 to v1.39.0 `SMOLVM_DATA_DIR` moved the state
+  ([smolvm#2432](https://github.com/smol-machines/smolvm/issues/2432)); without it one pass of
+  runs left 31 GB apparent in `%LOCALAPPDATA%\smolvm` on v1.38.3 and v1.39.0.
 - **Kubernetes nodes**: `references/kubernetes.md`. The sweep was verified on Ubuntu 22.04 x86_64
   with k3s on v1.14.2, not re-run since; the lines for the `RuntimeClass`, the node label and the
   drop-in are read from the repository's k3s scripts at v1.22.2 and were not run.
@@ -410,7 +411,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.38.2"
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 note() { printf 'note=%s\n' "$1"; }
@@ -485,7 +486,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. The Windows removal sequence is references/windows.md, run there by hand on v1.38.2."
+        note "this script covers macOS and Linux. The Windows removal sequence is references/windows.md, run there by hand on v1.39.0."
         exit_now=1
         ;;
 esac

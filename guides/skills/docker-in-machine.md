@@ -6,13 +6,15 @@ title: "Docker in machine: run a Docker daemon inside a machine"
 
 Runs a Docker daemon inside a smolvm machine and shows it working there, which is what tools that call Docker themselves need, such as a test suite that starts containers, an image build, or a coding agent that launches containers. Use when dockerd will not start inside a machine; when Docker worked on the first boot and broke after a stop and start; when deciding where Docker's data directory has to live; or when checking whether this is possible on a given platform at all. Do not use it to run OCI images, which smolvm boots natively without Docker, and do not attempt it on Windows, where the bundled guest kernel cannot support it.
 
-Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `docker info` succeeds inside the guest, a nested container runs, and
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `docker info` succeeds inside the guest, a nested container runs, and
 Docker's data sits on the ext4 storage disk rather than the rootfs overlay.
 
 **On Windows no container runs in a machine.** Up to and including v1.22.2 the guest kernel had
 neither bridge networking nor POSIX message queues, so `dockerd` could not create its default
-network. On v1.38.2 the bridge is there and `dockerd` starts, and every container still fails
-mounting `/dev/mqueue`. `references/windows.md` has the evidence and the direct kernel probe.
+network. From v1.38.2 to v1.39.0 the bridge is there and `dockerd` starts, and every container
+still fails mounting `/dev/mqueue`; libkrunfw #63 adds the missing option, and no release carries
+it yet (v1.39.0 pins the commit before it).
+`references/windows.md` has the evidence and the direct kernel probe.
 
 ## Docker's data has to be on the machine's disk on every start
 
@@ -162,7 +164,7 @@ verified**: neither host used here has a `docker` client.
 
 ## Platform arms
 
-- **macOS arm64**: v1.38.2, v1.34.0 and v1.29.0 with the disk volumes, every check passed before and after a stop and
+- **macOS arm64**: v1.39.0, v1.38.3, v1.38.2, v1.34.0 and v1.29.0 with the disk volumes, every check passed before and after a stop and
   start; the bind-mount file on v1.29.0 too, the restart trap and its recovery included.
 - **Linux aarch64**: v1.18.2 and once on v1.22.2, with the Smolfile's memory at 1024 MiB: the Lima
   host could not boot larger guests inside the fixed 30 s readiness window, and the `install`
@@ -171,10 +173,10 @@ verified**: neither host used here has a `docker` client.
   as shipped passed every check, before and after a stop and start.
 - **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, with the Smolfile as
   shipped.
-- **Windows x86_64**: **does not run on v1.38.2**. On 2026-12-02 (Windows 11 Home build
-  10.0.26300 UBR 9974) the packet's Smolfile brought `dockerd` up with its bridge network, and
-  `docker run` failed on `error mounting "mqueue"`; the kernel probe gave `bridge=0` and `No such
-  device` for `mqueue`. On v1.22.2 both were missing. `references/windows.md` has both runs.
+- **Windows x86_64**: **does not run on v1.39.0**, re-run twice on 2026-12-04 with the same
+  results as on v1.38.3 the same day and v1.38.2. On 2026-12-02 (Windows 11 Home build 10.0.26300 UBR 9974) the packet's
+  Smolfile brought `dockerd` up with its bridge network, and `docker run` failed on `error
+  mounting "mqueue"`; the kernel probe gave `bridge=0` and `No such device` for `mqueue`. On v1.22.2 both were missing. `references/windows.md` has both runs.
 
 ## Eval prompts, and what they produced
 
@@ -326,8 +328,8 @@ Linux aarch64 at `memory = 1024`: the same lines.
 
 ## What was not run
 
-- **`dockerd` on Windows more than once.** The v1.38.2 daemon run was one run; the v1.22.2 answer
-  is the kernel probe, not a daemon run.
+- **A container on Windows with `CONFIG_POSIX_MQUEUE` on.** The v1.39.0 and v1.38.3 daemons ran
+  twice each and the v1.38.2 one once; libkrunfw #63 is in no smolvm release yet.
 - **Driving the host-side `docker.sock` from a host `docker` client.** The socket is created and
   asserted; neither host here has a docker client to drive it with.
 - **Compose and Testcontainers themselves.** The packet verifies `docker info`, a nested container
@@ -354,7 +356,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.38.2"
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -456,7 +458,7 @@ case "$kernel" in
         emit accel_access unknown
         blocked=1
         emit docker_in_machine unavailable
-        note "Docker in a machine cannot work on Windows: the bundled guest kernel has no POSIX message queues, so on v1.38.2 dockerd starts and every container fails mounting /dev/mqueue. See references/windows.md."
+        note "Docker in a machine cannot work on Windows: the bundled guest kernel has no POSIX message queues, so on v1.39.0 dockerd starts and every container fails mounting /dev/mqueue. See references/windows.md."
         ;;
 esac
 

@@ -6,8 +6,8 @@ title: "Credentials: an API key the machine uses and never holds"
 
 Gives a workload in a smolvm machine an API key or token it can use but never read, by binding the credential to named HTTPS hosts so the guest holds only a placeholder and the host substitutes the value on the way out, then proves on the host that the value never entered the machine. Use when an agent or untrusted code inside a machine has to call an API with your key; when deciding between a credential binding and --secret-env; when a request from a credentialed machine comes back 403 or 502 from smolvm itself; or when you need evidence that a key stayed out of a machine. Do not use it for a value the program must read and parse, such as a database URL, which is --secret-env, or for git and ssh keys, which is SSH agent forwarding.
 
-Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
-is decided on the host; on v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
+is decided on the host; on v1.39.0, v1.38.3 and v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
 that answers only the right credentials, a test value. Done means the guest's variable is a placeholder, the value
 is nowhere in the guest, the machine's record or smolvm's database, TLS to the bound host goes
 through the machine's own CA, and a placeholder anywhere but a request header is refused before it
@@ -200,9 +200,10 @@ Full detail in `references/traps.md`.
 
 ## Platform arms
 
-`references/platforms.md`. macOS arm64 ran every script on v1.29.0 and v1.22.2, and both hosts gave the same
+`references/platforms.md`. macOS arm64 ran every script on v1.39.0, v1.38.3, v1.29.0 and v1.22.2, and both hosts gave the same
 results on v1.18.2, on the default virtio-net backend and on `--net-backend tsi`. Windows ran by
-hand on v1.38.2 and v1.34.0 with the same answers, except that its guest search needs another route, because
+hand on v1.39.0, v1.38.3, v1.38.2 and v1.34.0 with the same answers, except that its guest search needs another
+route, because
 `machine exec -i` passes no piped input there. Linux x86_64 ran every script on v1.34.0 with the same results.
 
 ## Eval prompts, and what they produced
@@ -405,7 +406,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.38.2"
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -514,7 +515,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows the commands ran by hand on v1.38.2, and machine exec -i passes no piped input there; see references/platforms.md."
+        note "this script covers macOS and Linux. On Windows the commands ran by hand on v1.39.0, and machine exec -i passes no piped input there; see references/platforms.md."
         ;;
 esac
 

@@ -6,7 +6,7 @@ title: "Install: set up smolvm and prove the host boots"
 
 Installs smolvm from a published release and proves the host can actually boot a microVM before any other work starts. Use when setting smolvm up on a new machine, a CI runner or an agent's own environment; when a first boot fails with krun_start_enter -22, KVM_DENIED or "agent did not become ready"; when checking whether a host meets smolvm's requirements at all; or when an install has to be isolated from an existing one and then removed. Do not use it to remove an existing install (see the teardown packet) or for anything after the first boot has succeeded.
 
-Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
 one command and exited. A version number alone proves nothing: on every
 platform here there is at least one way for the install to succeed and every VM start to fail.
 
@@ -62,8 +62,8 @@ To install without touching an existing one, point `HOME` at a scratch directory
 smolvm uses moves with it on macOS, and on Linux once `XDG_DATA_HOME` and `XDG_CACHE_HOME` are
 unset, since both outrank `HOME` there. Keep that directory shallow on macOS if you use a named
 network (`--network`) or a release before v1.35.4. On Windows `HOME` does not move smolvm's state.
-`SMOLVM_DATA_DIR=<root>` moved it to `<root>\AppData\Local\smolvm` on v1.38.2, the one release
-that ran it there; `--state-dir`, which sets the same variable, was not run there. Otherwise it
+`SMOLVM_DATA_DIR=<root>` moved it to `<root>\AppData\Local\smolvm` from v1.38.2 to v1.39.0, the
+releases that ran it there, and `--state-dir <root>` did the same on v1.38.3 and v1.39.0. Otherwise it
 stays in `%LOCALAPPDATA%\smolvm`. See `references/layout.md`.
 
 Windows does not use this installer. See `references/windows.md`.
@@ -136,18 +136,19 @@ included, so read the plain report first.
 
 ## Platform arms
 
-- **macOS arm64**: verified on v1.38.2. The path-length rule in `references/traps.md` applies before
-  v1.35.4, and to a named network (`--network`) on every release.
-- **Linux aarch64**: verified on v1.38.2 and v1.18.2, and run once on v1.22.2 and on v1.34.0. **Linux x86_64**: verified on
+- **macOS arm64**: verified on v1.39.0, v1.38.3 and v1.38.2. The path-length rule in `references/traps.md`
+  applies before v1.35.4, and to a named network (`--network`) on every release.
+- **Linux aarch64**: verified on v1.39.0, v1.38.2 and v1.18.2, and run once on v1.22.2 and on v1.34.0. **Linux x86_64**: verified on
   v1.34.0, twice, on an NVIDIA A10 cloud host. The `kvm` group check applies to every
   fresh host.
 - **Intel Mac**: the installer accepts macOS 11 or later on Intel and then stops at the download,
   because no `darwin-x86_64` archive is published for v1.34.0; `preflight.sh` says so.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
-  Windows 11 Home build 10.0.26300 UBR 9974, where it confirmed. The
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
+  Windows 11 Home build 10.0.26300 UBR 9974, where it confirmed, as on v1.38.3 the same day and on
+  v1.38.2 on 2026-12-02. The
   three facts that break a Unix-shaped script are there: the zip unpacks into a nested versioned
   folder, state lives in `%LOCALAPPDATA%\smolvm` unless `SMOLVM_DATA_DIR` moves it, as it did on
-  v1.38.2 ([smolvm#2432](https://github.com/smol-machines/smolvm/issues/2432)), and a script
+  v1.38.2 to v1.39.0 ([smolvm#2432](https://github.com/smol-machines/smolvm/issues/2432)), and a script
   must not capture `machine start` output through a file redirect, which never returns.
 
 ## Eval prompts, and what they produced
@@ -343,7 +344,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.38.2"
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -451,7 +452,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows use references/windows.md, run there by hand on v1.38.2."
+        note "this script covers macOS and Linux. On Windows use references/windows.md, run there by hand on v1.39.0."
         ;;
 esac
 

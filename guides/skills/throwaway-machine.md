@@ -6,8 +6,9 @@ title: "Throwaway machine: run untrusted code with no network"
 
 Runs untrusted code in a throwaway smolvm microVM against a repo it must not modify, with no network unless explicitly granted, and collects artifacts from a writable output directory. Use when executing an agent's generated script, a pull request's test suite, or any code that should not be trusted with the host; when a workload needs egress granted one host at a time; or when a run has to be cancelled, because Ctrl-C on the wrapper script leaves the VM running, and on releases before v1.20.2 so does Ctrl-C on the CLI. Do not use it for a development environment that is re-entered across sessions, for running a Docker daemon inside a machine, or for installing smolvm itself, which is the install packet.
 
-Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, by the offline route,
-the network-on route and the cancel, and on Linux x86_64 by all three on v1.34.0, 2026-11-09. Done
+Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, and on **v1.38.2** on Linux aarch64,
+2026-12-02, by the offline route, the network-on route and the cancel, and on Linux x86_64 by all
+three on v1.34.0, 2026-11-09. Done
 means the command's output landed in your writable directory,
 the repo is unchanged, the workload could not reach the network, and nothing is left running.
 
@@ -59,7 +60,8 @@ nothing. The error leads with `krun_start_enter returned: -22 (EINVAL` and a gue
 this at boot.
 
 `offline_shape=unavailable` means this host cannot run the shape below: macOS before v1.20.2
-(#1192), or Windows. The preflight cannot see whether the bake helper fits: it takes the default
+(#1192), or Windows through v1.38.3. On Windows the script does not run and the shape ran by hand
+from v1.39.0 (`references/windows.md`). The preflight cannot see whether the bake helper fits: it takes the default
 memory, from v1.34.1 half of this host's RAM up to 8192 MiB (8192 MiB before it), or the memory of a
 Smolfile the run names. `bake.sh` finds that out in step 2 and says so.
 
@@ -190,8 +192,8 @@ Read these when the situation calls for them; they are not needed for a normal r
   `readlink` both fail as reapers, and what counts as cache rather than residue.
 - **`references/macos.md`** if you are on macOS with a release before v1.20.2. The offline shape
   does not work there; that page gives a route that does and says what it costs.
-- **`references/windows.md`** if you are on Windows. The bake never produces a cache there, so the offline
-  shape is unavailable for a different reason, and the reaper has to be broader.
+- **`references/windows.md`** if you are on Windows. From v1.39.0 the bake produces a cache there and
+  the offline shape runs by hand; through v1.38.3 it never did. The reaper has to be broader.
 
 ## Security defaults, and why they are the defaults
 
@@ -222,15 +224,18 @@ Read these when the situation calls for them; they are not needed for a normal r
 - **Linux x86_64**: **every step, twice, on v1.34.0**, 2026-11-09, on an NVIDIA A10 cloud host,
   the 8192 MiB bake helper included. The mount ceiling in step 1 was measured there.
 - **macOS arm64**: **the offline route, the network-on route and the cancel path on both were run
-  here on v1.23.0**, 2026-10-04, on v1.34.0, 2026-11-09, and on v1.38.2, 2026-12-02; on v1.24.0 to v1.29.0 everything but
+  here on v1.23.0**, 2026-10-04, on v1.34.0, 2026-11-09, on v1.38.2, 2026-12-02, and on v1.38.3 and
+  v1.39.0, 2026-12-04; on v1.24.0 to v1.29.0 everything but
   the offline route (#1819). Before v1.20.2 the offline shape is unavailable (#1192, reproduced
   3 of 3 on v1.18.2), and `references/macos.md` gives the routes run on v1.18.2.
-- **Windows x86_64**: the offline shape is unavailable for a different reason, the bake never
-  produces a cache. `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on Windows 11
-  Home build 10.0.26300 UBR 9974: the mount, the artifact directory and the network-off refusal
-  confirmed, the bake failed in about 12 s with `bake did not produce ...layer.smolmachine`, with
-  or without a mount, where through v1.34.0 it hung, and a plain foreground run whose CLI was
-  killed left its VM running (on v1.22.2, by Ctrl-C too).
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on Windows 11
+  Home build 10.0.26300 UBR 9974, as on v1.38.3 the same day and v1.38.2 on 2026-12-02: the mount,
+  the artifact directory and the network-off refusal confirmed, and **the offline shape ran there
+  for the first time**, by hand: the bake finished (#2541), and `run.sh`'s line without `--net` hit
+  the host cache, wrote `42`, could not write the repo and reached no network. Through v1.38.3 the
+  bake never produced a cache: from v1.38.0 it failed with `bake did not produce
+  ...layer.smolmachine`, before that it hung. A plain foreground run whose CLI was killed left its
+  VM running (on v1.22.2, by Ctrl-C too).
 
 ## Eval prompts, and what they produced
 
@@ -485,7 +490,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.38.2"
+VERIFIED_VERSION="1.39.0"
 
 # v1.20.2 fixed both issues this packet was built around (#1467): a cached run
 # with a mount boots on macOS (#1192), and a cached run's VM ends with its CLI
@@ -609,7 +614,7 @@ case "$kernel" in
         emit accel_access unknown
         emit offline_shape unavailable
         blocked=1
-        note "this script covers macOS and Linux. On Windows the --oci-cache bake produced no cache on v1.38.2, so the offline shape is unavailable there too; see references/windows.md."
+        note "this script covers macOS and Linux. On Windows the --oci-cache bake produced no cache through v1.38.3; from v1.39.0 it does and the offline shape ran there by hand; see references/windows.md."
         ;;
 esac
 

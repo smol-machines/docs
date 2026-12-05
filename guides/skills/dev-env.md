@@ -6,7 +6,7 @@ title: "Dev env: a persistent machine you re-enter"
 
 Keeps a persistent smolvm machine with its dependencies already installed and re-enters it cheaply across sessions. Use when a project needs an isolated development environment that survives stop and start; when deciding what belongs in a Smolfile's init versus what has to run on every boot; when a package installed in a machine has vanished after a restart; or when exec answers "the container smolvm-<hash> is not running". Do not use it for untrusted code, which needs a machine that leaves nothing behind (see the throwaway-machine packet), or for running a Docker daemon inside the machine (see docker-in-machine).
 
-Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a second `start` is fast, skips provisioning, and the packages installed in
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means a second `start` is fast, skips provisioning, and the packages installed in
 the first session are still there.
 
 The whole use case turns on one fact: **`init` runs once, not on every start**, as
@@ -25,7 +25,7 @@ scripts/preflight.sh
 
 Read-only. `restart_after_stop=verified` on macOS and Linux. The script covers macOS and Linux
 only; elsewhere it prints `unknown` and a note pointing at `references/windows.md`, where a stopped
-machine starts again on v1.14.6 and v1.22.2.
+machine starts again from v1.14.6 to v1.39.0.
 
 **2. Declare the machine.** `assets/dev.smolfile` is a working starting point, and the one
 `verify-persistence.sh` is written against: it asserts the `app` user and the `/app` workdir that
@@ -170,14 +170,17 @@ Full detail in `references/traps.md`. The ones that cost the most:
   ready within 30 seconds`: on a small or busy host lower `memory` before suspecting smolvm, and
   check the mount source first (the `install` packet's traps have the numbers). On v1.38.2 the
   Smolfile as shipped passed every check.
-- **macOS arm64**: the scripts were run here on v1.38.2 and v1.34.0 as shipped, and every check passed.
+- **macOS arm64**: the scripts were run here on v1.39.0, v1.38.3, v1.38.2 and v1.34.0 as shipped, and every
+  check passed.
 - **Linux x86_64**: verified on v1.34.0, twice, on an NVIDIA A10 cloud host, with the Smolfile as
   shipped.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
-  Windows 11 Home build 10.0.26300 UBR 9974. Create, three stops and three starts, with a marker read back after each start: **a
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
+  Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.3 the same day and v1.38.2 on 2026-12-02. Create, three stops and three starts, with a marker read back after each start: **a
   stopped machine starts again and its state survives**, as on v1.14.6, where on v1.14.2 it did
   not. That page also carries the WHP device ceiling a Windows preflight needed through v1.22.2,
-  four `-v` mounts and three when a port is published; v1.38.2 boots ten, or eight with two ports.
+  four `-v` mounts and three when a port is published; v1.39.0 boots ten, or eight with two ports.
+  On v1.39.0 the idle machine no longer holds a host core (0.005 and 0.012 of a core, against about
+  one through v1.38.3).
 
 ## Eval prompts, and what they produced
 
@@ -326,9 +329,9 @@ verified on v1.18.2, at `memory = 1024`.
 
 ## What was not run
 
-- **Windows beyond the restart.** The v1.38.2 run covered create, three stops and starts, the
+- **Windows beyond the restart.** The v1.39.0 run covered create, three stops and starts, the
   marker and `init` running once; the WHP device ceiling was confirmed by the `install`
-  packet's Windows run on 2026-12-02.
+  packet's Windows run on 2026-12-04.
 - **`init` after a checkpoint restore.** Nowhere, on any platform.
 - **The `USER` interaction still settling.** `init` runs as root on v1.22.2, and whether the
   image's own `USER` still governs it in some paths is open as
@@ -357,7 +360,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.38.2"
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -459,7 +462,7 @@ case "$kernel" in
         emit accel_access unknown
         blocked=1
         emit restart_after_stop unknown
-        note "this script covers macOS and Linux. On Windows a stopped machine starts again, from v1.14.6 to v1.38.2, and through v1.22.2 the WHP device budget caps you at four -v mounts, three when a port is published. See references/windows.md."
+        note "this script covers macOS and Linux. On Windows a stopped machine starts again, from v1.14.6 to v1.39.0, and through v1.22.2 the WHP device budget caps you at four -v mounts, three when a port is published. See references/windows.md."
         ;;
 esac
 
