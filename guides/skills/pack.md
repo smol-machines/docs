@@ -207,9 +207,11 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   v1.18.0, and `create --from` restores the newest generation a checkpoint carries; `--at ~N` picks an earlier
   one, which `branch-and-checkpoint` covers.
 - **`machine create --from` takes every option `--image` takes, and a Smolfile (`-s`).** The pack's
-  CPUs, memory, command, environment, working directory, user, network, GPU and CUDA are defaults: a
+  CPUs, memory, command, environment, working directory, user, network and GPU are defaults: a
   flag replaces them, `-e` merges by name, and a command after `--` replaces the packed entrypoint and
-  command together. A secret the pack names has to be bound with `--secret-*` of the same name. A live
+  command together. From v1.38.3 the pack's CUDA is only a request (#2538): the guest reaches the
+  host's CUDA only when the command that runs it passes `--cuda` (`references/traps.md`,
+  Corrections). A secret the pack names has to be bound with `--secret-*` of the same name. A live
   checkpoint fixes its CPUs, memory, disks, devices, mounts, guest ports, DNS and workload, and a flag
   asking for something else fails naming it (`cpus cannot be set when restoring a live checkpoint`);
   its egress policy, host ports, labels, environment, stop, health and restart settings can be set.
@@ -1340,3 +1342,12 @@ No unreferenced layers to remove.
 
 So it is worth running while the machine still exists and before deleting it, which is the order
 `scripts/cleanup.sh` uses. Run after the delete it is a silent no-op.
+
+### Corrections
+
+- **2026-12-04, v1.39.0 Windows run.** This page listed CUDA among the pack settings that are
+  defaults a flag replaces. From v1.38.3 (#2538) a pack made from a `--cuda` machine only asks for
+  CUDA: `machine create --from`, `pack run` and the stub open the host's CUDA bridge only on
+  `--cuda` (or `SMOLVM_CUDA=1` for `pack run` and the stub), and the stub run without it prints
+  `note: this pack asks for CUDA; pass --cuda to give it the host's GPU`. The line under Traps now
+  says so.
