@@ -6,7 +6,7 @@ title: "Teardown: stop everything and remove smolvm's state"
 
 Stops every smolvm machine a session started, removes smolvm's state, and proves the host is clean. Use after any smolvm session; when a machine seems to have survived a Ctrl-C or a crash; when disk space has disappeared; when uninstalling smolvm; when tearing down the Kubernetes runtime from a node; or when a borrowed or shared host has to be handed back with nothing left behind. Also use it as the cleanup step for other smolvm work, because the obvious assertions here give false results. Do not use it to delete machines another session created: it removes only what a script recorded under its own name prefix.
 
-Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, on **v1.34.0** on Linux x86_64, 2026-11-09, and on **v1.18.2** on Linux aarch64, 2026-09-24; on Linux aarch64 v1.39.0 passed only in part, since `verify-clean.sh` said `result=dirty` in one pass of two (see "Re-verified on v1.39.0, Linux aarch64"), and so did v1.38.2, where it stayed dirty until a separate `machine delete --force` (see "Re-verified on v1.38.2"). This packet exists on its own because **the obvious cleanup steps fail here**: the
+Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, on **v1.39.4** on Linux x86_64, 2026-12-05, and on **v1.18.2** on Linux aarch64, 2026-09-24; on Linux aarch64 v1.39.0 passed only in part, since `verify-clean.sh` said `result=dirty` in one pass of two (see "Re-verified on v1.39.0, Linux aarch64"), and so did v1.38.2, where it stayed dirty until a separate `machine delete --force` (see "Re-verified on v1.38.2"). This packet exists on its own because **the obvious cleanup steps fail here**: the
 obvious assertion gives a false failure, the obvious reaper matches the wrong process or nothing
 at all, and killing a wrapper around a run does not stop its machine. Anything that starts machines
 needs this more than it needs any single feature.
@@ -185,7 +185,7 @@ session's; delete it by name with `--force`.
 
 - **macOS arm64**: the scripts were run here on v1.39.0, v1.38.3 and v1.38.2. **Linux aarch64**: on v1.18.2, once on
   v1.22.2, and on v1.38.2 and v1.39.0 in part.
-- **Linux x86_64**: the scripts ran on v1.34.0, twice, on an NVIDIA A10 cloud host.
+- **Linux x86_64**: the scripts ran on v1.39.4 and v1.34.0, twice each, on an NVIDIA A10 cloud host.
 - **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0**, twice, as
   against v1.38.3 the same day and v1.38.2 on 2026-12-02, on Windows 11 Home build 10.0.26300 UBR
   9974 as the cleanup after runs that had created machines, packs and bakes, after which the
@@ -247,6 +247,23 @@ second `machine ls` moved that file's time again. Even a listing counts, so run 
 real install after `--since`.
 
 On v1.38.3, 2026-12-04, twice: `ok` for all three and `result=clean`.
+
+## Re-verified on v1.39.4, Linux x86_64
+
+Run 2026-12-05 PT against v1.39.4 from the published release, checksum checked, on an
+**NVIDIA A10** cloud instance (Ubuntu 22.04.5 x86_64, 30 cores, 222 GiB), twice, each pass from a
+fresh isolated `HOME`, with this version's scripts.
+Both passes: the orphan from a killed wrapper was killed by `--reap`, then `verify-clean.sh` said
+`machines=FAIL`, `vm_dirs=FAIL expected=0 actual=1` and `result=dirty`; after one `smolvm serve
+start` both passes said `vm_dirs=ok` and `result=clean`, with no `stopped (eph)` record left.
+After `--uninstall` `find` listed `.local/state/smolvm-skills` and `.cache/smolvm-image-archives`.
+Eval prompts 1 to 3, twice: 1 `result=clean`; 2 `result=dirty`, then `clean` after the reclaim;
+3 against a real install, made by the published installer pinned to 1.39.4 in its own `HOME`, with a
+stopped machine of its own: step 3's command typed under that `HOME` gave `ok` for its three
+directories and `result=clean`, the three were still `ok` after the scratch install's
+`--uninstall`, and a file written under its data directory made it `FAIL expected=0 actual=2`.
+Steps 1 to 4 then removed that install: `cleanup.sh` left its machine until it was deleted by
+name, `result=clean`, and after `--uninstall` only `.cache/smolvm-image-archives`.
 
 ## Re-verified on v1.39.0, macOS arm64
 

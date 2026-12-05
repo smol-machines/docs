@@ -9,7 +9,7 @@ Turns an image, or a machine already provisioned, into a single self-contained a
 For macOS first-import performance, storage seed behavior and a file-heavy
 reproduction, see [macOS storage seeds](https://github.com/smol-machines/smolvm/blob/main/docs/pack/references/macos-storage-seeds.md).
 
-Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means the artifact runs a command in a real VM and, for a machine pack, **the state you installed is still
+Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.39.4** on Linux x86_64, 2026-12-05. Done means the artifact runs a command in a real VM and, for a machine pack, **the state you installed is still
 inside it**.
 
 **The assertion that matters is a value, not a boot.** A pack that lost its rootfs still boots,
@@ -253,8 +253,8 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   way. That host could not boot guests above 2048 MiB in time, which the `install` packet's traps
   record. The preflight on v1.18.2 said `exporter_memory_ok=yes` there with 10386 MiB free: free
   memory was not what failed, so read the memory lines as hints about the helper VMs only.
-- **Linux x86_64**: the scripts verified on v1.34.0, twice, on an NVIDIA A10 cloud host; the
-  branched and restored cases rest on v1.14.6, in the material behind this packet.
+- **Linux x86_64**: the scripts verified on v1.39.4 and v1.34.0, twice each, on an NVIDIA A10 cloud host, and
+  the branched and restored cases on v1.39.4, twice.
 - **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
   Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.3 the same day and v1.38.2 on 2026-12-02: both paths pack and run, through the stub's
   `run --`, `pack run --sidecar` and `machine create --from`, with the marker read back out of a
@@ -346,6 +346,20 @@ of the two VMs and `result=ready`; `pack-machine.sh` then exported in 1 s anyway
 On v1.38.3, 2026-12-04, twice, the preflight gave `exporter_memory_mib=4096` and `result=ready`,
 with `free_memory_mib=4864` and then 4746, so `exporter_memory_ok=yes` both times; `pack-machine.sh`
 exported in 0 and 1 s.
+
+## Re-verified on v1.39.4, Linux x86_64
+
+Run 2026-12-05 PT against v1.39.4 from the published release, checksum checked, on an
+**NVIDIA A10** cloud instance (Ubuntu 22.04.5 x86_64, 30 cores, 222 GiB), twice, each pass from a
+fresh isolated `HOME`, with this version's scripts.
+Both passes: the preflight said `exporter_memory_mib=4096` and `result=ready`, both artifacts
+ran (`artifacts_good`, 2 of 2), the single-file pack carried its marker, and the guest's
+`ssh-add -l` listed the forwarded key. Eval prompts 1 to 3, twice: `artifacts_good`; the
+source without the marker said `result=FAILED`, as prompt 2 expects; the preflight `ready`. The
+branched and restored cases, twice: a running branch was refused with `Stop it first`, and once
+stopped its artifact printed `BASE_STATE` and `CHILD_ONLY`; a checkpoint of a machine started
+without `--branchable`, restored with `machine create --from` and packed, printed the marker
+written before the checkpoint.
 
 ## Re-verified on v1.39.0, macOS arm64
 
@@ -454,8 +468,8 @@ Linux aarch64: not run. A default-size source machine and the image pack's pull 
 - **Windows through these scripts.** `scripts/*.sh` are bash and do not run there; the
   Windows runs issued the CLI by hand. `references/windows.md` has them.
 - **The branched and restored sources on Linux aarch64.** The restored source was run on macOS on
-  v1.18.2 and the branched one on v1.22.2; both are answered on Linux
-  x86_64 in the material behind this packet.
+  v1.18.2 and the branched one on v1.22.2; both ran on Linux x86_64 on
+  v1.39.4.
 - **SSH agent forwarding on Linux.** Measured on macOS only.
 - **Linux aarch64 on v1.18.2 and v1.22.2**, as above.
 

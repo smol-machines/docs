@@ -6,7 +6,7 @@ title: "Install: set up smolvm and prove the host boots"
 
 Installs smolvm from a published release and proves the host can actually boot a microVM before any other work starts. Use when setting smolvm up on a new machine, a CI runner or an agent's own environment; when a first boot fails with krun_start_enter -22, KVM_DENIED or "agent did not become ready"; when checking whether a host meets smolvm's requirements at all; or when an install has to be isolated from an existing one and then removed. Do not use it to remove an existing install (see the teardown packet) or for anything after the first boot has succeeded.
 
-Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
 one command and exited. A version number alone proves nothing: on every
 platform here there is at least one way for the install to succeed and every VM start to fail.
 
@@ -139,7 +139,7 @@ included, so read the plain report first.
 - **macOS arm64**: verified on v1.39.0, v1.38.3 and v1.38.2. The path-length rule in `references/traps.md`
   applies before v1.35.4, and to a named network (`--network`) on every release.
 - **Linux aarch64**: verified on v1.39.0, v1.38.2 and v1.18.2, and run once on v1.22.2 and on v1.34.0. **Linux x86_64**: verified on
-  v1.34.0, twice, on an NVIDIA A10 cloud host. The `kvm` group check applies to every
+  v1.39.4 and v1.34.0, twice each, on an NVIDIA A10 cloud host. The `kvm` group check applies to every
   fresh host.
 - **Intel Mac**: the installer accepts macOS 11 or later on Intel and then stops at the download,
   because no `darwin-x86_64` archive is published for v1.34.0; `preflight.sh` says so.
@@ -198,6 +198,17 @@ second time `Library/Caches/smolvm-pack` too, and printed `success: smolvm has b
 
 On v1.38.3, 2026-12-04, twice: `success: smolvm has been uninstalled`, and `find` listed
 `.local/state/smolvm-skills` and `Library/Caches/smolvm-image-archives` both times.
+
+## Re-verified on v1.39.4, Linux x86_64
+
+Run 2026-12-05 PT against v1.39.4 from the published release, checksum checked, on an
+**NVIDIA A10** cloud instance (Ubuntu 22.04.5 x86_64, 30 cores, 222 GiB), twice, each pass from a
+fresh isolated `HOME`, with this version's scripts.
+Both passes: `result=not_installed`; the installer printed `Installing version: 1.39.4`,
+`Checksum verified` and `KVM access verified`; then `result=ready`, `guest_kernel=Linux 6.18.60`,
+`result=boot_ok` and a clean cleanup. Eval prompts 1 and 3, twice: `result=boot_ok`, and the
+throwaway install under its own `HOME` and its uninstall. Prompt 2 was not run: its socket path
+limit is macOS only.
 
 ## Re-verified on v1.39.0, macOS arm64
 

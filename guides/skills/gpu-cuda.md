@@ -6,16 +6,14 @@ title: "GPU CUDA: run CUDA workloads against a host GPU"
 
 Runs CUDA compute workloads inside a smolvm microVM against a real host NVIDIA GPU, using smolvm's --cuda API remoting. Use when a workload in a machine needs a GPU; when nvidia-smi or /dev/nvidia* is missing inside a --cuda guest; when a CUDA program in a machine exits zero but seems not to touch the device; when the shim will not load in an Alpine image; or when checking whether CUDA is available on a given platform, including Windows. Do not use it for Vulkan graphics (--gpu), which is a separate feature, in docs/gpu.md, and do not expect it on a Mac, which has no CUDA driver.
 
-Verified on **smolvm v1.38.3** against an **NVIDIA A10** (driver 580.105.08, Linux x86_64, Ubuntu
-22.04), 2026-12-04, and on **v1.39.0** against an **NVIDIA GeForce RTX 4050** (driver
-32.0.15.6626, Windows x86_64), 2026-12-04. The A10 was not run again on v1.39.0, which changes no CUDA
-code (`git diff v1.38.3 v1.39.0 -- crates/smolvm-cuda*` changes only each crate's version), though
-its guest kernel and libkrun are new. Done means a program in the VM opens the device, creates a context, and moves
+Verified on **smolvm v1.39.4** against an **NVIDIA A10** (driver 580.105.08, Linux x86_64, Ubuntu
+22.04), 2026-12-05, as on v1.38.3 there, 2026-12-04, and on **v1.39.0** against an **NVIDIA
+GeForce RTX 4050** (driver 32.0.15.6626, Windows x86_64), 2026-12-04. Done means a program in the VM opens the device, creates a context, and moves
 data to and from it.
-This version's scripts ran on the A10 on v1.38.3 on 2026-12-04, and its preflight and cleanup
+This version's scripts ran on the A10 on v1.39.4 on 2026-12-05 and on v1.38.3 on 2026-12-04, and its preflight and cleanup
 scripts on Linux aarch64 on v1.39.0 on 2026-12-04.
 
-> **The GPU path was last run end to end on Linux x86_64 on v1.38.3**, on an A10, 2026-12-04: the
+> **The GPU path was last run end to end on Linux x86_64 on v1.39.4**, on an A10, 2026-12-05: the
 > preflight, the probe against two glibc images, the guest's absences and the cleanup, which are
 > the three eval prompts, twice. **Windows
 > was re-run on v1.39.0** against an RTX 4050: the probe, the two absences and a vector add over
@@ -149,8 +147,8 @@ Full detail in `references/traps.md`.
 
 ## Platform arms
 
-- **Linux x86_64 with an NVIDIA GPU**: **verified on an A10 on v1.38.3**, 2026-12-04 (driver
-  580.105.08), and on v1.34.0 (kernel 6.8.0-1064-nvidia) and v1.14.6, preflight through cleanup,
+- **Linux x86_64 with an NVIDIA GPU**: **verified on an A10 on v1.39.4**, 2026-12-05, and on v1.38.3,
+  2026-12-04 (driver 580.105.08 both times), and on v1.34.0 (kernel 6.8.0-1064-nvidia) and v1.14.6, preflight through cleanup,
   with the probe run against two glibc images.
 - **Windows x86_64 with an NVIDIA GPU**: **verified on an RTX 4050 on v1.39.0**, on 2026-12-04,
   and on v1.38.3, v1.38.2, v1.22.2 and v1.14.6 (driver 32.0.15.6626), including the device name and a 1 MiB device
@@ -174,7 +172,7 @@ on the A10)**
 
 `cuda-probe.py`'s output is the block under step 2 above, from this run.
 
-On the A10 on v1.38.3, 2026-12-04, twice from fresh `HOME`s: the same lines on `python:3.12-slim`
+On the A10 on v1.39.4, 2026-12-05, and on v1.38.3, 2026-12-04, twice each from fresh `HOME`s: the same lines on `python:3.12-slim`
 and on `python:3.12-bookworm`, `name = NVIDIA A10`, `total MiB = 22587` and `roundtrip first 16
 bytes match: True`, then `device_kind=gpu` and `result=cuda_ok`, in 9 to 18 s per run.
 
@@ -221,7 +219,7 @@ On macOS arm64 on v1.38.2, 2026-12-03, the same guest at `--mem 2048` showed the
 `SMOLVM_CUDA_ZEROCOPY=1`; `/opt/smolvm-cuda` also held `libcudart` and `libcudnn` libraries and a
 `proto-hash` file.
 
-On the A10 on v1.38.3, 2026-12-04, twice, the same absences and `SMOLVM_CUDA_ZEROCOPY=1`, with
+On the A10 on v1.39.4, 2026-12-05, and on v1.38.3, 2026-12-04, twice each, the same absences and `SMOLVM_CUDA_ZEROCOPY=1`, with
 `LD_LIBRARY_PATH=/opt/smolvm-cuda`, and `/opt/smolvm-cuda` held the eight files above plus
 `libcudart-shim.so`, `libcudart.so` (`.11.0`, `.12`, `.13`), `libcudnn.so.8`, `libcudnn.so.9` and
 `proto-hash`. On macOS arm64 on v1.38.3, 2026-12-04, twice, the same list and absences.
@@ -242,7 +240,7 @@ guest_shim_path=/opt/smolvm-cuda/libcuda.so.1
 result=ready
 ```
 
-On the A10 on v1.38.3, 2026-12-04, twice, the same nine lines, among the preflight's version
+On the A10 on v1.39.4, 2026-12-05, and on v1.38.3, 2026-12-04, twice each, the same nine lines, among the preflight's version
 lines.
 
 And where it is no:
@@ -270,6 +268,19 @@ host_libcuda=0
 note=libcuda.so.1 is not in this host's loader cache; --cuda loads it on the host, and without it the guest reaches the CPU emulation device
 result=blocked
 ```
+
+## Re-verified on v1.39.4, the GPU path
+
+Run 2026-12-05 PT against v1.39.4 from the published release, checksum checked, on an
+**NVIDIA A10** cloud instance (Ubuntu 22.04.5 x86_64, 30 cores, 222 GiB), twice, each pass from a
+fresh isolated `HOME`, with this version's scripts.
+The CUDA crates differ from v1.38.3 only in their versions. The preflight said
+`gpu_present=yes`, `host_libcuda=1` and `result=ready`. The probe on `python:3.12-slim` (13 s)
+and on `python:3.12-bookworm` (16 s), in both passes, printed `name = NVIDIA A10`, `total MiB =
+22587` and `roundtrip first 16 bytes match: True`, then `device_kind=gpu` and `result=cuda_ok`.
+The guest had no `/dev/nvidia*` and no `nvidia-smi`, `SMOLVM_CUDA_ZEROCOPY=1`,
+`LD_LIBRARY_PATH=/opt/smolvm-cuda`, and the same files there. The cleanup left `machines=clean`
+and `vm_processes=none`, and `nvidia-smi` then reported 0 MiB used.
 
 ## Re-verified on v1.39.0, macOS arm64, the no-GPU path
 
