@@ -9,7 +9,7 @@ Turns an image, or a machine already provisioned, into a single self-contained a
 For macOS first-import performance, storage seed behavior and a file-heavy
 reproduction, see [macOS storage seeds](https://github.com/smol-machines/smolvm/blob/main/docs/pack/references/macos-storage-seeds.md).
 
-Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means the artifact runs a command in a real VM and, for a machine pack, **the state you installed is still
+Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, on **v1.38.2** on Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09. Done means the artifact runs a command in a real VM and, for a machine pack, **the state you installed is still
 inside it**.
 
 **The assertion that matters is a value, not a boot.** A pack that lost its rootfs still boots,
@@ -207,9 +207,11 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   v1.18.0, and `create --from` restores the newest generation a checkpoint carries; `--at ~N` picks an earlier
   one, which `branch-and-checkpoint` covers.
 - **`machine create --from` takes every option `--image` takes, and a Smolfile (`-s`).** The pack's
-  CPUs, memory, command, environment, working directory, user, network, GPU and CUDA are defaults: a
+  CPUs, memory, command, environment, working directory, user, network and GPU are defaults: a
   flag replaces them, `-e` merges by name, and a command after `--` replaces the packed entrypoint and
-  command together. A secret the pack names has to be bound with `--secret-*` of the same name. A live
+  command together. From v1.38.3 the pack's CUDA is only a request (#2538): the guest reaches the
+  host's CUDA only when the command that runs it passes `--cuda` (`references/traps.md`,
+  Corrections). A secret the pack names has to be bound with `--secret-*` of the same name. A live
   checkpoint fixes its CPUs, memory, disks, devices, mounts, guest ports, DNS and workload, and a flag
   asking for something else fails naming it (`cpus cannot be set when restoring a live checkpoint`);
   its egress policy, host ports, labels, environment, stop, health and restart settings can be set.
@@ -242,10 +244,10 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
 
 ## Platform arms
 
-- **macOS arm64**: verified on v1.38.2, the SSH agent forwarding included; on v1.22.2 also a branched source, and
+- **macOS arm64**: verified on v1.39.0, v1.38.3 and v1.38.2, the SSH agent forwarding included; on v1.22.2 also a branched source, and
   a pack of a restored machine on v1.18.2. An extra `Signing binary with hypervisor entitlements`
   step runs here that does not on Linux.
-- **Linux aarch64**: verified on v1.38.2 and v1.14.6. Not run on v1.18.2 or v1.22.2: `pack create --image`
+- **Linux aarch64**: verified on v1.38.2 and v1.14.6, and partly on v1.39.0, below. Not run on v1.18.2 or v1.22.2: `pack create --image`
   failed with `agent did not become ready within 30 seconds`, with or without `--mem 1024`,
   because the pull helper does not take `--mem`, and the golden machine's start failed the same
   way. That host could not boot guests above 2048 MiB in time, which the `install` packet's traps
@@ -253,8 +255,8 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   memory was not what failed, so read the memory lines as hints about the helper VMs only.
 - **Linux x86_64**: the scripts verified on v1.34.0, twice, on an NVIDIA A10 cloud host; the
   branched and restored cases rest on v1.14.6, in the material behind this packet.
-- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-02 against v1.38.2** on
-  Windows 11 Home build 10.0.26300 UBR 9974: both paths pack and run, through the stub's
+- **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
+  Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.3 the same day and v1.38.2 on 2026-12-02: both paths pack and run, through the stub's
   `run --`, `pack run --sidecar` and `machine create --from`, with the marker read back out of a
   `--from-vm` artifact, and `--single-file` too. From v1.18.2 to v1.22.2 every artifact failed
   extracting its first layer with `os error 123`. From v1.38.0 `--output <name>` writes
@@ -287,6 +289,8 @@ macOS produced a 31572 KB sidecar in 3 s, Linux aarch64 a 31491 KB sidecar in 32
 On v1.38.2, 2026-12-03, macOS arm64: the same lines, ending `result=artifacts_good (2 of 2
 artifacts)`, with a 33621 KB sidecar packed in 1 s.
 
+On v1.38.3, 2026-12-04, twice: the same lines, with a 33588 KB sidecar packed in 0 and 1 s.
+
 **2. "The artifact runs fine but the thing I installed is not in it."**
 
 That is the failure this packet is shaped against, and the answer is that running proves nothing.
@@ -310,6 +314,8 @@ result=FAILED
 ```
 
 The refusal in `pack-machine.sh` was not triggered there; it is read from the script.
+
+On v1.38.3, 2026-12-04, twice: the same three lines.
 
 **3. "`pack create --from-vm` fails with `agent did not become ready within 30 seconds` and says
 nothing else."**
@@ -336,6 +342,45 @@ sentence was never right: `pack create --image` boots its own 8192 MiB VM on eve
 On v1.38.2, 2026-12-03, macOS arm64, the preflight gave `exporter_memory_mib=4096`,
 `exporter_memory_basis=default`, `free_memory_mib=2863`, `exporter_memory_ok=no`, a note for each
 of the two VMs and `result=ready`; `pack-machine.sh` then exported in 1 s anyway.
+
+On v1.38.3, 2026-12-04, twice, the preflight gave `exporter_memory_mib=4096` and `result=ready`,
+with `free_memory_mib=4864` and then 4746, so `exporter_memory_ok=yes` both times; `pack-machine.sh`
+exported in 0 and 1 s.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step: `result=artifacts_good (2 of
+2 artifacts)`, `machine_pack_carried_rootfs=ok (PACKED_STATE_PRESENT)`, the by-hand `--single-file`
+artifact carried the source's marker, and the image artifact's `run --ssh-agent` listed the
+throwaway key. The preflight said `exporter_memory_ok=yes` both times (5705 and 5558 MiB free).
+Eval prompts 1 to 3, twice: `result=artifacts_good (2 of 2 artifacts)` with a 34284 KB sidecar
+packed in 1 s; the image pack read as the machine's gave the same three lines and `result=FAILED`;
+and the preflight gave `exporter_memory_mib=4096`, `result=ready` and `exporter_memory_ok=yes`, with
+6256 and then 5404 MiB free.
+
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. **Partly.** The preflight said `exporter_memory_mib=4096` and `exporter_memory_ok=yes`, then
+`pack-image.sh` and `pack-machine.sh` failed in both passes with `no boot progress for 30 seconds`:
+the exporter VM, the image seed helper and the golden machine at the default 5464 MiB, on a host
+already short of memory (the readiness trap in `install/references/traps.md`). The by-hand single
+file pack of a 1024 MiB machine carried its rootfs (`machine_pack_carried_rootfs=ok`), both
+passes. The Linux stamp stays on v1.38.2.
+Eval prompt 3 said `result=ready` twice; 1 and 2 failed at the pack as above.
+
+## Re-verified on v1.38.3
+
+Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
+On Linux this release ran once, before v1.39.0 replaced it; the Linux runs are in the section above. Every step: `result=artifacts_good
+(2 of 2 artifacts)`, `machine_pack_carried_rootfs=ok (PACKED_STATE_PRESENT)`, the by-hand
+`--single-file` artifact carried the source's marker, and the image artifact's `run --ssh-agent`
+listed the throwaway key. The preflight said `exporter_memory_ok=no` (2769 MiB free, 4096 asked) in
+the first pass and `yes` (4777 MiB) in the second, and the machine pack succeeded both times.
 
 ## Re-verified on v1.38.2
 
@@ -449,7 +494,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.38.2"
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -548,7 +593,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows v1.38.2 packs and runs both ways, and --output <name> writes <name>.exe and <name>.exe.smolmachine; see references/windows.md."
+        note "this script covers macOS and Linux. On Windows v1.39.0 packs and runs both ways, and --output <name> writes <name>.exe and <name>.exe.smolmachine; see references/windows.md."
         ;;
 esac
 
@@ -1340,3 +1385,12 @@ No unreferenced layers to remove.
 
 So it is worth running while the machine still exists and before deleting it, which is the order
 `scripts/cleanup.sh` uses. Run after the delete it is a silent no-op.
+
+### Corrections
+
+- **2026-12-04, v1.39.0 Windows run.** This page listed CUDA among the pack settings that are
+  defaults a flag replaces. From v1.38.3 (#2538) a pack made from a `--cuda` machine only asks for
+  CUDA: `machine create --from`, `pack run` and the stub open the host's CUDA bridge only on
+  `--cuda` (or `SMOLVM_CUDA=1` for `pack run` and the stub), and the stub run without it prints
+  `note: this pack asks for CUDA; pass --cuda to give it the host's GPU`. The line under Traps now
+  says so.

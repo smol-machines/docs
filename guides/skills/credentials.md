@@ -6,8 +6,8 @@ title: "Credentials: an API key the machine uses and never holds"
 
 Gives a workload in a smolvm machine an API key or token it can use but never read, by binding the credential to named HTTPS hosts so the guest holds only a placeholder and the host substitutes the value on the way out, then proves on the host that the value never entered the machine. Use when an agent or untrusted code inside a machine has to call an API with your key; when deciding between a credential binding and --secret-env; when a request from a credentialed machine comes back 403 or 502 from smolvm itself; or when you need evidence that a key stayed out of a machine. Do not use it for a value the program must read and parse, such as a database URL, which is --secret-env, or for git and ssh keys, which is SSH agent forwarding.
 
-Verified on **smolvm v1.38.2** on macOS arm64 and Linux aarch64, 2026-12-02, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
-is decided on the host; on v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.34.0** on Linux x86_64, 2026-11-09, for everything that
+is decided on the host; on v1.39.0, v1.38.3 and v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
 that answers only the right credentials, a test value. Done means the guest's variable is a placeholder, the value
 is nowhere in the guest, the machine's record or smolvm's database, TLS to the bound host goes
 through the machine's own CA, and a placeholder anywhere but a request header is refused before it
@@ -200,9 +200,10 @@ Full detail in `references/traps.md`.
 
 ## Platform arms
 
-`references/platforms.md`. macOS arm64 ran every script on v1.29.0 and v1.22.2, and both hosts gave the same
+`references/platforms.md`. macOS arm64 ran every script on v1.39.0, v1.38.3, v1.29.0 and v1.22.2, and both hosts gave the same
 results on v1.18.2, on the default virtio-net backend and on `--net-backend tsi`. Windows ran by
-hand on v1.38.2 and v1.34.0 with the same answers, except that its guest search needs another route, because
+hand on v1.39.0, v1.38.3, v1.38.2 and v1.34.0 with the same answers, except that its guest search needs another
+route, because
 `machine exec -i` passes no piped input there. Linux x86_64 ran every script on v1.34.0 with the same results.
 
 ## Eval prompts, and what they produced
@@ -224,6 +225,9 @@ read `SMOL_PLACEHOLDER_API_TOKEN_<32 hex>`. The guest then asked for
 `https://httpbin.org/basic-auth/user/pass` with `Authorization: Basic $API_TOKEN` and got `200` with
 `"authenticated": true`, so the value arrived; the output held the value 0 times.
 
+On v1.38.3, 2026-12-04, twice: the same results, `200` with `"authenticated": true`, and the value
+0 times in the output.
+
 **2. "Every request from my machine to the API now comes back 502 from smolvm."**
 
 The machine was started without the variable in its environment. Reproduced on both hosts by
@@ -239,6 +243,8 @@ the 502. Start the machine with the variable set.
 On v1.38.2, 2026-12-03, macOS arm64: `machine start` with the variable unset succeeded, and the
 basic-auth request then answered `502 smolvm credentials: credential unavailable`. Restarted with
 it set and called from a shell without it, the same request answered `200`.
+
+On v1.38.3, 2026-12-04, twice: the same `502` and `200`.
 
 **3. "Prove the key cannot be sent anywhere but the API I named."**
 
@@ -271,6 +277,40 @@ made with `:body` answered `200` to the same form POST, and httpbin's echo of th
 accepted, `192.0.2.10` was refused with ``must be a lowercase DNS name, optionally `*.` plus a
 name with at least two labels (no scheme, port or IP)``, and `httpbin.org` under `--allow-host
 example.org` with `is not reachable under the machine's network allow_hosts`.
+
+On v1.38.3, 2026-12-04, twice: the same five refusals, the `:body` binding's `200` with the
+placeholder in the echo, and the same three answers at create.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step, bound to `httpbin.org` with
+a test value: `result=contained` and `query_refused=ok (403)`. A `GET /headers` came
+back with the placeholder from both hosts and the test value from neither, and the test value sent
+as `Authorization: Basic` to `https://httpbin.org/basic-auth/user/pass` got `200`. Eval prompts 1
+to 3, twice: the same five refusals and the `200`; `502` with the variable unset at start and `200`
+with it unset only at exec; the wildcard binding created, the IP and the unreachable host refused,
+and the `:body` binding's `200` with the placeholder echoed.
+
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. Every step, bound to `httpbin.org`, both passes: `result=up`, `query_refused=ok (403)`,
+`bound_host_real_value_count=0`, `other_host_real_value_count=0` and `result=contained`.
+Eval prompts, twice: 1 contained; 2 gave `502 smolvm credentials: credential unavailable` when the
+variable was unset at start and `200` when it was unset only at exec; 3 refused the IP and the
+unreachable host at create time, and its `:body` machine missed the boot window both times.
+
+## Re-verified on v1.38.3
+
+Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
+On Linux this release ran once, before v1.39.0 replaced it; the Linux stamp is in the section above. Every step, bound to `httpbin.org`
+with a test value: `result=contained` and `query_refused=ok (403)`. A `GET /headers`
+came back with the placeholder from both hosts and the test value from neither, and the test value
+sent as `Authorization: Basic` to `https://httpbin.org/basic-auth/user/pass` got `200`.
 
 ## Re-verified on v1.38.2
 
@@ -366,7 +406,7 @@ The files the procedure runs, in the order it runs them. It calls each one by th
 
 set -uo pipefail
 
-VERIFIED_VERSION="1.38.2"
+VERIFIED_VERSION="1.39.0"
 
 emit() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -475,7 +515,7 @@ case "$kernel" in
         emit accel unknown
         emit accel_access unknown
         blocked=1
-        note "this script covers macOS and Linux. On Windows the commands ran by hand on v1.38.2, and machine exec -i passes no piped input there; see references/platforms.md."
+        note "this script covers macOS and Linux. On Windows the commands ran by hand on v1.39.0, and machine exec -i passes no piped input there; see references/platforms.md."
         ;;
 esac
 
