@@ -170,6 +170,10 @@ on the A10)**
 
 `cuda-probe.py`'s output is the block under step 2 above, from this run.
 
+On the A10 on v1.38.3, 2026-12-04, twice from fresh `HOME`s: the same lines on `python:3.12-slim`
+and on `python:3.12-bookworm`, `name = NVIDIA A10`, `total MiB = 22587` and `roundtrip first 16
+bytes match: True`, then `device_kind=gpu` and `result=cuda_ok`, in 9 to 18 s per run.
+
 On macOS arm64 on v1.38.2, 2026-12-03, where the preflight blocks by design, `run-cuda-probe.sh`
 still boots its `--cuda` machine and reaches the CPU emulation device, and says so, exiting 1:
 
@@ -181,6 +185,8 @@ data_roundtrip=ok
 device_kind=cpu_emulation
 result=cpu_emulation_not_gpu
 ```
+
+On macOS arm64 on v1.38.3, 2026-12-04, twice, the same six lines and exit code 1.
 
 **2. "`nvidia-smi` is not in my `--cuda` guest and there is no `/dev/nvidia0`. Is the GPU
 working?" (re-run on v1.14.6 on the A10)**
@@ -211,6 +217,11 @@ On macOS arm64 on v1.38.2, 2026-12-03, the same guest at `--mem 2048` showed the
 `SMOLVM_CUDA_ZEROCOPY=1`; `/opt/smolvm-cuda` also held `libcudart` and `libcudnn` libraries and a
 `proto-hash` file.
 
+On the A10 on v1.38.3, 2026-12-04, twice, the same absences and `SMOLVM_CUDA_ZEROCOPY=1`, with
+`LD_LIBRARY_PATH=/opt/smolvm-cuda`, and `/opt/smolvm-cuda` held the eight files above plus
+`libcudart-shim.so`, `libcudart.so` (`.11.0`, `.12`, `.13`), `libcudnn.so.8`, `libcudnn.so.9` and
+`proto-hash`. On macOS arm64 on v1.38.3, 2026-12-04, twice, the same list and absences.
+
 **3. "Can this machine run CUDA?"**
 
 On the A10 on v1.14.6, where the answer is yes:
@@ -227,6 +238,9 @@ guest_shim_path=/opt/smolvm-cuda/libcuda.so.1
 result=ready
 ```
 
+On the A10 on v1.38.3, 2026-12-04, twice, the same nine lines, among the preflight's version
+lines.
+
 And where it is no:
 
 macOS 27.0.1 arm64 on v1.22.2, and the same five lines on macOS 27.2 on v1.38.2 (2026-12-03):
@@ -239,6 +253,8 @@ note=macOS has no CUDA driver, so --cuda has nothing to reach here.
 result=blocked
 ```
 
+On v1.38.3, 2026-12-04, twice, the same five lines.
+
 Lima `linux-kvm`, Ubuntu 24.04 aarch64, on v1.22.2:
 
 ```
@@ -250,6 +266,47 @@ host_libcuda=0
 note=libcuda.so.1 is not in this host's loader cache; --cuda loads it on the host, and without it the guest reaches the CPU emulation device
 result=blocked
 ```
+
+## Re-verified on v1.39.0, macOS arm64, the no-GPU path
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Both passes: the preflight said `gpu_present=no` and `result=blocked`, the probe reached
+the emulation device, `device_kind=cpu_emulation` and `result=cpu_emulation_not_gpu`, and the
+Vulkan line in `docs/gpu.md` printed `Virtio-GPU Venus (Apple M4)`. Eval prompts 1 to 3, twice: the
+same six lines and exit code 1; the guest's `/opt/smolvm-cuda` list and absences as on v1.38.3; and
+the same five preflight lines.
+
+## Re-verified on v1.39.0, Linux aarch64, the no-GPU path
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`. Both passes: the preflight said `gpu_present=no` and `result=blocked`, and
+the Vulkan line in `docs/gpu.md` printed `Virtio-GPU Venus (llvmpipe (LLVM 20.1.2, 128 bits))`.
+The probe's 8192 MiB guest missed the boot window in the first pass. In the second it booted, its
+`agent-startup-error.log` said `CPU-emulation fallback active`, and `cuda-probe.py` had not
+returned after 20 minutes, so the run was stopped: `device_kind=none`, `result=FAILED`.
+Eval prompts 2 and 3, twice: the guest held the compatibility libraries in `/opt/smolvm-cuda`, no
+`/dev/nvidia*` and no `nvidia-smi`, and the preflight blocked. Eval prompt 1's probe missed the boot
+window in both group runs.
+
+## Re-verified on v1.38.3
+
+On the GPU path, run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, on
+an **NVIDIA A10** cloud instance (Ubuntu 22.04 x86_64, driver 580.105.08), twice, each pass from a
+fresh `HOME`, with this version's scripts. The preflight said `gpu_present=yes`, `host_libcuda=1`
+and `result=ready`, with `version_status=newer` against the stamp of 1.34.0 it then carried. The
+probe on `python:3.12-slim` and on `python:3.12-bookworm` in both passes printed `name = NVIDIA
+A10`, `total MiB = 22587` and `roundtrip first 16 bytes match: True`, and reported `device_kind=gpu`
+and `result=cuda_ok`. The cleanup left `machines=clean` and `vm_processes=none`, and afterwards
+`nvidia-smi` reported 0 MiB used.
+
+On the no-GPU path, run the same day against the same release under a fresh isolated `HOME` on
+macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`: the preflight said
+`gpu_present=no` and `result=blocked`, and the probe reached the emulation device,
+`device_kind=cpu_emulation` and `result=cpu_emulation_not_gpu`. The Vulkan line in `docs/gpu.md`
+printed `Virtio-GPU Venus (Apple M4)`. Linux aarch64 ran once on this release, before v1.39.0
+replaced it; its runs are in the section above.
 
 ## Re-verified on v1.38.2, the no-GPU path
 
@@ -841,7 +898,8 @@ reason to prefer a small image.
 ### Memory: give the machine real headroom
 
 The Linux GPU runs used `--mem 8192`, and the Windows probe line in `references/windows.md` uses
-`--mem 6144`; on Windows on v1.38.2 the probe at 8192 hung in 2 of 3 runs. On a small host, see the ready-timeout trap in the `install` packet: the readiness
+`--mem 6144`; on Windows on v1.38.2 the probe at 8192 hung in 2 of 3 runs, and on v1.38.3 and
+v1.39.0 it passed 2 of 2. On a small host, see the ready-timeout trap in the `install` packet: the readiness
 limit (from v1.29.0, 30 s without boot progress or 180 s in all) is a hard-coded constant and no
 flag raises it for `machine run` or `machine start`.
 

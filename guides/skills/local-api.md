@@ -197,6 +197,8 @@ On v1.38.2, 2026-12-03, macOS arm64: `result=lifecycle_ok` over the Unix socket 
 TCP, each of the ten checks it printed `ok`, with `failing_exec_exit_code=ok (3)` and
 `machine_gone=ok (NOT_FOUND)`.
 
+On v1.38.3, 2026-12-04, twice: the same over both.
+
 **2. "I uploaded a file right after starting the machine and now the API says it does not
 exist."**
 
@@ -207,6 +209,9 @@ On v1.38.2, 2026-12-03, macOS arm64, over the Unix socket, three fresh `alpine` 
 command: the PUT to `/tmp/r1.txt` straight after `POST /start` answered `200
 {"path":"/tmp/r1.txt","size":6}`, and the GET read `ROUND1` (then `ROUND2`, `ROUND3`) at once and
 20 s later. It did not reproduce, 0 of 3.
+
+On v1.38.3, 2026-12-04, twice: 0 of 3 each time, every GET reading its round's value at once and
+20 s later.
 
 **3. "My create call returned 200 but the machine has the wrong settings."**
 
@@ -223,6 +228,39 @@ A 404 returns `{"error":"machine 'nope-does-not-exist' not found","code":"NOT_FO
 
 On v1.38.2, 2026-12-03, macOS arm64: the same `422` and `404`, the 422 now ending `at line 1
 column 62` after a longer list of fields, and no machine was created.
+
+On v1.38.3, 2026-12-04, twice: the same, still `column 62`.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step, over the Unix socket and
+over TCP: `result=lifecycle_ok`; `serve openapi` wrote 62 paths. `serve start --listen
+0.0.0.0:<port>` without TLS was refused. Eval prompts 1 to 3, twice: `result=lifecycle_ok` over
+both; the upload right after start did not reproduce, 0 of 3; and the misnamed field got the `422`,
+still `column 62` (its list of fields now includes `noWorkspace`), the missing machine the `404`,
+and no machine was created.
+
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. Every step, both passes: `result=serving`, 62 paths in the OpenAPI spec,
+`failing_exec_exit_code=ok (3)`, `machine_gone=ok (NOT_FOUND)` and `result=lifecycle_ok` over the
+Unix socket and over loopback TCP, and `0.0.0.0` refused without authentication.
+Eval prompts 1 and 3, twice: `result=lifecycle_ok`, the misnamed `memory` refused with the field
+list, and `NOT_FOUND` for a missing machine. Eval prompt 2's machines, started over HTTP at the
+default size, missed the boot window in every round of both passes.
+
+## Re-verified on v1.38.3
+
+Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
+On Linux this release ran once, before v1.39.0 replaced it; the Linux stamp is in the section above. Every step, over the Unix socket
+and over TCP: `result=lifecycle_ok`; `serve openapi` wrote 62 paths. `serve start --listen
+0.0.0.0:<port>` without TLS was refused with a message naming `SMOLVM_SERVE_TLS_CERT`,
+`SMOLVM_SERVE_TLS_KEY`, `SMOLVM_SERVE_TLS_CLIENT_CA` and `--insecure-no-auth`.
 
 ## Re-verified on v1.38.2
 

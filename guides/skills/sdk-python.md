@@ -130,7 +130,9 @@ catches transport errors only.
 - **Windows x86_64, CPython 3.13.0 from python.org**: the local steps only, on 2026-12-02 with
   `smolmachines` 1.38.1 (the `win_amd64` wheel), twice, each in a fresh venv: the install and the
   import trap as written. The certificate trap does not appear: Windows Python reads the system
-  store, so TLS verifies before `certifi` is installed. No cloud call was made.
+  store, so TLS verifies before `certifi` is installed. No cloud call was made. Run again on
+  2026-12-04 in two sessions, twice each, on the same interpreter and `smolmachines` 1.38.1, still
+  the newest on PyPI: the same results.
 - **Linux aarch64, CPython 3.12.3 from Ubuntu 24.04 with its `python3-venv` package**: the local
   steps only, on 2026-12-03 with `smolmachines` 1.38.1 (the `manylinux_2_28_aarch64` wheel), twice,
   each in a fresh venv: the install and the import trap as written. The certificate trap does not

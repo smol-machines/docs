@@ -262,6 +262,10 @@ the newest `GEN3`, both with the source's RAM token and their own counter (36 an
 then at 42). The overlapping capture gave `result=skipped` with exit code 3 while the first finished
 `result=captured`.
 
+On v1.38.3, 2026-12-04, twice: `--at '~2'` back at `GEN1` and the newest at `GEN3`, both with the
+source's RAM token (counters 36 and 41, the source at 43, in the first run). The overlapping capture
+was skipped in one run of two and captured in the other, as on v1.39.0 below.
+
 **2. "Fan this prepared machine out into workers, and keep a copy of exactly the state they started
 from."**
 
@@ -274,6 +278,9 @@ On v1.38.2, 2026-12-03, macOS arm64: `source_parked_after_s=1`, `child=smolskill
 `SETUP_DONE`, their own `CHILD=` name and `13918`, and the restore of the branch-point checkpoint
 read `SETUP_DONE` and `13918`.
 
+On v1.38.3, 2026-12-04, twice: the same lines, both children and the branch-point restore holding
+the source's token.
+
 **3. "Pause the machine I restored and bring it back later without losing what is running."**
 
 The restored machine's counter: `ram before=31 after=34` on macOS and `ram before=31 after=33` on
@@ -284,6 +291,44 @@ counting.
 
 On v1.38.2, 2026-12-03, macOS arm64: `machine ls` showed the restored machine `paused`, and its
 counter read `ram before=40 after=41` across a 10 s pause, then 44 three seconds later.
+
+On v1.38.3, 2026-12-04, twice: `paused` listed, and the counter read `ram before=41 after=42` across
+the pause, then 45 three seconds later.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step: `result=schedule_ok` with 4
+of 4 captures, three generations listed, restores of `~2` and the newest holding the source's RAM
+token, a pause and resume with the counter at 32 then 36 in the first pass and 33 then 37 in the
+second, and both children of a batch branch holding one token. Eval prompts 1 to 3, twice: `--at
+'~2'` back at `GEN1` and the newest at `GEN3`, both with the source's RAM token; the overlapping
+capture gave `result=skipped` with exit code 3 in the second run, while in the first the earlier
+capture had already finished in the 1 s gap and the second captured (v1.38.3's two runs split the
+same way); both children and the branch-point restore held the setup and one token; and the
+restored machine listed `paused`, its counter `ram before=40 after=41` across a 10 s pause, then 44.
+
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. Every step, both passes: `result=schedule_ok` with 4 of 4 captures, the longest 2 and 3 s, three
+generations listed, restores of `~2` and the newest holding the source's RAM token, a pause and
+resume with the counter at 32 then 36 in both passes, and both children of a batch branch holding
+one token while the single branch kept the source's. v1.38.3's one Lima run gave the same, with
+the counter at 31 then 35; the pause and resume changes in v1.39.0 changed no result here.
+Eval prompts 1 to 3, twice: `result=schedule_ok`, two restores, a branch, and across the pause
+`ram before=42 after=43 after_3s=46` in both.
+
+## Re-verified on v1.38.3
+
+Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
+On Linux this release ran once, before v1.39.0 replaced it; the Linux stamp is in the section above. Every step: `result=schedule_ok`
+with 4 of 4 captures, three generations listed, restores of `~2` and the newest holding the source's
+RAM token, a pause and resume with the counter at 32 then 36 in the first pass and 33 then 37 in the
+second, and both children of a batch branch holding one token.
 
 ## Re-verified on v1.38.2
 

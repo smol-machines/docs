@@ -289,6 +289,8 @@ macOS produced a 31572 KB sidecar in 3 s, Linux aarch64 a 31491 KB sidecar in 32
 On v1.38.2, 2026-12-03, macOS arm64: the same lines, ending `result=artifacts_good (2 of 2
 artifacts)`, with a 33621 KB sidecar packed in 1 s.
 
+On v1.38.3, 2026-12-04, twice: the same lines, with a 33588 KB sidecar packed in 0 and 1 s.
+
 **2. "The artifact runs fine but the thing I installed is not in it."**
 
 That is the failure this packet is shaped against, and the answer is that running proves nothing.
@@ -312,6 +314,8 @@ result=FAILED
 ```
 
 The refusal in `pack-machine.sh` was not triggered there; it is read from the script.
+
+On v1.38.3, 2026-12-04, twice: the same three lines.
 
 **3. "`pack create --from-vm` fails with `agent did not become ready within 30 seconds` and says
 nothing else."**
@@ -338,6 +342,45 @@ sentence was never right: `pack create --image` boots its own 8192 MiB VM on eve
 On v1.38.2, 2026-12-03, macOS arm64, the preflight gave `exporter_memory_mib=4096`,
 `exporter_memory_basis=default`, `free_memory_mib=2863`, `exporter_memory_ok=no`, a note for each
 of the two VMs and `result=ready`; `pack-machine.sh` then exported in 1 s anyway.
+
+On v1.38.3, 2026-12-04, twice, the preflight gave `exporter_memory_mib=4096` and `result=ready`,
+with `free_memory_mib=4864` and then 4746, so `exporter_memory_ok=yes` both times; `pack-machine.sh`
+exported in 0 and 1 s.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step: `result=artifacts_good (2 of
+2 artifacts)`, `machine_pack_carried_rootfs=ok (PACKED_STATE_PRESENT)`, the by-hand `--single-file`
+artifact carried the source's marker, and the image artifact's `run --ssh-agent` listed the
+throwaway key. The preflight said `exporter_memory_ok=yes` both times (5705 and 5558 MiB free).
+Eval prompts 1 to 3, twice: `result=artifacts_good (2 of 2 artifacts)` with a 34284 KB sidecar
+packed in 1 s; the image pack read as the machine's gave the same three lines and `result=FAILED`;
+and the preflight gave `exporter_memory_mib=4096`, `result=ready` and `exporter_memory_ok=yes`, with
+6256 and then 5404 MiB free.
+
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. **Partly.** The preflight said `exporter_memory_mib=4096` and `exporter_memory_ok=yes`, then
+`pack-image.sh` and `pack-machine.sh` failed in both passes with `no boot progress for 30 seconds`:
+the exporter VM, the image seed helper and the golden machine at the default 5464 MiB, on a host
+already short of memory (the readiness trap in `install/references/traps.md`). The by-hand single
+file pack of a 1024 MiB machine carried its rootfs (`machine_pack_carried_rootfs=ok`), both
+passes. The Linux stamp stays on v1.38.2.
+Eval prompt 3 said `result=ready` twice; 1 and 2 failed at the pack as above.
+
+## Re-verified on v1.38.3
+
+Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
+On Linux this release ran once, before v1.39.0 replaced it; the Linux runs are in the section above. Every step: `result=artifacts_good
+(2 of 2 artifacts)`, `machine_pack_carried_rootfs=ok (PACKED_STATE_PRESENT)`, the by-hand
+`--single-file` artifact carried the source's marker, and the image artifact's `run --ssh-agent`
+listed the throwaway key. The preflight said `exporter_memory_ok=no` (2769 MiB free, 4096 asked) in
+the first pass and `yes` (4777 MiB) in the second, and the machine pack succeeded both times.
 
 ## Re-verified on v1.38.2
 

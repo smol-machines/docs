@@ -205,6 +205,8 @@ On v1.38.2, 2026-12-03, macOS arm64: step 3 gave `result=up` with `init_ran_as=r
 `exec_user=app`, and `verify-persistence.sh` printed the twelve lines above unchanged, among its
 start messages.
 
+On v1.38.3, 2026-12-04, twice: the same `result=up` and the same twelve lines.
+
 **2. "My bind mount is gone after I restarted the machine. It is right there in `init`."**
 
 `init` ran once. The second start reports it, on v1.22.2 as in eval 1:
@@ -218,6 +220,8 @@ it. `docker-in-machine` is the packet built entirely around this.
 
 On v1.38.2, 2026-12-03, macOS arm64, the same line, in `verify-persistence.sh` and again on a later
 `machine start`.
+
+On v1.38.3, 2026-12-04, twice, the same.
 
 **3. "`smolvm machine exec` just told me the container is not running, but the machine is
 running."**
@@ -245,6 +249,33 @@ On v1.38.2, 2026-12-03, macOS arm64, the same 20 execs on a `python:3.12-alpine`
 with no command, then again after a stop and start, twice from fresh `HOME`s: `failures=0/20` and
 `failures_after_restart=0/20` both times; the machine from `scripts/create-dev-machine.sh`, run
 once, was 0 of 20 fresh and after a restart. The long-lived workload stays the rule.
+
+On v1.38.3, 2026-12-04, twice from fresh `HOME`s: 0 of 20 fresh and 0 of 20 after a restart, with
+and without a workload command.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. Every step, with the Smolfile as shipped:
+`result=up`, `init_ran_once=ok (yes)`, `package_version=ok (2.34.2)`, `tmp_file=ok (WIPED)` and
+`result=persistent`. Eval prompts 1 to 3, twice: 0 of 20 exec failures fresh and 0 of 20 after a
+restart, with and without a workload command, and the same twelve lines.
+
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. Every step, with the Smolfile as shipped, both passes: `result=up`, `init_ran_once=ok (yes)`,
+`package_version=ok (2.34.2)`, `tmp_file=ok (WIPED)` and `result=persistent`.
+
+## Re-verified on v1.38.3
+
+Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
+On Linux this release ran once, before v1.39.0 replaced it; the Linux stamp is in the section above. Every step, with the Smolfile as
+shipped: `result=up`, `init_ran_once=ok (yes)`, `package_version=ok (2.34.2)`, `tmp_file=ok (WIPED)`
+and `result=persistent`.
 
 ## Re-verified on v1.38.2
 

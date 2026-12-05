@@ -206,6 +206,8 @@ created, started, recorded and cleaned up: `Deleted machine: smolskill-td`, `mac
 
 On v1.38.2, 2026-12-03, the same seven lines.
 
+On v1.38.3, 2026-12-04, twice, the same seven lines.
+
 **2. "Is anything still running that `smolvm machine list` cannot see?"** On v1.22.2 and v1.23.0 an
 interrupted run stays listed, so the answer is "nothing the list cannot see"; the reaper still
 names the process and its boot config. With a wrapper killed:
@@ -228,6 +230,9 @@ vm_process=72994 config=<HOME>/Library/Caches/smolvm/vms/6f11b0578631f64b/boot-c
 `verify-clean.sh` then gave `result=clean`. With the CLI killed as well, in the run before, nothing
 was left: `No machines found`, `vm_processes=none` and `result=clean`.
 
+On v1.38.3, 2026-12-04, twice, with only the wrapper killed: `running (eph)` listed, the same two
+`vm_process=` lines and both killed by `--reap`, then `result=clean`.
+
 **3. "Prove my test run did not touch my real smolvm install."** `verify-clean.sh --protected
 $HOME/.smolvm` against the real installation beside the isolated one:
 `protected_untouched_since_2026-10-04:<dir>=ok` for each `--protected` directory, and
@@ -239,6 +244,47 @@ On v1.38.2, 2026-12-03, with the real `.smolvm`, `Library/Application Support/sm
 the real install in the same minute as `--since` had written its `server/smolvm.db-shm`, and a
 second `machine ls` moved that file's time again. Even a listing counts, so run nothing against the
 real install after `--since`.
+
+On v1.38.3, 2026-12-04, twice: `ok` for all three and `result=clean`.
+
+## Re-verified on v1.39.0, macOS arm64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
+macOS only. An orphaned CLI and its VM, left by
+killing a wrapper, were found by `cleanup.sh` and killed by `--reap`, and `verify-clean.sh` said
+`result=clean`. `--protected` gave `ok` for the real installation's three directories in both
+passes, nothing having run against the real install after `--since`. After `--uninstall`, `find`
+listed `Library/Caches/smolvm-image-archives` (21 MB) and the packets' own
+`.local/state/smolvm-skills`. Eval prompts 1 to 3, twice: the same seven lines; `running (eph)`
+listed, the same two `vm_process=` lines and both killed by `--reap`, then `result=clean`; and `ok`
+for all three protected directories and `result=clean`.
+
+## Re-verified on v1.39.0, Linux aarch64
+
+Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
+`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
+fresh isolated `HOME`; Linux only. Both passes: an orphaned CLI and its VM, left by killing a
+wrapper, were found by `cleanup.sh` and killed by `--reap`, and `verify-clean.sh` then said
+`machines=FAIL`, `vm_dirs=FAIL expected=0 actual=1` and `result=dirty`. After one `smolvm serve
+start` the second pass said `vm_dirs=ok` and `result=clean`; the first still said `machines=FAIL`
+and `vm_dirs=FAIL`, the record the `stopped (eph)` trap describes. `--protected` gave `ok` for the
+three real directories in both passes, and after `--uninstall` `find` listed
+`.local/state/smolvm-skills` and `.cache/smolvm-image-archives`. Eval prompts 1 to 3, twice: 1 said
+`result=clean`; 2, the killed wrapper, said `result=dirty` twice and `result=clean` after the
+reclaim; 3 kept the protected real install untouched, `result=clean`.
+
+## Re-verified on v1.38.3
+
+Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
+isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
+On Linux this release ran once, before v1.39.0 replaced it; the Linux stamp is in the section above. An orphaned CLI and its VM, left
+by killing a wrapper, were found by `cleanup.sh` and killed by `--reap`, and `verify-clean.sh` said
+`result=clean`. `--protected` gave `ok` for the real installation's three directories in the second
+pass; in the first, `Library/Application Support/smolvm` read `actual=1`, from a `smolvm machine ls`
+against the real install in the same minute as `--since`, the trap eval 3 records. After
+`--uninstall`, `find` listed `Library/Caches/smolvm-image-archives` (21 MB) and the packets' own
+`.local/state/smolvm-skills`.
 
 ## Re-verified on v1.38.2
 
@@ -945,7 +991,8 @@ the boot failed.
 record stayed `running (eph)` with its directory while its CLI lived on; `serve start` printed
 `Reconnected to 1 existing machine(es)`, the record was `stopped (eph)` once the CLI exited, and
 `verify-clean.sh` still said `machines=FAIL` and `vm_dirs=FAIL`. v1.34.0 and v1.35.4 left the same
-record when `serve start` began after the run had written it, and so did macOS on v1.38.2. Up to
+record when `serve start` began after the run had written it, and so did macOS on v1.38.2 and Lima
+on v1.39.0 in one pass of two, 2026-12-04. Up to
 v1.35.4 a `serve start` that began before the record existed printed `Reclaimed 1 dangling VM data
 dir(es)` instead, removing the directory of a run that was still starting. Two ways out: `smolvm
 machine delete --name <it> --force`, or wait: the first `machine` command 630 seconds after the run
