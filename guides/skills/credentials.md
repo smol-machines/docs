@@ -290,7 +290,7 @@ Both passes: `result=contained`, `bound_host_real_value_count=0`, and an echo in
 the placeholder. Eval prompts 1 to 3, twice: the same five refusals and the basic-auth header's
 `200`; unset at start `502 credential unavailable`, set at start and unset at exec `200`; at
 create `*.example.com` accepted, an IP address and a host outside `--allow-host` refused with the
-texts above; the `:body` binding's `200` with `SMOL_PLACEHOLDER_B_<32 hex>` echoed.
+texts above; the `:body` binding's `200` with the placeholder echoed (`SMOL_PLACEHOLDER_B_` and 32 hex digits).
 
 ## Re-verified on v1.39.0, macOS arm64
 
