@@ -6,12 +6,13 @@ title: "Credentials: an API key the machine uses and never holds"
 
 Gives a workload in a smolvm machine an API key or token it can use but never read, by binding the credential to named HTTPS hosts so the guest holds only a placeholder and the host substitutes the value on the way out, then proves on the host that the value never entered the machine. Use when an agent or untrusted code inside a machine has to call an API with your key; when deciding between a credential binding and --secret-env; when a request from a credentialed machine comes back 403 or 502 from smolvm itself; or when you need evidence that a key stayed out of a machine. Do not use it for a value the program must read and parse, such as a database URL, which is --secret-env, or for git and ssh keys, which is SSH agent forwarding.
 
-Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05, for everything that
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05, and the forwarding of a placeholder in a non-form body on **v1.40.4** on macOS arm64, 2026-12-07, for everything that
 is decided on the host; on v1.39.0, v1.38.3 and v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
 that answers only the right credentials, a test value. Done means the guest's variable is a placeholder, the value
 is nowhere in the guest, the machine's record or smolvm's database, TLS to the bound host goes
 through the machine's own CA, and a placeholder anywhere but a request header is refused before it
-leaves the host (from v1.27.0 a binding with `:body` also substitutes into a form body).
+leaves the host (from v1.27.0 a binding with `:body` also substitutes into a form body; from v1.40.1 a
+placeholder in a body other than a form body is forwarded as written).
 
 `docs/credential-substitution.md` in the smolvm repository is how the feature works: bindings,
 where the value comes from, what the guest sees, what happens to each request, and the limits.
@@ -148,7 +149,7 @@ Full detail in `references/traps.md`.
   planted it in `agent-console.log` and failed itself. `verify-containment.sh` hands the value to
   `grep` on standard input, in the guest and on the host, for that reason.
 - **A 403 from smolvm is a refusal, not the API.** The body says which rule: a placeholder in the
-  path or query, or in a body without `:body`; in a routing or framing header such as `Cookie`;
+  path or query, or in a form body without `:body` (before v1.40.1, in any body); in a routing or framing header such as `Cookie`;
   more than one in a request; or one the machine did not mint. A `403` with `this credential is not allowed for this host`
   means the placeholder belongs to a binding for another host; a `405` means the binding does not
   allow the method.
@@ -979,13 +980,14 @@ a real key into an `exec` command for any reason.
 
 ### A 403 or 502 with a `smolvm credentials:` body is smolvm, not the API
 
-Measured refusals, each decided on the host before anything was forwarded:
+Measured answers; each refusal was decided on the host before anything was forwarded:
 
 | request from the guest | answer |
 |---|---|
 | placeholder in the query string | `403 smolvm credentials: placeholders are substituted in request headers only` |
 | placeholder in a form body | the same; from v1.27.0 `403 smolvm credentials: body substitution is disabled for this binding`, unless the binding has `:body` |
 | the placeholder in two headers | `403 smolvm credentials: a request may carry one placeholder` |
+| a placeholder quoted in a JSON body, such as an agent's history holding `gh auth status` output | forwarded as written from v1.40.1; earlier releases refused it with a `403`, or a `415` under `:body` |
 | a made-up `SMOL_PLACEHOLDER_DEMO_...` | `403 smolvm credentials: unknown placeholder` |
 | placeholder in `Cookie` | `403 smolvm credentials: placeholders are not substituted in routing or framing headers` |
 | any substituted request, machine started without the value | `502 smolvm credentials: credential unavailable` |
