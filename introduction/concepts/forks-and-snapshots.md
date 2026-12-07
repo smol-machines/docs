@@ -102,6 +102,8 @@ that needs a socket or a staged mount for its work is therefore a machine to pac
 inherit whatever the source was created with. To give each child its own mount, pack the base and
 create each machine from the artifact, as [One prepared base, one machine per working directory](/docs/local/pack-and-smolmachine-cli#one-prepared-base-one-machine-per-working-directory) shows.
 
+A checkpoint of a machine created from a registry pack records the pack's reference and digest. From v1.40.4, a restore through `smolvm serve` on a host that does not hold that pack fetches it by its digest from the same repository, so a tag published again since the capture no longer refuses the restore. When the repository no longer holds that digest and the tag names another pack, the restore answers `409` with both digests.
+
 ## Migration boundary
 
 Branching is a same-runtime clone operation. It is not live migration between hosts.
