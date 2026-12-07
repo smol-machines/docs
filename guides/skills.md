@@ -62,7 +62,7 @@ A packet is written only when the procedure behind it can be run end to end and 
 | Task | Why there is no packet |
 |---|---|
 | Scoping egress, publishing ports | No packet has run them end to end yet. Both change on an existing machine, through `PUT /v1/machines/{id}/network` and `PUT /v1/machines/{id}/ports`, as [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) shows |
-| Cloud volumes | The feature is not built. A create request carrying `mounts` is accepted and produces a machine silently missing its storage |
+| Cloud volumes | The volume routes are not a supported part of the API, as the [API reference](/docs/cloud/api-reference) says. What a create carrying `mounts` does with a missing or a claimed volume is measured in the [cloud machine packet](/docs/guides/skills/cloud-machine) |
 | Empty folder to a deployed tool in three commands | The first two steps run locally, but the third, `smol cloud deploy` with no argument, stops with `a reference is required` |
 | Headless browsing on cloud | A browser in a cloud machine renders nothing, and the cause is narrowed rather than found |
 | Anything behind the console sign-in | Account creation and key minting are human steps by design. The packets start where a person hands an agent a key |

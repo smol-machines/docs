@@ -127,6 +127,6 @@ To rotate, run the job again. The response says which running machines took the 
 |---|---|
 | `smolvm credentials: credential unavailable` | `502`: the name is not in that Infisical environment, or the machine has no value yet |
 | `placeholders are substituted in request headers only` | `403`: the placeholder was in the URL |
-| `body substitution is disabled for this binding` | `403`: the placeholder was in the request body |
+| `body substitution is disabled for this binding` | `403`: the placeholder was in a form body, or before smolvm v1.40.1 in any request body |
 | `Folder with path '/' in environment 'x' was not found` | The `--env` name is wrong |
 | `failed to wait for command termination` | The command under `infisical run` failed |

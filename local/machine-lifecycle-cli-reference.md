@@ -18,20 +18,26 @@ smolvm machine run --net --image alpine -- echo hello
 
 Filesystem changes do not carry into the next run. Use this mode for one-off jobs, tests, and untrusted commands.
 
-Networking is off by default, and an ephemeral run usually does not need it for
-the image. The pull runs in a separate builder machine that smolvm starts with
+Networking is off by default, and an ephemeral run does not need it for the
+image. The pull runs in a separate builder machine that smolvm starts with
 networking on, once per image, leaving a shared seed your machine starts from a
-copy of, so `--net` above is for the workload. Two things have to hold: seeding is
-not turned off with `SMOLVM_IMAGE_SEEDS=0`, and the host is not Windows. A storage
-size below the 20 GiB default gets a seed built at its own size. Seeding is best effort, so
-when it does not happen the pull falls back into your own machine, which then
-needs `--net`. The pull running in the builder machine has one consequence worth
-knowing: an egress allow list on your machine governs the workload and not the
+copy of, so `--net` above is for the workload. Seeding is skipped when it is
+turned off with `SMOLVM_IMAGE_SEEDS=0`, on a Windows host, or when the run pulls
+a platform other than the guest's, as `--rosetta` does and as `--oci-platform` does when it names another architecture. A storage
+size below the 20 GiB default gets a seed built at its own size. Seeding is best effort.
+From v1.39.1, when no seed serves the run and your machine has no network, the host
+fetches the image instead, as `machine create` does, and reuses that copy while the tag
+resolves to the same digest. Before v1.39.1 that pull fell back into your own machine,
+which then needed `--net`. A machine whose allow list does not cover every host the pull
+talks to has had its image fetched by the host since v1.36.0.
+Either way, an egress allow list on your machine governs the workload and not the
 image, so a machine restricted to one hostname still starts from an image on a
 registry that list does not name. Add `--seed-digest-ttl SECONDS` to reuse a
 digest resolved that recently instead of checking the registry on every run. On the default backend the guest has no visible network interface and `ping` does
-not work, even though TCP and UDP do — see [how networking behaves inside a
-machine](#how-networking-behaves-inside-a-machine). With seeding off or on Windows, an ephemeral run pulls every time unless you add `--oci-cache`,
+not work, even though TCP and UDP do; see [how networking behaves inside a
+machine](#how-networking-behaves-inside-a-machine). A machine whose own network reaches the
+registry, `--net` with no allow list or with one that covers the pull's hosts, pulls the image
+itself when no seed serves it, every time unless you add `--oci-cache`,
 which keeps the image on the host for later runs to start from without a pull.
 Beyond the pull, enable networking only when the workload needs network access:
 
@@ -56,8 +62,8 @@ a workload from learning where something lives.
 
 `machine create` no longer needs networking for an uncached registry image: the host fetches it on
 the machine's behalf whenever the machine's own network cannot reach the registry, including a
-machine whose allow list does not name it, so `SMOLVM_IMAGE_SEEDS=0` does not stop it, where it
-sends an ephemeral run back to pulling in the guest.
+machine whose allow list does not name it, so `SMOLVM_IMAGE_SEEDS=0` does not stop it. From
+v1.39.1 an ephemeral run that no seed serves does the same.
 
 A persistent machine separates creation from execution:
 
@@ -325,7 +331,7 @@ smolvm machine cp dev:/workspace/result.json ./result.json
 
 A host directory is uploaded recursively, like `cp -r`: into an existing guest directory under its own name, or as the destination path itself, each file keeping its permission bits unless `--mode` is given. A download copies one file; a guest directory is refused.
 
-`/workspace` persists across `exec` sessions and stop/start cycles. For files larger than the copy limit, mount a directory with `--volume`.
+`/workspace` persists across `exec` sessions and stop/start cycles. It is a directory on the machine's storage disk unless the machine was made with `--no-workspace`. For files larger than the copy limit, mount a directory with `--volume`.
 
 On an upload, `--uid`, `--gid` and `--mode` (octal) set the file's owner and permissions; a download refuses them. With no owner given, the file belongs to the user the workload runs as, which is root for most images.
 
@@ -815,6 +821,7 @@ egress: egress policy (--allow-cidr/--allow-host/--outbound-localhost-only/--blo
 | `--serial` | On `machine run` and `machine create`: pass a host serial device into the machine as `/dev/ttySMOL0`, `/dev/ttySMOL1` and so on, as `DEVICE[:BAUD]`, 115200 by default; repeatable |
 | `--disk` | Attach a host disk image or block device as `/dev/vdc`, `/dev/vdd` and so on, in order; `:ro` makes it read-only. smolvm never formats or mounts it, and a missing path is refused |
 | `--workdir`, `-w` | The workload's working directory; also on `machine update` |
+| `--no-workspace` | From v1.39.0, on `machine run` and `machine create`: leave `/workspace` to the image, with no storage-disk directory bound or linked there, for a tool that syncs a folder into it or mounts its own disk there. Files written to `/workspace` then live in the machine's own filesystem, which keeps them across stop and start. The API form is `noWorkspace: true` |
 | `--interactive`, `-i` | Keep stdin open |
 | `--tty`, `-t` | Allocate a TTY |
 | `--smolfile`, `-s` | Read configuration from a Smolfile |

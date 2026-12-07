@@ -58,7 +58,7 @@ started with.
 | `--restore-cache-entries N` | Restored checkpoints kept extracted after their machines are gone, so restoring one again reuses it; 32 by default, `0` keeps none |
 | `--restore-cache-gib GiB` | Space those kept checkpoints may hold together, 256 GiB by default |
 | `--lazy-disks` | From v1.37.0, boot a restored machine before its disks are copied: each disk is read from the checkpoint store as the guest touches it and filled in the background. Needs the libkrun bundled with this smolvm |
-| `--lazy-ram` | From v1.37.0, with `--lazy-disks`, also rebuild a restored machine's RAM from the checkpoint store as the guest touches it, on a Linux host that runs each VM as its own user; on macOS it changes nothing, and without `--lazy-disks` the server does not start. Off by default, because each such machine holds its own copy of the checkpoint's RAM that the host cannot evict, where an ordinary restore shares one the page cache can drop |
+| `--lazy-ram` | From v1.37.0, with `--lazy-disks`, also rebuild a restored machine's RAM from the checkpoint store as the guest touches it, on a Linux host that runs each VM as its own user; on macOS it changes nothing, and without `--lazy-disks` the server does not start. Off by default, because that RAM is a copy the host cannot evict, where an ordinary restore shares one the page cache can drop. From v1.39.6 on Linux, `serve` holds one such copy per checkpoint, filled from the store's verified chunks and charged to `serve` itself, and every restore of that checkpoint maps it, so N restores hold one copy plus the pages each machine writes, which stay its own. Before v1.39.6, or when `serve` logs `lazy RAM broker did not start; each restore keeps its own copy`, each machine holds a copy of its own |
 | `--prepared-checkpoint-cache-gib GiB` | Space for captured checkpoints kept on this host, so restoring one here skips the download; 64 GiB by default, and `SMOLVM_PREPARED_CHECKPOINT_CACHE_MAX_BYTES` takes precedence when set |
 | `--cors-origin ORIGIN` | An origin whose web pages may call the API, repeatable; `localhost:8080` and `localhost:3000` by default, and naming one replaces both. From v1.36.0 a request from any other page's origin answers `403`, and a loopback listener answers only a `Host` that is `localhost`, an IP address or a `--cors-origin` host, so a client or proxy that reaches it under another name, such as `host.docker.internal`, needs `--cors-origin http://NAME:PORT` |
 | `--seed-digest-ttl SECS` | From v1.37.1, reuse the digest an image tag resolved to for that many seconds when a new machine is seeded, so creates and starts of the same image skip the registry until it expires. `0`, the default, resolves every time |
@@ -95,7 +95,7 @@ started with.
 | `POST` | `/api/v1/machines/:name/exec/stream` | Stream execution over SSE |
 | `POST`, `GET` | `/api/v1/machines/:name/execs` | Start an exec session, or list them |
 | `GET`, `DELETE` | `/api/v1/machines/:name/execs/:exec` | Read a session's output after `?after=`, or end it |
-| `POST` | `/api/v1/machines/:name/execs/:exec/stdin`, `/resize` | Send numbered stdin frames, or resize its terminal |
+| `POST` | `/api/v1/machines/:name/execs/:exec/stdin`, `/resize` | Send numbered stdin frames, or resize its terminal. A frame carries at most 512 KiB from v1.39.0, which the session reports as `maxStdinFrame`, and 64 KiB before; a larger one answers `413` |
 | `PUT` | `/api/v1/machines/:name/files/*path` | Upload a file: up to 1 GiB with a `Content-Length`, 100 MiB without, `413` beyond. `?uid=`, `?gid=` and `?mode=` (octal) set its owner and permissions; with no owner it belongs to the workload's user |
 | `GET` | `/api/v1/machines/:name/files/*path` | Download a file. From v1.38.0 it streams as the guest sends it, with no `Content-Length`, and a guest error after the first bytes cuts the response short, so check the length you received |
 | `GET` | `/api/v1/machines/:name/logs` | Stream logs over SSE |
@@ -133,7 +133,8 @@ the field and listing the ones it accepts, and so is a known field of the wrong 
 release does not have is refused rather than dropped in silence.
 
 A create body's `diskVolumes` lists guest paths kept on the machine's storage disk instead of its
-overlay root, the API form of `-v /var/lib/docker`. A running machine's record carries
+overlay root, the API form of `-v /var/lib/docker`, and from v1.39.0 `noWorkspace: true` is the API
+form of `--no-workspace`. A running machine's record carries
 `cpuLimitMillicpus` while a CPU limit is set and, on a virtio-net machine, `egressFlows`: its open
 TCP flows, how many distinct peers they reach and the oldest one, refreshed about every 15 seconds.
 A running machine in the list also carries `pressure`, the guest's CPU, memory and IO stall
@@ -186,3 +187,19 @@ If another host or user must reach the API, place it behind an authenticated, en
 `smolvm serve` is a per-host runtime API. It is not the standalone smol cloud fleet control plane.
 
 A machine `serve` starts cannot reach a private, carrier-NAT or loopback address even when its `allowedCidrs` names one: `serve` raises the egress floor for every machine it starts, and no allow list entry lowers it. To lift it, set `SMOLVM_EGRESS_FLOOR` before starting `serve`: `metadata` keeps only the link-local range that holds cloud metadata blocked, so a machine reaches the host's loopback services through `host.smolvm.internal`, as a CLI machine on the `virtio-net` backend does by default, and `off` blocks nothing.
+
+From v1.39.0, `serve` refuses an image pull that a request names when the registry is a loopback,
+private, link-local (cloud metadata), carrier-grade NAT, multicast or reserved address, in any
+spelling a resolver accepts, such as `localhost`, `127.1`, `0x7f.0.0.1` or an IPv4 address inside
+IPv6, or a name that resolves to one. A create answers `400`:
+
+```text
+registry host '127.0.0.1:5000' is a private or loopback address; requests may only pull from public registries or one listed under [machines]
+```
+
+The same check covers the image a start fetches on the host and the image a checkpoint file names
+for the host to fetch when it is restored, through the API or `machine create --from`. A registry the operator configured
+under `[machines]` in `~/.config/smolvm/config.toml` passes: the smolmachines registry, the
+`[machines.defaults]` registry, one under `[machines.registries]`, or a mirror one of those names.
+A registry listed only under `[images]` is still refused. An image named on the CLI, as in
+`machine create --image`, is not checked.

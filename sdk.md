@@ -38,7 +38,7 @@ from smol import Machine
 
 The SDK bundles the local engine. `Machine.create()` starts it in the application process; there is no daemon or separate `smolvm` installation.
 
-The prebuilt local engine supports Apple Silicon Macs, modern glibc-based Linux on x86_64 or arm64 and, from v1.38.1 in the Python, Go and Rust packages, Windows x64 with Windows Hypervisor Platform. See [Use SDK in Local](/docs/sdk/with-local) for exact host requirements; use the cloud target from unsupported hosts.
+The prebuilt local engine supports Apple Silicon Macs, modern glibc-based Linux on x86_64 or arm64 and, from v1.38.1 in the npm, Python, Go and Rust packages, Windows x64 with Windows Hypervisor Platform. See [Use SDK in Local](/docs/sdk/with-local) for exact host requirements; use the cloud target from unsupported hosts.
 
 Python's `Machine` API is synchronous. Using it as a context manager deletes the machine on exit.
 
@@ -121,8 +121,8 @@ To run it on smol cloud, give the config an `Image`, pass `&smol.ConnectOptions{
 
 ## Complete examples
 
-- [TypeScript local machine](https://github.com/smol-machines/smol/blob/v1.38.1/sdk/node/examples/basic.ts)
-- [TypeScript cloud machine](https://github.com/smol-machines/smol/blob/v1.38.1/sdk/node/examples/cloud.ts)
-- [Python cloud machine](https://github.com/smol-machines/smol/blob/v1.38.1/sdk/python/examples/cloud.py)
+- [TypeScript local machine](https://github.com/smol-machines/smol/blob/v1.39.2/sdk/node/examples/basic.ts)
+- [TypeScript cloud machine](https://github.com/smol-machines/smol/blob/v1.39.2/sdk/node/examples/cloud.ts)
+- [Python cloud machine](https://github.com/smol-machines/smol/blob/v1.39.2/sdk/python/examples/cloud.py)
 
 See [Machine API](/docs/sdk/machine-api) for the released methods and configuration types.

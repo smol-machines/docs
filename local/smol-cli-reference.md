@@ -11,11 +11,11 @@ title: smol CLI Reference
 On macOS (Apple Silicon) and Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/smol-machines/smol/v1.38.1/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/smol-machines/smol/v1.39.2/scripts/install.sh | bash
 smol --version
 ```
 
-The script downloads the release bundle, checks its checksum, unpacks it under `~/.smol` and links `smol` into `~/.local/bin`. It installs the latest release; `SMOL_VERSION=v1.38.1` pins one, and `PREFIX` and `BIN_DIR` change those places. `smol --version` prints the CLI version and the engine version it carries, for example `smol 1.38.1 (engine smolvm 1.38.1)`.
+The script downloads the release bundle, checks its checksum, unpacks it under `~/.smol` and links `smol` into `~/.local/bin`. It installs the latest release; `SMOL_VERSION=v1.39.2` pins one, and `PREFIX` and `BIN_DIR` change those places. `smol --version` prints the CLI version and the engine version it carries, for example `smol 1.39.2 (engine smolvm 1.39.2)`.
 
 Sign in to reach smol cloud:
 
@@ -32,6 +32,8 @@ For CI, `smol auth login --token-stdin` saves a key read from stdin, or set `SMO
 `smol machine` commands find a machine wherever it lives, so `smol machine ls` lists both sides. To pick one, pass `--local` or `--cloud`, or prefix the name with `local/` or `cloud/`. A machine id that starts with `mach-` is always a cloud machine. `create`, `update`, `resize`, `images`, `prune`, `monitor` and `data-dir` act on local machines only; `smol cloud deploy` creates a cloud one.
 
 `--disk-durability deferred` on `smol machine create`, `smol run` and `smol cloud deploy` lets guest writes reach the disk on the host's schedule, faster for fsync-heavy work such as database commits; `full`, the default, makes a guest `fsync` wait for the disk.
+
+From v1.39.2, `--no-workspace` on `smol machine create` and `smol run` leaves `/workspace` to the image, with no storage-disk directory bound or linked there, as smolvm's [`--no-workspace`](/docs/local/machine-lifecycle-cli-reference#common-resource-flags) does.
 
 Run `smol <command> --help` for every flag of a command.
 

@@ -73,9 +73,13 @@ shipped `RuntimeClass` also carries a `nodeSelector` for `smolvm-runtime=true`
 and a per-pod overhead of 250m CPU and 160Mi memory, so the scheduler accounts
 for the VM.
 
-::: warning Two node conditions stop pods from starting
-The released shim cannot start a sandbox on containerd 2.3 or later, so the pod
-stays pending with a shim error; the node has to be on an earlier containerd.
+The shim runs under containerd 2.1 through 2.4. containerd 2.3 starts a shim
+with a different handshake, so a shim from smolvm v1.40.3 or earlier cannot start
+a sandbox there: the pod stays pending with
+`Protobuf(Error(WireError(IncorrectTag(46))))`. Install v1.40.4 or later on a node
+before it moves to containerd 2.3.
+
+::: warning A node that enforces AppArmor
 On a node that enforces AppArmor, the shipped example pod fails with
 `AppArmor is not initialized correctly`, because containerd stamps the node's
 profile into a spec the guest kernel cannot honour. A pod that opts out of the
@@ -87,11 +91,52 @@ metadata:
     container.apparmor.security.beta.kubernetes.io/hello: unconfined
 ```
 
-The microVM remains the isolation boundary either way. Both conditions are
-open in smolvm.
+The microVM remains the isolation boundary either way. The condition is open in
+smolvm.
 :::
 
-A volume reaches a smolvm pod as a copy taken when its container starts, so writes inside the pod do not reach the volume: a `PersistentVolumeClaim` does not keep a pod's data yet. Each node also needs `tc` and `nsenter` on its path and the kernel's `cls_matchall` and `act_mirred` modules, which attach the VM to the pod network.
+### Pod size
+
+From v1.40.4 the VM is sized when the pod starts, from the pod's limits; earlier
+releases gave every pod 2 CPUs and 1 GiB. Its memory is the sum of the
+containers' memory limits plus 256 MiB for the guest's kernel and agent, and never
+under 1 GiB. The host gives the guest memory only as the guest touches it, so a
+large limit costs nothing idle. Its CPUs are the CPU limit rounded up, at least 2
+and at most 16 or the node's CPU count. A pod in which any container has no memory
+limit has no pod limit either, so its VM gets 1 GiB, and the same holds for CPUs
+and the default of 2: set limits on every container of a pod that needs more. The
+size is fixed for the pod's life, so resizing a running pod's limits does not
+resize its VM.
+
+### Network, volumes and metrics
+
+The VM takes the pod's IP and MAC, which needs `tc` and `nsenter` on each node's
+path and the kernel's `cls_matchall` and `act_mirred` modules. From v1.40.4 the
+guest's interface takes the MTU the CNI gave the pod's, so an overlay network's
+smaller MTU holds inside the VM, and a pod starts on a network with no default
+route, its guest reaching only its own subnet.
+
+From v1.40.4 `kubectl port-forward` reaches a port on the loopback inside the VM,
+including a server bound to `127.0.0.1` only. The shim redirects it with `nft`, or
+`iptables` on a node without it; a node with neither runs pods, and a port-forward
+to them fails. A pod holds at most 128 forwarded connections at once. A `hostPort`
+needs `portmap` in the network's plugin chain, as for any runtime.
+
+A volume reaches a smolvm pod as a copy taken when its container starts, so writes
+inside the pod do not reach the volume: a `PersistentVolumeClaim` does not keep a
+pod's data yet. A `readOnly` volume mount is read-only in the container, and from
+v1.40.4 a filesystem the node mounted below the volume's path stays as writable as
+it is on the node, as under runc.
+
+Container stats and the CRI pod metrics carry CPU time and resident memory, and
+from v1.40.4 also process count, kernel memory and OOM kills, sampled inside the VM. CPU
+throttling and swap read 0, because the VM's CPU count holds the pod's limit and
+the guest has no swap; disk I/O is not reported, and the file-descriptor and socket
+counts read 0.
+
+The full reference is
+[`docs/kubernetes.md`](https://github.com/smol-machines/smolvm/blob/v1.40.4/docs/kubernetes.md)
+in smolvm.
 
 Treat this as an integration to evaluate in a test cluster before production.
 
