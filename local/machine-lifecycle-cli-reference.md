@@ -18,20 +18,26 @@ smolvm machine run --net --image alpine -- echo hello
 
 Filesystem changes do not carry into the next run. Use this mode for one-off jobs, tests, and untrusted commands.
 
-Networking is off by default, and an ephemeral run usually does not need it for
-the image. The pull runs in a separate builder machine that smolvm starts with
+Networking is off by default, and an ephemeral run does not need it for the
+image. The pull runs in a separate builder machine that smolvm starts with
 networking on, once per image, leaving a shared seed your machine starts from a
-copy of, so `--net` above is for the workload. Two things have to hold: seeding is
-not turned off with `SMOLVM_IMAGE_SEEDS=0`, and the host is not Windows. A storage
-size below the 20 GiB default gets a seed built at its own size. Seeding is best effort, so
-when it does not happen the pull falls back into your own machine, which then
-needs `--net`. The pull running in the builder machine has one consequence worth
-knowing: an egress allow list on your machine governs the workload and not the
+copy of, so `--net` above is for the workload. Seeding is skipped when it is
+turned off with `SMOLVM_IMAGE_SEEDS=0`, on a Windows host, or when the run pulls
+a platform other than the guest's, as `--rosetta` does and as `--oci-platform` does when it names another architecture. A storage
+size below the 20 GiB default gets a seed built at its own size. Seeding is best effort.
+From v1.39.1, when no seed serves the run and your machine has no network, the host
+fetches the image instead, as `machine create` does, and reuses that copy while the tag
+resolves to the same digest. Before v1.39.1 that pull fell back into your own machine,
+which then needed `--net`. A machine whose allow list does not cover every host the pull
+talks to has had its image fetched by the host since v1.36.0.
+Either way, an egress allow list on your machine governs the workload and not the
 image, so a machine restricted to one hostname still starts from an image on a
 registry that list does not name. Add `--seed-digest-ttl SECONDS` to reuse a
 digest resolved that recently instead of checking the registry on every run. On the default backend the guest has no visible network interface and `ping` does
-not work, even though TCP and UDP do — see [how networking behaves inside a
-machine](#how-networking-behaves-inside-a-machine). With seeding off or on Windows, an ephemeral run pulls every time unless you add `--oci-cache`,
+not work, even though TCP and UDP do; see [how networking behaves inside a
+machine](#how-networking-behaves-inside-a-machine). A machine whose own network reaches the
+registry, `--net` with no allow list or with one that covers the pull's hosts, pulls the image
+itself when no seed serves it, every time unless you add `--oci-cache`,
 which keeps the image on the host for later runs to start from without a pull.
 Beyond the pull, enable networking only when the workload needs network access:
 
@@ -56,8 +62,8 @@ a workload from learning where something lives.
 
 `machine create` no longer needs networking for an uncached registry image: the host fetches it on
 the machine's behalf whenever the machine's own network cannot reach the registry, including a
-machine whose allow list does not name it, so `SMOLVM_IMAGE_SEEDS=0` does not stop it, where it
-sends an ephemeral run back to pulling in the guest.
+machine whose allow list does not name it, so `SMOLVM_IMAGE_SEEDS=0` does not stop it. From
+v1.39.1 an ephemeral run that no seed serves does the same.
 
 A persistent machine separates creation from execution:
 
