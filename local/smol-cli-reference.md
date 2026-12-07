@@ -33,6 +33,8 @@ For CI, `smol auth login --token-stdin` saves a key read from stdin, or set `SMO
 
 `--disk-durability deferred` on `smol machine create`, `smol run` and `smol cloud deploy` lets guest writes reach the disk on the host's schedule, faster for fsync-heavy work such as database commits; `full`, the default, makes a guest `fsync` wait for the disk.
 
+From v1.39.2, `--no-workspace` on `smol machine create` and `smol run` leaves `/workspace` to the image, with no storage-disk directory bound or linked there, as smolvm's [`--no-workspace`](/docs/local/machine-lifecycle-cli-reference#common-resource-flags) does.
+
 Run `smol <command> --help` for every flag of a command.
 
 ## Commands

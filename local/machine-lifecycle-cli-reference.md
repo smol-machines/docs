@@ -331,7 +331,7 @@ smolvm machine cp dev:/workspace/result.json ./result.json
 
 A host directory is uploaded recursively, like `cp -r`: into an existing guest directory under its own name, or as the destination path itself, each file keeping its permission bits unless `--mode` is given. A download copies one file; a guest directory is refused.
 
-`/workspace` persists across `exec` sessions and stop/start cycles. For files larger than the copy limit, mount a directory with `--volume`.
+`/workspace` persists across `exec` sessions and stop/start cycles. It is a directory on the machine's storage disk unless the machine was made with `--no-workspace`. For files larger than the copy limit, mount a directory with `--volume`.
 
 On an upload, `--uid`, `--gid` and `--mode` (octal) set the file's owner and permissions; a download refuses them. With no owner given, the file belongs to the user the workload runs as, which is root for most images.
 
@@ -821,6 +821,7 @@ egress: egress policy (--allow-cidr/--allow-host/--outbound-localhost-only/--blo
 | `--serial` | On `machine run` and `machine create`: pass a host serial device into the machine as `/dev/ttySMOL0`, `/dev/ttySMOL1` and so on, as `DEVICE[:BAUD]`, 115200 by default; repeatable |
 | `--disk` | Attach a host disk image or block device as `/dev/vdc`, `/dev/vdd` and so on, in order; `:ro` makes it read-only. smolvm never formats or mounts it, and a missing path is refused |
 | `--workdir`, `-w` | The workload's working directory; also on `machine update` |
+| `--no-workspace` | From v1.39.0, on `machine run` and `machine create`: leave `/workspace` to the image, with no storage-disk directory bound or linked there, for a tool that syncs a folder into it or mounts its own disk there. Files written to `/workspace` then live in the machine's own filesystem, which keeps them across stop and start. The API form is `noWorkspace: true` |
 | `--interactive`, `-i` | Keep stdin open |
 | `--tty`, `-t` | Allocate a TTY |
 | `--smolfile`, `-s` | Read configuration from a Smolfile |

@@ -377,6 +377,7 @@ Change them on an existing machine with `setCredentials(credentials)` (`set_cred
 | `storageGb` | `storage_gb` | Both | Storage disk size in GiB; local SDK default `20` |
 | `overlayGb` | `overlay_gb` | Local | Overlay disk size in GiB; local SDK default `10` |
 | `diskDurability` | `disk_durability` | Both | `"full"` (default): a guest `fsync` waits for the host's disk. `"deferred"`: writes reach it on the host's schedule, faster for fsync-heavy work, and a host crash can lose recent writes. Go: `DiskDurability`; Rust: `.disk_durability()` |
+| `noWorkspace` | `no_workspace` | Local | From smolmachines 1.39.2: leave `/workspace` to the image, with no storage-disk directory bound there, for a tool that syncs a folder into it or mounts its own disk there; default `false`. smol cloud does not support it yet. Go: `NoWorkspace`; Rust: `.no_workspace()` |
 | `allowHosts` | `allow_hosts` | Both | Enable networking restricted to these hostnames and their subdomains. The gateway intercepts the machine's DNS and allows the addresses it answers with, so a host served from another domain (a CDN) needs its own entry |
 | `allowCidrs` | `allow_cidrs` | Both | Enable networking restricted to these IP ranges |
 | `gpu` | `gpu` | Local Vulkan | Enable virtio-gpu/Venus; default `false` |
