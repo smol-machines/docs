@@ -22,6 +22,8 @@ smolvm pack create --image python:3.12-alpine -o ./python312
 
 The direct launcher run is ephemeral. Each run starts from the packed state and is cleaned up on exit.
 
+`-o` (`--output`) names the file to write. From v1.39.1 an output whose directory does not exist, that is a directory, or that ends in a path separator is refused before the pack machine boots, with a config error naming the path, such as `directory ./dist does not exist; create it first or pick another path`.
+
 `--cpus` and `--mem` on `pack create` cap what machines made from the pack may use, 4 vCPUs and 8192 MiB unless a Smolfile or the source machine says otherwise; memory is committed only as the guest touches it.
 
 `--image` also takes a local source: a `docker save` archive, `-` to read one from stdin, or an
