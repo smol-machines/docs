@@ -186,3 +186,19 @@ If another host or user must reach the API, place it behind an authenticated, en
 `smolvm serve` is a per-host runtime API. It is not the standalone smol cloud fleet control plane.
 
 A machine `serve` starts cannot reach a private, carrier-NAT or loopback address even when its `allowedCidrs` names one: `serve` raises the egress floor for every machine it starts, and no allow list entry lowers it. To lift it, set `SMOLVM_EGRESS_FLOOR` before starting `serve`: `metadata` keeps only the link-local range that holds cloud metadata blocked, so a machine reaches the host's loopback services through `host.smolvm.internal`, as a CLI machine on the `virtio-net` backend does by default, and `off` blocks nothing.
+
+From v1.39.0, `serve` refuses an image pull that a request names when the registry is a loopback,
+private, link-local (cloud metadata), carrier-grade NAT, multicast or reserved address, in any
+spelling a resolver accepts, such as `localhost`, `127.1`, `0x7f.0.0.1` or an IPv4 address inside
+IPv6, or a name that resolves to one. A create answers `400`:
+
+```text
+registry host '127.0.0.1:5000' is a private or loopback address; requests may only pull from public registries or one listed under [machines]
+```
+
+The same check covers the image a start fetches on the host and the image a checkpoint file names
+for the host to fetch when it is restored, through the API or `machine create --from`. A registry the operator configured
+under `[machines]` in `~/.config/smolvm/config.toml` passes: the smolmachines registry, the
+`[machines.defaults]` registry, one under `[machines.registries]`, or a mirror one of those names.
+A registry listed only under `[images]` is still refused. An image named on the CLI, as in
+`machine create --image`, is not checked.
