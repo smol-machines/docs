@@ -6,7 +6,7 @@ title: "Credentials: an API key the machine uses and never holds"
 
 Gives a workload in a smolvm machine an API key or token it can use but never read, by binding the credential to named HTTPS hosts so the guest holds only a placeholder and the host substitutes the value on the way out, then proves on the host that the value never entered the machine. Use when an agent or untrusted code inside a machine has to call an API with your key; when deciding between a credential binding and --secret-env; when a request from a credentialed machine comes back 403 or 502 from smolvm itself; or when you need evidence that a key stayed out of a machine. Do not use it for a value the program must read and parse, such as a database URL, which is --secret-env, or for git and ssh keys, which is SSH agent forwarding.
 
-Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05, and the forwarding of a placeholder in a non-form body on **v1.40.4** on macOS arm64, 2026-12-07, for everything that
+Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05, the forwarding of a placeholder in a non-form body on **v1.40.4** on macOS arm64, 2026-12-07, and of masked placeholder text on **v1.40.8** there, 2026-12-09, for everything that
 is decided on the host; on v1.39.0, v1.38.3 and v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
 that answers only the right credentials, a test value. Done means the guest's variable is a placeholder, the value
 is nowhere in the guest, the machine's record or smolvm's database, TLS to the bound host goes
@@ -150,7 +150,8 @@ Full detail in `references/traps.md`.
   `grep` on standard input, in the guest and on the host, for that reason.
 - **A 403 from smolvm is a refusal, not the API.** The body says which rule: a placeholder in the
   path or query, or in a form body without `:body` (before v1.40.1, in any body); in a routing or framing header such as `Cookie`;
-  more than one in a request; or one the machine did not mint. A `403` with `this credential is not allowed for this host`
+  more than one in a request; or one the machine did not mint. From v1.40.5 only a whole placeholder counts, so masked or
+  truncated placeholder text is forwarded as written anywhere in the request. A `403` with `this credential is not allowed for this host`
   means the placeholder belongs to a binding for another host; a `405` means the binding does not
   allow the method.
 - **On v1.18.2 a machine created from a pack ignores `--credential`**, silently; on v1.22.2 it
@@ -988,7 +989,8 @@ Measured answers; each refusal was decided on the host before anything was forwa
 | placeholder in a form body | the same; from v1.27.0 `403 smolvm credentials: body substitution is disabled for this binding`, unless the binding has `:body` |
 | the placeholder in two headers | `403 smolvm credentials: a request may carry one placeholder` |
 | a placeholder quoted in a JSON body, such as an agent's history holding `gh auth status` output | forwarded as written from v1.40.1; earlier releases refused it with a `403`, or a `415` under `:body` |
-| a made-up `SMOL_PLACEHOLDER_DEMO_...` | `403 smolvm credentials: unknown placeholder` |
+| masked or truncated placeholder text (`SMOL_PLACEHOLDER_GITHUB_****`) in the path, the query, a header or a form body | forwarded as written from v1.40.5; v1.40.4 and earlier refused it with a `403`. On v1.40.4 the body read `unknown placeholder` in a header or a form body, `a request may carry one placeholder` when the request also carried the real one, `placeholders are substituted in request headers only` in the path or query, and `placeholders are not substituted in routing or framing headers` in `Cookie` |
+| a made-up placeholder in the minted shape (`SMOL_PLACEHOLDER_DEMO_` and 32 uppercase hex digits) in a header or a form body | `403 smolvm credentials: unknown placeholder` |
 | placeholder in `Cookie` | `403 smolvm credentials: placeholders are not substituted in routing or framing headers` |
 | any substituted request, machine started without the value | `502 smolvm credentials: credential unavailable` |
 

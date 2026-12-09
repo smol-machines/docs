@@ -11,16 +11,16 @@ The local target runs a microVM through the engine embedded in the `smolmachines
 The prebuilt local SDK supports:
 
 - macOS 11 or later on Apple Silicon
-- Linux x86_64 or arm64 with glibc 2.34 or later
+- Linux x86_64 or arm64 with glibc 2.34 or later, or from 1.40.4 glibc 2.28 or later for the Python package
 - Linux with access to `/dev/kvm`
 
 Common supported Linux distributions include Ubuntu 22.04+, Debian 12+, RHEL 9, and Amazon Linux 2023.
 
 From v1.38.1, the npm package, the Python package, the Go module and the Rust crate also run local machines on Windows x64 with Windows Hypervisor Platform, after the first-run step [Windows and WSL](/docs/introduction/concepts/supported-platforms#windows-and-wsl) names. Delete each machine explicitly there, such as with Python's context manager or `delete()`, since a machine can outlive a crashed process. A machine from the Rust crate outlives its program on every host until `delete()`.
 
-On Linux, the Python wheel, 1.38.1 and 1.39.2 alike, is built for glibc 2.28 (tagged `manylinux_2_28`), but its `local_availability()` answers `UNSUPPORTED_PLATFORM` below glibc 2.34. The Go module needs glibc 2.34, and the Rust crate is documented for it. The npm package needs glibc 2.34.
+On Linux, the Python wheel is built for glibc 2.28 (tagged `manylinux_2_28`), and from 1.40.4 its `local_availability()` accepts a host with glibc 2.28 or later, such as RHEL 8 or Debian 10 with Python 3.9 and pip 20.3 or later. Before 1.40.4 it answered `UNSUPPORTED_PLATFORM` below glibc 2.34. The Go module needs glibc 2.34, and the Rust crate is documented for it. The npm package needs glibc 2.34.
 
-The local SDK does not run on Intel Macs and is not supported on Linux with glibc earlier than 2.34. Use the [cloud target](/docs/sdk/with-cloud) from those hosts.
+The local SDK does not run on Intel Macs, and on Linux below glibc 2.34 only the Python package from 1.40.4 is supported, down to glibc 2.28. Use the [cloud target](/docs/sdk/with-cloud) from the other hosts.
 
 `Machine.localAvailability()` (`smol.local_availability()` in Python, `smol.CheckLocal()` in Go) says whether this host can run local machines without booting one, and returns the error code a failing `create()` would give.
 

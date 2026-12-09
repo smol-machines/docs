@@ -11,11 +11,11 @@ title: smol CLI Reference
 On macOS (Apple Silicon) and Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/smol-machines/smol/v1.39.2/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/smol-machines/smol/v1.40.5/scripts/install.sh | bash
 smol --version
 ```
 
-The script downloads the release bundle, checks its checksum, unpacks it under `~/.smol` and links `smol` into `~/.local/bin`. It installs the latest release; `SMOL_VERSION=v1.39.2` pins one, and `PREFIX` and `BIN_DIR` change those places. `smol --version` prints the CLI version and the engine version it carries, for example `smol 1.39.2 (engine smolvm 1.39.2)`.
+The script downloads the release bundle, checks its checksum, unpacks it under `~/.smol` and links `smol` into `~/.local/bin`. It installs the latest release; `SMOL_VERSION=v1.40.5` pins one, and `PREFIX` and `BIN_DIR` change those places. `smol --version` prints the CLI version and the engine version it carries, for example `smol 1.40.5 (engine smolvm 1.40.5)`.
 
 Sign in to reach smol cloud:
 
@@ -25,7 +25,7 @@ smol auth login
 
 One login covers the cloud API and the registry. Without it, commands work on local machines only, and `smol machine ls` says that cloud machines were left out.
 
-For CI, `smol auth login --token-stdin` saves a key read from stdin, or set `SMOL_CLOUD_TOKEN`: the CLI reads it only when no key is saved, so a key saved by `smol auth login` takes precedence. The CLI does not read `SMOL_CLOUD_URL`; it uses its configured endpoint.
+For CI, `smol auth login --token-stdin` saves a key read from stdin, or set `SMOL_CLOUD_TOKEN`: the CLI reads it only when no key is saved, so a key saved by `smol auth login` takes precedence. The CLI does not read `SMOL_CLOUD_URL`; it uses its configured endpoint. From v1.40.4 `--token KEY` is deprecated and prints a warning: the key sits in the process's arguments, where other users on the host can read it, so on a shared host treat a key passed that way as exposed.
 
 ## Local or cloud
 
