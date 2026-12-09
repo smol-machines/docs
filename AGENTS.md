@@ -132,6 +132,7 @@ page.
 | `guides/agent-sandboxes-ci.md` | Isolate agent-generated code and CI jobs |
 | `guides/infisical.md` | Keep an API key in Infisical and let local and cloud machines use it without holding it |
 | `guides/tailscale.md` | Join a local machine to a tailnet, reach it, leave, and keep its branches separate devices |
+| `guides/freehand.md` | Run Microsoft's FreeHand agent harness in a local machine, with the model key bound as a credential and egress limited to the model API |
 | `guides/error-handling.md` | Error codes and how to handle them |
 | `guides/skills.md` | Which skill packet fits a task, what a packet page carries, and how to load one |
 | `guides/skills/install.md` | Install smolvm and prove the host boots a VM |
