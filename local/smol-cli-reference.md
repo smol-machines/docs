@@ -25,7 +25,7 @@ smol auth login
 
 One login covers the cloud API and the registry. Without it, commands work on local machines only, and `smol machine ls` says that cloud machines were left out.
 
-For CI, `smol auth login --token-stdin` saves a key read from stdin, or set `SMOL_CLOUD_TOKEN`: the CLI reads it only when no key is saved, so a key saved by `smol auth login` takes precedence. The CLI does not read `SMOL_CLOUD_URL`; it uses its configured endpoint.
+For CI, `smol auth login --token-stdin` saves a key read from stdin, or set `SMOL_CLOUD_TOKEN`: the CLI reads it only when no key is saved, so a key saved by `smol auth login` takes precedence. The CLI does not read `SMOL_CLOUD_URL`; it uses its configured endpoint. From v1.40.4 `--token KEY` is deprecated and prints a warning: the key sits in the process's arguments, where other users on the host can read it, so on a shared host treat a key passed that way as exposed.
 
 ## Local or cloud
 
