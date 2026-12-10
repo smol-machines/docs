@@ -146,19 +146,19 @@ This layout puts the control plane, kubelet, container runtime, and workloads in
 
 [`smol kubernetes create`](/docs/local/smol-cli-reference#smol-kubernetes) builds such a cluster with k3s in one command. The steps below build one by hand with k3d.
 
-Start from the maintained Docker-in-VM example:
+Start from the Smolfile of the [Docker in a Machine](/docs/guides/docker-in-a-machine) setup, which runs `docker:dind` with Docker's data directories as volumes on the machine's ext4 disk:
 
 ```bash
 git clone https://github.com/smol-machines/smolvm.git
 cd smolvm
 
 smolvm machine create --name k8s \
-  -s examples/docker-in-vm/docker.smolfile \
+  -s docs/docker-in-machine/assets/docker.smolfile \
   --net-backend virtio-net
 smolvm machine start --name k8s
 ```
 
-Install k3d and kubectl, then start Docker with its data on the ext4 storage disk:
+Install k3d and kubectl, then wait for Docker. The `docker:dind` image starts `dockerd` itself on every machine start:
 
 ```bash
 smolvm machine exec --name k8s -- sh -c '
@@ -168,9 +168,6 @@ smolvm machine exec --name k8s -- sh -c '
     "https://github.com/k3d-io/k3d/releases/latest/download/k3d-linux-${arch}" \
     -o /usr/local/bin/k3d
   chmod +x /usr/local/bin/k3d
-  mkdir -p /storage/docker
-  dockerd --data-root=/storage/docker --storage-driver=overlay2 \
-    >/tmp/dockerd.log 2>&1 &
   for i in $(seq 1 30); do
     docker info >/dev/null 2>&1 && exit 0
     sleep 1
@@ -194,7 +191,7 @@ The device exposes only the guest kernel's log. Neighboring smolvms have separat
 
 ### Docker storage on ext4
 
-The machine root filesystem is already overlayfs. Docker's `overlay2` cannot use that overlay as its upper backing filesystem. Put Docker data on the ext4 storage disk at `/storage/docker`:
+The machine root filesystem is already overlayfs. Docker's `overlay2` cannot use that overlay as its upper backing filesystem. The Smolfile above makes `/var/lib/docker` and `/var/lib/containerd` volumes on the ext4 disk. When you start `dockerd` yourself, put its data on the ext4 storage disk at `/storage/docker`:
 
 ```bash
 dockerd --data-root=/storage/docker --storage-driver=overlay2
