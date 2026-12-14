@@ -163,6 +163,7 @@ page.
 | `integrations/sweeper.md` | The Paper Compute Company's sweeper with its smol backend, lint-fixing agents in a local machine |
 | `integrations/hermes-agent.md` | Nous Research's Hermes Agent with the `smolmachines` terminal backend, its tools in a local machine |
 | `integrations/traceroot.md` | traceroot's AI agent with its `smol` sandbox provider, on smol cloud or the local engine |
+| `integrations/notte.md` | A browser agent in a local machine with Notte as its browser, the Notte key bound as a credential and egress limited to the hosts it needs |
 | `integrations/agentid.md` | Agents signing in to smol cloud with AgentID, AgentMail's sign-in for agents |
 
 ## Searching

@@ -40,6 +40,12 @@ Most of these live in another project's repository. The **Code** column says whe
 
 Ray's sandbox API is experimental in Ray itself, so its shape can change between Ray releases.
 
+## Browser agents
+
+| Integration | What it does | Code | Runs on |
+|---|---|---|---|
+| [Notte](/docs/integrations/notte) | The agent runs in a machine and drives a Notte cloud browser, with `NOTTE_API_KEY` bound as a credential the guest cannot read and egress limited to the hosts you allow. Notte's open-source core can also run Chromium in the machine | No integration code; Notte's [hackathon boilerplate](https://github.com/nottelabs/hackathon-boilerplate/tree/main/smol) runs its agent this way, written by Notte | Local engine |
+
 ## Agent tools
 
 | Integration | What it does | Code | Runs on |
