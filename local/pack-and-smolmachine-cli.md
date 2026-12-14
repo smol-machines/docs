@@ -24,7 +24,7 @@ The direct launcher run is ephemeral. Each run starts from the packed state and 
 
 `-o` (`--output`) names the file to write. From v1.39.1 an output whose directory does not exist, that is a directory, or that ends in a path separator is refused before the pack machine boots, with a config error naming the path, such as `directory ./dist does not exist; create it first or pick another path`.
 
-`--cpus` and `--mem` on `pack create` cap what machines made from the pack may use, 4 vCPUs and 8192 MiB unless a Smolfile or the source machine says otherwise; memory is committed only as the guest touches it.
+`--cpus` and `--mem` on `pack create` cap what machines made from the pack may use, 4 vCPUs and 8192 MiB unless a Smolfile or the source machine says otherwise. On macOS and Linux memory is committed only as the guest touches it; on Windows a running machine made from the pack that is not branchable reserves the full amount against the commit limit, as [CPU and memory](/docs/introduction/concepts/persistent-state-volumes-resources#cpu-and-memory) describes.
 
 `--image` also takes a local source: a `docker save` archive, `-` to read one from stdin, or an
 unpacked root filesystem directory:

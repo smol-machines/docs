@@ -329,7 +329,7 @@ smolvm machine exec --name dev -- python3 /workspace/script.py
 smolvm machine cp dev:/workspace/result.json ./result.json
 ```
 
-A host directory is uploaded recursively, like `cp -r`: into an existing guest directory under its own name, or as the destination path itself, each file keeping its permission bits unless `--mode` is given. A download copies one file; a guest directory is refused.
+A host directory is uploaded recursively, like `cp -r`: into an existing guest directory under its own name, or as the destination path itself, each file keeping its permission bits unless `--mode` is given. A download copies one file; a guest directory is refused. One side must be a local path: from v1.41.1 two sides of the form `machine:/path` are refused with `cannot copy directly between two machines`, and a side with no machine name or no guest path, such as `:/x` or `dev:`, is read as a local path rather than a machine.
 
 `/workspace` persists across `exec` sessions and stop/start cycles. It is a directory on the machine's storage disk unless the machine was made with `--no-workspace`. For files larger than the copy limit, mount a directory with `--volume`.
 
@@ -836,7 +836,7 @@ egress: egress policy (--allow-cidr/--allow-host/--outbound-localhost-only/--blo
 
 `--block-io` takes `sync`, which services one request at a time on the virtio block worker, or `async`, which submits queued raw-disk reads through a restricted Linux io_uring. `async` is worth reaching for when a workload is disk heavy on a Linux host. It is a Linux-only engine, and asking for it anywhere else does not quietly fall back: the machine refuses to start with `async block I/O is currently supported on Linux hosts only; use --block-io sync`. `machine run`, `machine create` and `smolvm pack run` all accept the flag.
 
-Defaults are 4 vCPUs, half the host's RAM as guest memory (at least 1024 MiB and at most 8192 MiB), 20 GiB of storage, and a 10 GiB overlay. A machine keeps the memory it was created with, and a pack's default stays 8192 MiB. Memory is elastic: the host commits and reclaims memory according to guest use.
+Defaults are 4 vCPUs, half the host's RAM as guest memory (at least 1024 MiB and at most 8192 MiB), 20 GiB of storage, and a 10 GiB overlay. A machine keeps the memory it was created with, and a pack's default stays 8192 MiB. On macOS and Linux memory is elastic: the host commits and reclaims memory according to guest use. On Windows a running machine that is not branchable reserves its full memory against the commit limit, as [CPU and memory](/docs/introduction/concepts/persistent-state-volumes-resources#cpu-and-memory) describes.
 
 ## How networking behaves inside a machine
 
