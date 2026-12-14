@@ -17,6 +17,7 @@ Run a browser agent in a smol machine with Notte as its browser. The agent's cod
 
 - **Keep the Notte key out of the agent.** With `--credential`, the machine's `NOTTE_API_KEY` holds a placeholder. smolvm, on the host, puts the real key in HTTPS request headers to `api.notte.cc` only.
 - **Limit where the agent can go.** With `--allow-host`, any host you did not list does not resolve in the machine.
+- **Keep the machine's CPU and memory for the agent.** A Notte cloud browser runs on Notte's side, with its stealth, proxies and CAPTCHA solving, so the machine's resources stay free for the agent's own work, such as an eval.
 - **A browser with nothing in between.** Notte's open-source core runs Chromium in the machine with no key, and the machine can be branched once the browser is installed.
 
 ## Requirements
@@ -92,5 +93,7 @@ smolvm machine run --image python:3.12-slim --cpus 4 --mem 8192 --net \
 ## Links
 
 - [Notte's boilerplate for smol machines](https://github.com/nottelabs/hackathon-boilerplate/tree/main/smol)
+- [Notte's guide for smol machines](https://docs.notte.cc/docs/integrations/smolmachines)
+- [Notte's post on browser agents in smol machines](https://www.notte.cc/blog/smolmachines)
 - [Notte's docs](https://docs.notte.cc/)
 - [Isolation, networking and credentials](/docs/introduction/concepts/isolation-networking-credentials)
