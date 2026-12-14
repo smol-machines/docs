@@ -178,15 +178,11 @@ Each child comes back already `started`, with `parentMachineId` set to the sourc
   exercised at all.
 - **Published ports, ingress and egress scoping.** Deliberately out of scope, and the machine
   record's networking fields carry a defect that is not routed around here.
-- **`mounts`, beyond a missing volume and a held one.** A mount names a cloud volume
-  (`/v1/volumes`). One naming a volume that does not exist is accepted at create, with
-  `state: stopped`; the start then answers `400` with `volume '<name>' not found` and leaves the
-  machine in `state: error`. A volume is claimed by the first machine that starts with it, and the
-  claim outlives a stop: a second machine naming it is created (`201`, `stopped`), its start
-  answers `409` with `volume '<name>' is attached` and leaves it `stopped`, and a create with
-  `"start": true` answers the same `409` and deletes the machine it made. The claim ends when the
-  holder is deleted; the second machine then started and read the file the first had written.
-  Deleting the volume while it is claimed answers `409`.
+- **`mounts`.** Cloud volumes are not a supported part of the API, and the `/v1/volumes` routes
+  this pass used now answer `404`. A create whose `mounts` names a volume the account does not have
+  is refused with `400` and `volume '<name>' not found`, and makes no machine. What this pass
+  measured for a volume another machine holds, a start answering `409` with `volume '<name>' is
+  attached`, was not re-run on the current volume routes.
 - **The automatic cleanup fields** `autoStopSeconds`, `ttlSeconds` and `ephemeral`. They are in
   the create schema and were not exercised in this pass.
 - **The CLI half of the lifecycle.** Everything above was driven over HTTP. `smol cloud ls` is
@@ -238,7 +234,8 @@ already `started`, read the source's `/workspace` file. The children were delete
 12, 12 and 1 micros; the source billed 917.
 
 A 1 GB volume mounted at `/data` showed in the guest as `virtiofs`, and a second machine naming it
-was refused and then admitted as the `mounts` item above says.
+was refused while the first held it and admitted once the first was deleted, on the `/v1/volumes`
+routes of that day.
 
 ## Related packets
 
