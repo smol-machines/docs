@@ -301,6 +301,10 @@ POST   /v1/agents/{name}/rewind
 POST   /v1/agents/{name}/branch
 POST   /v1/agents/{name}/pause
 POST   /v1/agents/{name}/resume
+GET    /v1/agents/{name}/events
+GET    /v1/agents/{name}/terminal
+GET    /v1/agents/{name}/desktop
+POST   /v1/agents/{name}/view-token
 ```
 
 `POST /v1/agents` (`machine:create`) answers `202` and sets the machine and harness up in the background: `status` reads `starting`, then `ready` or `failed`. The body takes `name` and optionally:
@@ -314,10 +318,15 @@ POST   /v1/agents/{name}/resume
 | `allowHosts`, `openNetwork` | Hosts the agent may reach beyond its model provider and package registry, or `true` for unrestricted outbound access. The `command` harness needs one of them, or the create answers `422` |
 | `checkpoints` | Checkpoint after every turn so the agent can be rewound or branched; `true` by default |
 | `cpus`, `memoryMb`, `arch` | 2 vCPUs and 2048 MiB by default; an agent with checkpoints runs on `amd64` unless `arch` says otherwise |
+| `desktop` | `true` gives the machine a 1280x800 screen that programs the agent starts appear on. Setup installs Xvfb, x11vnc, openbox and socat with the image's package manager unless the image has them, so a `command` agent must be able to reach its distribution's package mirror |
 
 `POST .../turns` (`machine:exec`) takes `prompt`, and optionally `env` for this turn's process and `timeoutSeconds`, 1800 by default; it answers `202` with the turn number, and the turn runs whether or not a client stays connected. An `Idempotency-Key` header makes a retry safe. Values in `env` reach the machine and any checkpoint taken during or after the turn, so pass a model key through `credential` instead. `GET .../turns/{turn}/events` streams the turn's events as server-sent events, then `done`; `?after=` replays only the events numbered above it. A second turn while one runs answers `409`.
 
 `rewind` takes `{"turn": N}` and restores the agent to the state right after that turn; `branch` takes `{"turn": N, "name": "..."}` and starts a new agent from it (`fork` is the same route under its older name). `pause` checkpoints and stops the agent's machine, and the next turn or `resume` starts it again. `DELETE` removes the agent, its machine and the checkpoints no other agent shares. Reads need `machine:read`, `DELETE` needs `machine:delete`, `turns` needs `machine:exec`, `cancel` needs both `machine:create` and `machine:exec`, and the rest `machine:create`.
+
+`GET .../events` (`machine:read`, or a view token) is one server-sent event stream for a page that shows the whole agent: it replays every turn and its events, follows the running turn and stays open for the turns after it; `?after=` resumes after the last frame seen. `GET .../terminal` (`machine:exec`) upgrades to a WebSocket running a shell on a pseudo-terminal in the agent's machine, beside the agent and without stopping a turn in progress; `cmd` names another program, and `access_token` carries the credential for a browser that cannot set a header on a WebSocket. `GET .../desktop` upgrades to a WebSocket carrying the screen of an agent created with `desktop` as RFB, the VNC protocol, which a browser client such as noVNC draws: `machine:read` watches it, and `machine:exec` also types and clicks into it.
+
+`POST .../view-token` (`machine:read`) mints a short-lived key for a browser the account does not control: it reads that one agent, its turns and their events, and nothing else. The body is optional: `ttlSeconds`, from 60 to 86400 and 3600 when left out, `desktop: true` to also watch the desktop, and `control: true` to also open the terminal and work the desktop, which needs `machine:exec` to mint. The token is in the `201` response and nowhere else, never outlives the key that minted it, and is revoked like any other key by the `id` it comes with. A stream or terminal opened with it closes within seconds of it expiring or being revoked.
 
 ### Usage and account
 
@@ -382,7 +391,7 @@ DELETE /v1/apikeys/{id}
 ```
 
 Each needs the `members:write` scope, which a signed-in owner or admin holds and a newly created key
-cannot carry: a key may hold only `machine:`, `volume:`, `usage:read` and `group:write` scopes. So
+cannot carry: a key may hold only `machine:`, `volume:`, `usage:read` and `group:write` scopes, besides the one-agent scopes of a view token from [Managed agents](#managed-agents). So
 keys are managed from the [console](/console), and a call with an API key gets a `403` naming the
 missing scope. The plaintext value of a newly created key is shown once.
 
