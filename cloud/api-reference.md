@@ -219,7 +219,7 @@ curl --fail -o data.csv "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/files/workspace
 
 An upload answers `204` and creates the parent directories. Any path in the machine's filesystem can be written, `/etc` included; the file gets mode `0644` and belongs to the user the image's workload runs as, unless `mode`, `uid` or `gid` in the query say otherwise. `/proc`, `/sys` and `/dev` are refused with `422`, and so are `/etc/resolv.conf` and `/etc/smolvm-host-trust`, which the node manages.
 
-Request bodies are capped: 1 MiB on the JSON API, 1 GiB on a file upload to `/v1/machines/{id}/files/...` that declares its `Content-Length` and 100 MiB on one that does not (100 MiB either way on a node whose engine is older than smolvm 1.31.0), and 10 MiB per request through the connect route. A larger body is refused.
+Request bodies are capped: 1 MiB on the JSON API, 1 GiB on a file upload to `/v1/machines/{id}/files/...` that declares its `Content-Length` and 100 MiB on one that does not (100 MiB either way on a node whose engine is older than smolvm 1.31.0), and 10 MiB per request through the connect route. A larger body is refused. An upload that sends nothing for 60 seconds is given up with `408`; nothing is written, so send it again.
 
 Upload targets follow the machine's filesystem layout. Write to `/workspace` or another path on the storage disk when the file must survive a stop and start; `/tmp` is empty after the machine restarts. An upload whose target resolves through a symlink into a memory-backed path succeeds, and the file is gone after a restart. See [Cloud Lifecycle, Storage, and Networking](/docs/cloud/lifecycle-storage-networking).
 
