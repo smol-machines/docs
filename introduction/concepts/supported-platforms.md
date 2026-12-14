@@ -28,7 +28,9 @@ WSL2 can use the Linux/KVM path on Windows 11 when nested virtualization and KVM
 
 Native Windows branches and checkpoints machines, with two differences from the other hosts: a
 live branch needs `--freeze-source`, and the incremental checkpoint store, `machine checkpoint
---store`, is refused. It still lacks Vulkan GPU acceleration. Packing works there too: `pack
+--store`, is refused. It still lacks Vulkan GPU acceleration, and memory is not elastic there: a running
+machine that is not branchable reserves its full memory against the commit limit, as [CPU and
+memory](/docs/introduction/concepts/persistent-state-volumes-resources#cpu-and-memory) describes. Packing works there too: `pack
 create` uses the two `.ext4` templates shipped beside `smolvm.exe`, so keep them in the same
 folder. From v1.38.0, `pack create -o app` there writes `app.exe` and `app.exe.smolmachine`, since
 cmd and PowerShell run only a stub that ends in `.exe`, and a stub finds its assets by its own file
