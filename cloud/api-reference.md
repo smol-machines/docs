@@ -227,7 +227,7 @@ Upload targets follow the machine's filesystem layout. Write to `/workspace` or 
 
 The Cloud API also provides endpoints for:
 
-- Running Python or JavaScript through `/code`
+- Running a snippet through `POST /v1/machines/{id}/code` with `language` set to `python`, `javascript`, `sh` or `bash` and the source in `code`; `bash` needs an image that has it, and any other language answers `400`
 - Machine events and logs
 - Per-machine usage and cached images
 - Sharing a machine through scoped share links
