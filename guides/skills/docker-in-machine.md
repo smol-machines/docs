@@ -26,8 +26,7 @@ stop and start.
 
 **On v1.28.0 and earlier, `init` runs once, so the bind mounts are gone on the second boot** and
 have to be re-applied on every start. `assets/docker-bind-mounts.smolfile` is that configuration,
-and `scripts/start-dockerd.sh` re-applies the mounts and starts the daemon, as the upstream
-example's "Start dockerd" recipe does. Reproduced on both hosts on v1.14.2, v1.18.2 and v1.22.2,
+and `scripts/start-dockerd.sh` re-applies the mounts and starts the daemon. Reproduced on both hosts on v1.14.2, v1.18.2 and v1.22.2,
 on macOS on v1.16.1, and with that file on v1.29.0:
 
 ```
@@ -54,8 +53,7 @@ scripts/preflight.sh
 `docker_in_machine=verified` on macOS and Linux, `unavailable` on Windows with the reason.
 
 **2. Create.** `assets/docker.smolfile`, for v1.28.1 and later, is `docker:dind` with the two disk
-volumes. On v1.28.0 and earlier pass `assets/docker-bind-mounts.smolfile`, the upstream example's
-configuration, shipped here because **the release tarball does not contain `examples/`**.
+volumes. On v1.28.0 and earlier pass `assets/docker-bind-mounts.smolfile`.
 
 ```bash
 scripts/create-docker-machine.sh              # name defaults to smolskill-docker
@@ -511,10 +509,9 @@ docker_socket = true
 # software inside the machine that needs the daemon.
 #
 # For v1.28.0 and earlier, which have no disk volumes; from v1.28.1 use
-# docker.smolfile. The bind mounts below are in `init`, as in the upstream
-# example, and `init` runs ONCE: they hold for the first boot only.
-# scripts/start-dockerd.sh, the example's "Start dockerd" recipe, re-applies
-# them on every start.
+# docker.smolfile. The bind mounts below are in `init`, and `init` runs ONCE:
+# they hold for the first boot only. scripts/start-dockerd.sh re-applies them on
+# every start.
 cpus = 2
 memory = 2048
 net = true
@@ -600,7 +597,7 @@ exit "$fail"
 # volumes, and this only waits for it. With assets/docker-bind-mounts.smolfile
 # nothing starts it, and `init` runs once, so on any start after the first
 # /var/lib/docker is back on the rootfs overlay: this re-applies the bind mounts
-# and starts dockerd, the upstream example's "Start dockerd" recipe.
+# and starts dockerd.
 
 set -uo pipefail
 
@@ -892,8 +889,7 @@ DOCKERD_DOWN
 ```
 
 **Mounts applied in `init` hold for the first boot only.** Re-apply them in the same command that
-starts `dockerd`, as the upstream example's "Start dockerd" recipe does and
-`scripts/start-dockerd.sh` does. After it ran, the same host reported `dockerd_up` and every check passed again.
+starts `dockerd`, as `scripts/start-dockerd.sh` does. After it ran, the same host reported `dockerd_up` and every check passed again.
 
 **Your images do survive**, because they are on `/storage`. After the restart and the re-mount,
 `docker images` still listed `alpine:latest`. So the failure mode is "dockerd will not start" or
@@ -919,8 +915,8 @@ device is the value that matters.
 ### Both bind mounts are needed, not just Docker's
 
 `/var/lib/containerd` holds the snapshotter's overlay state and fails the same way if it is left
-on the rootfs overlay. The upstream Smolfile mounts both and its own comments say container start
-fails without the second one, with containerd's overlay mount rejected as `invalid argument`.
+on the rootfs overlay. `assets/docker-bind-mounts.smolfile` mounts both; without the second,
+container start fails the same way, with containerd's overlay mount rejected as `invalid argument`.
 
 The `dockerd` start command in the docs site's guide (`guides/docker-in-a-machine.md` in
 `smol-machines/docs`, at v1.14.6) bind-mounts only `/storage/docker`; `/storage/containerd` is
@@ -944,12 +940,12 @@ before that it exited 0 and left a 20 GiB machine behind.
 The guide is `guides/docker-in-a-machine.md` in `smol-machines/docs`, published at
 smolmachines.com/docs.
 
-- Its `dockerd` command bind-mounts one path; the upstream Smolfile mounts two.
-- It runs `machine create ... -s examples/docker-in-vm/docker.smolfile` after a `git clone` of the
-  smolvm repo. **The release tarball does not contain `examples/`**, so this packet ships its own
-  `assets/docker.smolfile`.
+- Its `dockerd` command bind-mounts one path; this packet's
+  `assets/docker-bind-mounts.smolfile` mounts two.
+- It runs `machine create ... -s` with a Smolfile from a `git clone` of the smolvm repo, which
+  the repository no longer carries; this packet ships its own `assets/docker.smolfile`.
 - It says bind mounts "do not survive a stop and start, so reapply that mount before starting
-  `dockerd`", which was verified; its example applies them in `init`, which runs on the first start
+  `dockerd`", which was verified; its Smolfile applies them in `init`, which runs on the first start
   only.
 - `smolvm machine create --help` describes `--init` as "Run command on every VM start", at v1.14.6
   and at v1.22.2; from v1.23.7 it says once, on the machine's first start. The docs site's `introduction/concepts/smolfile.md` says under "When init runs"
