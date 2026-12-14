@@ -329,7 +329,7 @@ smolvm machine exec --name dev -- python3 /workspace/script.py
 smolvm machine cp dev:/workspace/result.json ./result.json
 ```
 
-A host directory is uploaded recursively, like `cp -r`: into an existing guest directory under its own name, or as the destination path itself, each file keeping its permission bits unless `--mode` is given. A download copies one file; a guest directory is refused.
+A host directory is uploaded recursively, like `cp -r`: into an existing guest directory under its own name, or as the destination path itself, each file keeping its permission bits unless `--mode` is given. A download copies one file; a guest directory is refused. One side must be a local path: from v1.41.1 two sides of the form `machine:/path` are refused with `cannot copy directly between two machines`, and a side with no machine name or no guest path, such as `:/x` or `dev:`, is read as a local path rather than a machine.
 
 `/workspace` persists across `exec` sessions and stop/start cycles. It is a directory on the machine's storage disk unless the machine was made with `--no-workspace`. For files larger than the copy limit, mount a directory with `--volume`.
 
