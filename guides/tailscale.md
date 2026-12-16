@@ -6,7 +6,7 @@ title: Use Tailscale in a smol machine
 
 Join a machine to your [Tailscale](https://tailscale.com) network (your tailnet) as a device of its own. The machine keeps its login across stop and start, its ports stay closed until you open them, and it leaves the tailnet cleanly.
 
-The steps were tested on macOS with smolvm v1.37.1, with Tailscale 1.86.2 on Alpine 3.22 and 1.104.7 on Debian trixie.
+The steps were tested on macOS with smolvm v1.41.3 and Tailscale 1.86.2 on Alpine 3.22. The Debian steps (Tailscale 1.104.7 on Debian trixie) and the note on branches and checkpoints were tested with smolvm v1.37.1.
 
 ## Before you start
 
