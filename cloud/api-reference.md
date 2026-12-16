@@ -347,6 +347,18 @@ Metering semantics to build billing on:
 
 When the prepaid balance runs out, running work continues for 48 hours, with an email at the start and before the end. Then running machines are stopped, and requests that start or create work are refused with `402` (`payment_required`, detail "balance exhausted"). Reads, stop and delete still work. A plan with a monthly budget, or the egress budget, refuses the same way when reached. `PATCH /v1/account` from a signed-in session, with `lowBalanceThresholdMicros`, sets the low-balance email (`0` turns it off), and auto-recharge, set from [billing](/console/billing), charges the card on file a chosen amount when the balance falls to a threshold.
 
+An account you sign up for yourself gets the same `402` on every request that creates or runs something, an API key included, until it has a card on file or has made a payment. Reads, stop, delete and billing still work:
+
+```text
+add a card at https://smolmachines.com/console/usage to run machines; it is not charged until your credit is used
+```
+
+Until its first payment an account may send 2 GB (2,000,000,000 bytes) of outbound data in a calendar month, counted from the first of the month in UTC. Past that, its running machines are stopped with their disks kept, and requests that start or create work are refused with `402`. The limit lifts with the account's first payment, or when the next month begins:
+
+```text
+this account has used the 2 GB of outbound data included each month before a first payment; add a card at https://smolmachines.com/console/usage to continue
+```
+
 The [cloud-usage](/docs/guides/skills/cloud-usage) skill packet reads these totals and reconciles one machine's bill against its uptime and the published rate.
 
 ### Machine metrics

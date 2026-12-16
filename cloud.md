@@ -8,9 +8,11 @@ Create a persistent cloud machine, run a command, and clean it up through the RE
 
 ## 1. Create an account and API key
 
-Sign in at [smolmachines.com/console](/console), open [API Keys](/console/keys), and create a key. Copy it when it is shown.
+Sign in at [smolmachines.com/console](/console), add a card in [billing](/console/billing), then open [API Keys](/console/keys) and create a key. Copy it when it is shown.
 
-A new account starts with no balance: add credit in [billing](/console/billing) to run machines. Your first payment also adds a one-time sign-up credit, at once, to an account whose email address is verified. Until that first payment an account on the free plan can run one machine of up to 2 vCPU and 5 GB; the payment lifts that to your plan's limits. A card on file does not: only a payment does. A card already on another account keeps the sign-up credit held. See [pricing](/pricing) for current limits and rates.
+An account you sign up for yourself needs a card on file before it creates or runs anything, an API key included, unless it has already made a payment. Until then those requests return `402`.
+
+A new account starts with no balance: add credit in [billing](/console/billing) to run machines. Your first payment also adds a one-time sign-up credit, at once, to an account whose email address is verified. Until that first payment an account on the free plan can run one machine of up to 2 vCPU and 5 GB, and send 2 GB of outbound data a month; the payment lifts both to your plan's limits. A card on file does not: only a payment does. A card already on another account keeps the sign-up credit held. See [pricing](/pricing) for current limits and rates.
 
 Export the key. The SDKs and `curl` examples read these two variables:
 

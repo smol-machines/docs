@@ -8,7 +8,7 @@ The cloud target uses the same `Machine` API as local and sends operations to sm
 
 ## Create an account and API key
 
-Create an account in the [smol cloud console](/console), then create a durable API key. Cloud API keys begin with `smk_`.
+Create an account in the [smol cloud console](/console), add a card in [billing](/console/billing), then create a durable API key. Cloud API keys begin with `smk_`.
 
 Set the key in the canonical SDK environment variable:
 
