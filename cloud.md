@@ -10,7 +10,7 @@ Create a persistent cloud machine, run a command, and clean it up through the RE
 
 Sign in at [smolmachines.com/console](/console), open [API Keys](/console/keys), and create a key. Copy it when it is shown.
 
-New accounts get a one-time sign-up credit, no card needed to start. An email-and-password sign-up holds it until the address is verified, and creates nothing until then unless credit is added or auto-recharge is turned on. Without a card an account can run up to 4 machines at once of up to 4 vCPU each. Adding a card in [billing](/console/billing) lifts that to your plan's limits once the account has paid or is a day old; with a prepaid card, or one already on another account, only once it has paid. If many accounts sign up from the same email domain or network on one day, later ones create nothing until they add credit or turn on auto-recharge, and receive the credit later, once a payment has settled. A card already on another account keeps a held credit held. See [pricing](/pricing) for current limits and rates.
+A new account starts with no balance: add credit in [billing](/console/billing) to run machines. Your first payment also adds a one-time sign-up credit, at once, to an account whose email address is verified. Until that first payment an account on the free plan can run one machine of up to 2 vCPU and 5 GB; the payment lifts that to your plan's limits. A card on file does not: only a payment does. A card already on another account keeps the sign-up credit held. See [pricing](/pricing) for current limits and rates.
 
 Export the key. The SDKs and `curl` examples read these two variables:
 

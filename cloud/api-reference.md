@@ -424,8 +424,9 @@ with `runningMachines` counted the way that limit counts them: starting,
 running or pausing machines across the organization tree, not stopped or
 frozen ones. The plan object beside them carries the plan's own
 `maxConcurrentMachines`, `maxCpus`, `maxMemoryMb` and `maxDiskGb`. On the free
-plan an account without a card is held to 4 vCPU per machine and 4 running
-machines, which `effectiveMaxCpus` and `effectiveMaxConcurrentMachines` show:
+plan an account that has made no payment yet is held to one running machine of
+2 vCPU and 5 GB, which `effectiveMaxConcurrentMachines`, `effectiveMaxCpus` and
+`effectiveMaxMemoryMb` show:
 
 ```bash
 curl -fsSL https://api.smolmachines.com/v1/account \
@@ -446,16 +447,13 @@ machine count quota exceeded: your Standard plan allows 20 machines; upgrade at 
 concurrency limit reached: your Standard plan allows 20 machines running at once; upgrade at https://smolmachines.com/pricing
 ```
 
-An account without a card on file runs up to 4 machines at once of up to
-4 vCPU each, and its refusals say so. Adding a card lifts both to the plan's
-limits once the account has paid or is a day old; with a prepaid card, or one
-already on another account, only once it has paid:
+An account on the free plan that has made no payment yet runs one machine of
+up to 2 vCPU and 5 GB, and its refusals say so. Its first payment lifts all
+three to the plan's limits at once; a card on file does not:
 
 ```text
-concurrency limit reached: an account without a card can run 4 machines at once; add a card at https://smolmachines.com/console/usage to run up to your plan's limit
-machine size exceeds what an account without a card can run, up to 4 vCPU, 16 GB memory and 50 GB disk per machine (requested 8 vCPU, 8 GB); add a card at https://smolmachines.com/console/usage to use your plan's full limit
-concurrency limit reached: a new account can run 4 machines at once until its first payment or its first day; add credit at https://smolmachines.com/console/usage to run up to your plan's limit now
-concurrency limit reached: an account whose card is prepaid or already on another account can run 4 machines at once until its first payment; add credit at https://smolmachines.com/console/usage to run up to your plan's limit
+concurrency limit reached: an account that has not made a payment yet can run 1 machine at once; add credit at https://smolmachines.com/console/usage to run up to your plan's limit
+machine size exceeds what an account that has not made a payment yet can run, up to 2 vCPU, 5 GB memory and 50 GB disk per machine (requested 4 vCPU, 8 GB); add credit at https://smolmachines.com/console/usage to use your plan's full limit
 ```
 
 A plan an account subscribed to itself runs the free plan's concurrent machines
