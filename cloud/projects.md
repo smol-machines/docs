@@ -44,7 +44,7 @@ The answer is `201` with the project:
 {"id": "proj-...", "name": "acme", "machineCount": 0, "createdAt": "..."}
 ```
 
-A name is 1 to 63 letters, digits, `-` and `_`, starts and ends with a letter or digit, and is unique in the account. A name already taken answers `409` with code `project_name_taken`. `none` is refused, because the machine list reads it as "no project", and so is a name shaped like a project id.
+A name is 1 to 63 letters, digits, `-` and `_`, starts and ends with a letter or digit, and is unique in the account. A name already taken answers `409` with code `project_name_taken`. A name outside those rules answers `400` with code `bad_request`. `none` is refused with `422` and code `unprocessable`, because the machine list reads it as "no project", and so is a name shaped like a project id.
 
 `GET /v1/projects` (`machine:read`) lists the projects the caller reaches, each with `machineCount`, its live machines. `PATCH /v1/projects/{id}` with `{"name": "..."}` renames one.
 
@@ -177,6 +177,7 @@ Both let one account run machines for others. Projects live inside one account: 
 
 | Status | Code | When |
 |---|---|---|
+| `400` | `bad_request` | A project name with other characters, starting or ending with `-` or `_`, or longer than 63 |
 | `403` | `forbidden` | The credential lacks the scope the `detail` names, such as `project:write` |
 | `403` | `limited_credential` | A limited credential asked for something of the account's, or a key that holds `project:write` was to be limited |
 | `404` | `project_not_found` | A create or move named a project that does not exist or is outside the caller's reach |
@@ -184,6 +185,7 @@ Both let one account run machines for others. Projects live inside one account: 
 | `409` | `project_name_taken` | Another project in the account has that name |
 | `409` | `conflict` | The project still holds live machines, or the machine moved meanwhile |
 | `409` | `project_gone` | The project a create or branch was landing in was deleted meanwhile |
+| `422` | `unprocessable` | A project named `none`, or a name shaped like a project id |
 | `422` | `project_required` | A credential limited to several projects created without naming one |
 
 ## Walkthrough: one key per customer
