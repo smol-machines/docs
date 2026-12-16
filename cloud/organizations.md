@@ -33,12 +33,12 @@ Only the person it belongs to can turn a converted account back, with `DELETE /v
 | Role | Can |
 |---|---|
 | `owner` | Everything an admin can, plus make other owners and delete the organization |
-| `admin` | Run machines, read usage, manage billing, invite and remove people, change roles, create API keys |
+| `admin` | Run machines, read usage, manage billing, invite and remove people, change roles, create API keys, manage [projects](/docs/cloud/projects) and limit people and keys to them |
 | `member` | Run machines, read usage and the member list |
 
 An organization keeps at least one owner: removing or demoting the last one is refused with `409` until someone else is promoted. Only an owner can make someone an owner.
 
-Owners and admins create the organization's API keys. Each key is for one member, named with `personId` when it is created, and holds no more than that member's role allows. A key carries only machine and volume scopes, `usage:read` and `group:write`, so reading the member list, inviting, changing roles, managing keys and billing are done signed in, never with a key. Removing a person revokes their keys on the organization and its sub-organizations; the machines they started keep running.
+Owners and admins create the organization's API keys. Each key is for one member, named with `personId` when it is created, and holds no more than that member's role allows. A key carries only machine and volume scopes, `usage:read`, `group:write` and `project:write`, so reading the member list, inviting, changing roles, managing keys and billing are done signed in, never with a key. Removing a person revokes their keys on the organization and its sub-organizations; the machines they started keep running.
 
 ## Invite people
 
@@ -54,6 +54,7 @@ Content-Type: application/json
 - An invitation stands for seven days, and an address holds one pending invitation per organization. Resend one with `POST /v1/org/invitations/:id/resend`, or withdraw it with `DELETE /v1/org/invitations/:id`.
 - The invited person signs in with an email address they have verified that matches the invited address, then accepts. An expired invitation answers `410`.
 - `PATCH /v1/org/members/:id/role` changes a role, and `DELETE /v1/org/members/:id` removes a person.
+- `PUT /v1/org/members/:id/reach` limits a `member` or `downstream` person to some projects, as [Projects and Limited Access](/docs/cloud/projects#limit-a-person-to-projects) describes.
 
 `GET /v1/org/memberships` lists the organizations you belong to, and `GET /v1/org/invitations/mine` lists the invitations waiting for your verified address.
 
@@ -95,7 +96,7 @@ The parent's owners and admins act in a sub-organization as its provider. Its ow
 
 | Role | Can |
 |---|---|
-| provider | Create machines; start, stop, resize and delete them; change their network, published ports, environment and credential bindings; store, list and delete credentials, whose values it cannot read back; create and delete volumes; read usage and the activity log. Signed in, also read the member list, invite and remove people, change roles, and create and revoke keys |
+| provider | Create machines; start, stop, resize and delete them; change their network, published ports, environment and credential bindings; store, list and delete credentials, whose values it cannot read back; create and delete volumes; manage projects; read usage and the activity log. Signed in, also read the member list, invite and remove people, change roles, and create and revoke keys |
 | `admin` | Run machines and change them after create, store and bind credentials, read usage, invite and remove people, change roles, create and revoke keys |
 | `member` | Run machines and change them after create, store and bind credentials, read usage and the member list |
 | `downstream` | Work inside the machines (exec, files, logs and connecting to their ports), export them, capture and restore their checkpoints, read them and, signed in, the member list. It creates a machine only by restoring a checkpoint, and starts one only by working inside it while it is stopped. Not stop or delete machines, change their network or ports, or read usage |
@@ -114,7 +115,7 @@ A provider or the sub-organization's `admin` creates its keys, signed in, from [
 
 | `personId` | The key | Holds at most |
 |---|---|---|
-| Your own id, as a provider | A provider key, for your own software. It stops working once you are no longer an owner or admin of the parent and hold no role on the sub-organization | `machine:create`, `machine:read`, `machine:delete`, `volume:create`, `volume:read`, `volume:delete`, `usage:read` |
+| Your own id, as a provider | A provider key, for your own software. It stops working once you are no longer an owner or admin of the parent and hold no role on the sub-organization | `machine:create`, `machine:read`, `machine:delete`, `volume:create`, `volume:read`, `volume:delete`, `usage:read`, `project:write` |
 | A person on its roster | That person's key, which follows their role | What their role holds, within the scopes a key carries |
 | The sub-organization's own id | Its customer's key, for someone who never signs in | `machine:read`, `machine:exec`, `machine:files` |
 
