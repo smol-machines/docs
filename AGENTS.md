@@ -115,6 +115,7 @@ page.
 | `cloud/api-reference.md` | REST API |
 | `cloud/registry.md` | Official and custom registries: publish, discover, pull |
 | `cloud/organizations.md` | Shared accounts, roles, invitations and sub-organizations |
+| `cloud/projects.md` | Projects, keys and people limited to them, and one key per customer |
 | `cloud/lifecycle-storage-networking.md` | How cloud machines start, persist, and are reached |
 | `cloud/examples.md` | Worked examples against the hosted platform |
 

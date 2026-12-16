@@ -58,6 +58,8 @@ When `resources` is omitted, a machine currently defaults to 4 vCPUs and 8192 MB
 
 Machine and session responses list `env` with every value replaced by `[REDACTED]`. Values reach the machine but are never read back, so do not copy a response's `env` into a new create.
 
+`project` names the [project](/docs/cloud/projects) the machine lands in, by name or id. Every machine in an answer carries `project` as `{"id", "name"}`, or `null` for a machine in no project, and `GET /v1/machines?project=<project id>` lists one project's machines (`project=none` those in none).
+
 `nestedVirt: true` exposes the host's virtualization extensions so the guest can run its own hypervisor. It is included with the Startup and Enterprise plans; on any other plan the create is refused with `422` `nested_virt_unavailable`, naming the plan. It is also refused with the same code when no node offers it.
 
 ### Commands and sessions
@@ -392,6 +394,20 @@ Setting or removing the destination needs the `billing:write` scope, which no AP
 
 Each running machine is one OTLP resource with `service.name` `smol-machine`, `service.namespace` and `smol.account` set to the account, `service.instance.id`, and its id, name, node, the machine it was branched from and each of its labels as `smol.machine.label.<key>`. Its metrics, under the scope `smolmachines.cloud`, are CPU time and CPU limit, host memory (`smol.machine.memory.pss` and `.rss`), disk used and disk size, bytes sent out, open connections, and the guest's CPU, memory and IO pressure stalls. A reading a node does not report is left out rather than sent as zero, and an account with no running machine still gets an empty export each interval. Each node that hosts one of the account's machines is a resource of its own, `service.name` `smol-node`, carrying the host's CPU pressure as `smol.node.cpu.pressure`.
 
+### Projects
+
+A project groups an account's machines, and a key or person limited to projects reaches only the machines in them:
+
+```text
+GET    /v1/projects
+POST   /v1/projects
+PATCH  /v1/projects/{id}
+DELETE /v1/projects/{id}
+PATCH  /v1/machines/{id}/project
+```
+
+Listing needs `machine:read`; creating, renaming and deleting a project and moving a machine need `project:write`. [Projects and Limited Access](/docs/cloud/projects) describes them, how to limit a key, and what a limited key is refused.
+
 ### API keys
 
 Keys are listed, created and revoked through these routes:
@@ -400,12 +416,13 @@ Keys are listed, created and revoked through these routes:
 GET    /v1/apikeys
 POST   /v1/apikeys
 DELETE /v1/apikeys/{id}
+PUT    /v1/apikeys/{id}/reach
 ```
 
 Each needs the `members:write` scope, which a signed-in owner or admin holds and a newly created key
-cannot carry: a key may hold only `machine:`, `volume:`, `usage:read` and `group:write` scopes, besides the one-agent scopes of a view token from [Managed agents](#managed-agents). So
+cannot carry: a key may hold only `machine:`, `volume:`, `usage:read`, `group:write` and `project:write` scopes, besides the one-agent scopes of a view token from [Managed agents](#managed-agents). So
 keys are managed from the [console](/console), and a call with an API key gets a `403` naming the
-missing scope. The plaintext value of a newly created key is shown once.
+missing scope. The plaintext value of a newly created key is shown once. `reach` in the create body, or `PUT /v1/apikeys/{id}/reach` from a signed-in session, limits a key to projects, as [Limit a key to projects](/docs/cloud/projects#limit-a-key-to-projects) describes.
 
 Shared accounts, their members and invitations, and sub-organizations have routes under `/v1/org`, described on [Organizations](/docs/cloud/organizations).
 
