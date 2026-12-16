@@ -165,6 +165,7 @@ page.
 | `integrations/traceroot.md` | traceroot's AI agent with its `smol` sandbox provider, on smol cloud or the local engine |
 | `integrations/notte.md` | A browser agent in a local machine with Notte as its browser, the Notte key bound as a credential and egress limited to the hosts it needs |
 | `integrations/agentid.md` | Agents signing in to smol cloud with AgentID, AgentMail's sign-in for agents |
+| `integrations/crush.md` | Charm's Crush with `--yolo` in a local machine, the OpenAI key bound as a credential and egress limited to `api.openai.com` |
 
 ## Searching
 
