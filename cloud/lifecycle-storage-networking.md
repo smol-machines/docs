@@ -90,6 +90,22 @@ Nothing changes `source`, `command`, `workdir`, `autoStopSeconds`, `idleAction`,
 
 The machine filesystem persists across exec and stop/start. It is appropriate for packages, caches, checked-out repositories, and other state tied to one machine.
 
+### Keep data when replacing a machine
+
+In the console, **Storage → Filesystems** lets you browse a portable file tree.
+Choose **Storage → Volumes** for a persistent disk attached to one cloud machine
+at a time. Each option appears only for accounts with access.
+
+1. Select **Create volume**, enter a name and capacity, and select **Create**.
+2. Select **Start machine** on the available volume.
+3. Choose **One directory** to keep files under `/workspace`, or **Entire machine disk**
+   to keep the machine's disk, including installed tools. Start the machine.
+
+Deleting the machine keeps the volume. Save anything outside the volume before
+deleting the machine. Once the volume is available, select **Start machine** again
+to use it on a replacement. The volume stores disk data. Use a checkpoint to
+resume running processes.
+
 ### Paths that do not persist
 
 Some guest paths do not survive a restart. They keep their contents across exec calls while the machine runs, and are empty again after a stop and start, including a stop triggered by `autoStopSeconds`.

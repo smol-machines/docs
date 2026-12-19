@@ -178,11 +178,7 @@ Each child comes back already `started`, with `parentMachineId` set to the sourc
   exercised at all.
 - **Published ports, ingress and egress scoping.** Deliberately out of scope, and the machine
   record's networking fields carry a defect that is not routed around here.
-- **`mounts`.** Cloud volumes are not a supported part of the API, and the `/v1/volumes` routes
-  this pass used now answer `404`. A create whose `mounts` names a volume the account does not have
-  is refused with `400` and `volume '<name>' not found`, and makes no machine. What this pass
-  measured for a volume another machine holds, a start answering `409` with `volume '<name>' is
-  attached`, was not re-run on the current volume routes.
+- **`mounts`.** For accounts with access, use [Volumes](/docs/cloud/api-reference#storage). A missing volume returns `400` at creation. An attached volume prevents a second machine from starting with it.
 - **The automatic cleanup fields** `autoStopSeconds`, `ttlSeconds` and `ephemeral`. They are in
   the create schema and were not exercised in this pass.
 - **The CLI half of the lifecycle.** Everything above was driven over HTTP. `smol cloud ls` is

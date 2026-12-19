@@ -225,6 +225,23 @@ Request bodies are capped: 1 MiB on the JSON API, 1 GiB on a file upload to `/v1
 
 Upload targets follow the machine's filesystem layout. Write to `/workspace` or another path on the storage disk when the file must survive a stop and start; `/tmp` is empty after the machine restarts. An upload whose target resolves through a symlink into a memory-backed path succeeds, and the file is gone after a restart. See [Cloud Lifecycle, Storage, and Networking](/docs/cloud/lifecycle-storage-networking).
 
+### Storage
+
+| Resource | List and create | Use |
+|---|---|---|
+| Filesystems | `GET` or `POST /v1/volumes/filesystem` | Portable files mounted with `smol fs` |
+| Volumes | `GET` or `POST /v1/volumes/block` | Persistent storage for a cloud machine |
+
+For accounts where `GET /v1/me` returns `machineVolumes: true`, create a volume
+with `{"name":"work","sizeGb":20,"backend":"mighty"}`. Specify the backend
+explicitly. Omitting both `backend` and `durable` selects node-local storage.
+
+Include `"mounts":[{"volume":"work","mountPath":"/workspace"}]` in the machine
+create request. Use `/` as the mount path for the entire machine disk.
+A second machine cannot start with an attached volume. Wait for status
+`available` before reuse. To delete the volume permanently, send
+`DELETE /v1/volumes/block/{id}` with its ID from the list.
+
 ### Operational endpoints
 
 The Cloud API also provides endpoints for:
