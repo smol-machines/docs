@@ -229,8 +229,8 @@ Upload targets follow the machine's filesystem layout. Write to `/workspace` or 
 
 | Resource | List and create | Use |
 |---|---|---|
-| Filesystems | `GET` or `POST /v1/volumes/filesystem` | Portable files mounted with `smol fs` |
-| Volumes | `GET` or `POST /v1/volumes/block` | Persistent storage for a cloud machine |
+| Filesystems | `GET` or `POST /v1/filesystems` | Portable files mounted with `smol fs` |
+| Volumes | `GET` or `POST /v1/volumes` | Persistent storage for a cloud machine |
 
 For accounts where `GET /v1/me` returns `machineVolumes: true`, create a volume
 with `{"name":"work","sizeGb":20,"backend":"mighty"}`. Specify the backend
@@ -240,7 +240,7 @@ Include `"mounts":[{"volume":"work","mountPath":"/workspace"}]` in the machine
 create request. Use `/` as the mount path for the entire machine disk.
 A second machine cannot start with an attached volume. Wait for status
 `available` before reuse. To delete the volume permanently, send
-`DELETE /v1/volumes/block/{id}` with its ID from the list.
+`DELETE /v1/volumes/{id}` with its ID from the list.
 
 ### Operational endpoints
 
