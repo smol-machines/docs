@@ -138,8 +138,9 @@ smolvm machine monitor --name web --health-cmd 'wget -q -O /dev/null http://127.
 
 `--health-cmd` runs inside the machine through `sh -c`. `--interval` and `--health-timeout` default
 to the Smolfile's `[health]` values, else 5 seconds each, and `--health-retries`, the failures that
-trigger a restart, to the Smolfile's, else 3. `--restart` takes `never`, `always`, `on-failure` or
-`unless-stopped` and overrides the Smolfile's `[restart]` policy.
+trigger a restart, to the Smolfile's, else 3. From v1.41.4 each must be at least 1, whether it comes from the flag or the
+Smolfile. `--restart` takes `never`, `always`, `on-failure` or `unless-stopped` and overrides the Smolfile's `[restart]`
+policy.
 
 ### List machines for a script
 

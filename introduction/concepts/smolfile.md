@@ -279,6 +279,8 @@ retries = 3
 startup_grace = "20s"
 ```
 
+A duration here, and in `max_backoff` below, is a string of whole seconds, minutes or hours: `"30s"`, `"5m"`, `"2h"`, or `"30"` for seconds. From v1.41.4 any other value is refused by name when the machine is created; earlier releases ignored it and used the default.
+
 ## Restart policy
 
 `[restart]` controls restart behavior for managed workloads.
