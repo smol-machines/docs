@@ -6,7 +6,7 @@ title: Crush by Charm
 
 Run Crush with `--yolo` in a smol machine on your own computer, with your OpenAI key kept on the host and the machine reaching only `api.openai.com`.
 
-- **Release:** a [Crush release](https://github.com/charmbracelet/crush/releases) for Linux, downloaded on the host and copied into the machine. This page uses Crush 1.0.0
+- **Release:** a [Crush release](https://github.com/charmbracelet/crush/releases) for Linux, downloaded on the host and copied into the machine. This page uses Crush 1.1.0
 - **Code:** the recipe on this page, a Smolfile and the commands around it, written and maintained by smol machines. There is no repository
 - **Runs on:** the local engine, through the `smolvm` CLI
 - **Issues:** Crush on [Crush issues](https://github.com/charmbracelet/crush/issues), the machines on [smolvm issues](https://github.com/smol-machines/smolvm/issues)
@@ -24,7 +24,7 @@ Run Crush with `--yolo` in a smol machine on your own computer, with your OpenAI
 - `smolvm`, installed with `curl -sSL https://smolmachines.com/install.sh | bash`. See [Supported platforms](/docs/introduction/concepts/supported-platforms).
 - An OpenAI API key in `OPENAI_API_KEY` on your computer.
 
-This page was run on macOS on Apple Silicon with smolvm 1.41.2 and Crush 1.0.0. It was not run on an x86_64 Linux host, or with a provider other than OpenAI.
+This page was run on macOS on Apple Silicon with smolvm 1.44.0 and Crush 1.1.0. It was not run on an x86_64 Linux host, or with a provider other than OpenAI.
 
 ## Set up
 
@@ -58,7 +58,7 @@ allowed_hosts = ["api.openai.com"]
 Download Crush on the host and check it against the release's checksums. The machine is `arm64` on Apple Silicon and other ARM hosts, `x86_64` on x86_64 Linux.
 
 ```bash
-V=1.0.0 ARCH=arm64 DL=$(mktemp -d)
+V=1.1.0 ARCH=arm64 DL=$(mktemp -d)
 URL=https://github.com/charmbracelet/crush/releases/download/v$V
 curl -fsSL --output-dir "$DL" -O "$URL/crush_${V}_Linux_$ARCH.tar.gz" -O "$URL/checksums.txt"
 (cd "$DL" && grep " crush_${V}_Linux_$ARCH.tar.gz\$" checksums.txt | shasum -a 256 -c -)
@@ -95,7 +95,7 @@ Isolated:
 Not isolated:
 
 - Your project. `/workspace` is mounted read and write, so Crush can change or delete anything in it, and it writes its sessions to `.crush/` there. Commit first, or copy the project in with `smolvm machine cp` instead of mounting it.
-- The provider. Crush can send anything it reads to `api.openai.com`, and use the key there for anything the key allows. A project key with a spend limit bounds that.
+- The provider. Crush can send anything it reads to `api.openai.com`, and use the key there for anything the key allows. A project key with a spend limit bounds that. From Crush 1.1.0, secrets it recognizes in what it reads, such as an API key in a `.env` file, are replaced with `[REDACTED:...]` before they are sent.
 
 Package mirrors are outside the allowlist, so `apk add` finds no packages. Add the hosts you need to `allow_hosts`, and each is another place data can go. For another provider, change the binding's name, variable and host and the `allow_hosts` entry to that provider's. Crush's docs list the variable each provider reads.
 

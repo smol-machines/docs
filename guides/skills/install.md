@@ -55,7 +55,9 @@ recorded run:
 curl -sSL https://smolmachines.com/install.sh | bash -s -- --version 1.23.0   # a recorded run
 ```
 
-On macOS two `warning:` lines about notarization appear on every install and are not a problem.
+On macOS the installer prints `warning:` lines about notarization when it cannot confirm that Apple
+notarized the binary: on every install of a release before v1.41.3, and for a later release only
+when the check cannot reach Apple. They are not a problem.
 On Linux `info: KVM access verified` appears only when your user can already open `/dev/kvm`.
 
 To install without touching an existing one, point `HOME` at a scratch directory: every path
@@ -63,8 +65,10 @@ smolvm uses moves with it on macOS, and on Linux once `XDG_DATA_HOME` and `XDG_C
 unset, since both outrank `HOME` there. Keep that directory shallow on macOS if you use a named
 network (`--network`) or a release before v1.35.4. On Windows `HOME` does not move smolvm's state.
 `SMOLVM_DATA_DIR=<root>` moved it to `<root>\AppData\Local\smolvm` from v1.38.2 to v1.39.0, the
-releases that ran it there, and `--state-dir <root>` did the same on v1.38.3 and v1.39.0. Otherwise it
-stays in `%LOCALAPPDATA%\smolvm`. See `references/layout.md`.
+releases that ran it there, and `--state-dir <root>` did the same on v1.38.3 and v1.39.0. From
+v1.41.2 `--state-dir <root>` or `SMOLVM_DATA_DIR=<root>` keeps it in `<root>\smolvm`, or in
+`<root>\AppData\Local\smolvm` when an earlier release left it there. Otherwise it stays in
+`%LOCALAPPDATA%\smolvm`. See `references/layout.md`.
 
 Windows does not use this installer. See `references/windows.md`.
 

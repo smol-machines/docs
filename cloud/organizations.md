@@ -70,7 +70,7 @@ Billing email goes to the organization's own address, or, when it has none, to i
 
 ## Delete an organization
 
-`DELETE /v1/org` is owner only. For an organization opened with `POST /v1/org`, it is refused with `409` while the organization still has machines, volumes, pools, checkpoints, snapshots, cache disks or groups, holds credit, owes for the current period, has sub-organizations, or its sub-organizations have billing pending for this period. The refusal names what to remove first.
+`DELETE /v1/org` is owner only. For an organization opened with `POST /v1/org`, it is refused with `409` while the organization still has machines, volumes, pools, checkpoints, cache disks or groups, holds credit, owes for the current period, has sub-organizations, or its sub-organizations have billing pending for this period. The refusal names what to remove first.
 
 ## Sub-organizations
 
@@ -103,7 +103,7 @@ The parent's owners and admins act in a sub-organization as its provider. Its ow
 
 So making a machine public, and a create that binds a stored credential or mounts a volume, take an `admin` or `member` of the sub-organization, signed in or with a key created for them.
 
-The provider does not reach inside the machines. Exec, files, connecting to a port, machine and group logs, jobs and sessions, export, checkpoint capture and restore, snapshots, rollback, a create that binds a stored credential, mounts a volume, has a cache disk or is public, a branch of a machine that is public, mounts a volume, has a cache disk or was restored from a checkpoint, publishing a cache disk, listing or pulling a machine's images, an agent created with a credential, reading, rewinding or branching an agent, leases, making a machine public, port links, share links, images from the sub-organization's own registry namespace, registry pull credentials and custom domains are refused to it with `403`.
+The provider does not reach inside the machines. Exec, files, connecting to a port, machine and group logs, jobs and sessions, export, checkpoint capture and restore, rollback, a create that binds a stored credential, mounts a volume, has a cache disk or is public, a branch of a machine that is public, mounts a volume, has a cache disk or was restored from a checkpoint, publishing a cache disk, listing or pulling a machine's images, an agent created with a credential, reading, rewinding or branching an agent, leases, making a machine public, port links, share links, images from the sub-organization's own registry namespace, registry pull credentials and custom domains are refused to it with `403`.
 
 A provider can still give the machines a key they use and never read. It stores the credential in the sub-organization with `PUT /v1/credentials/{name}`, signed in with the `Smol-Tenant` header set to the sub-organization's id or with a provider key created there, creates the machine without credentials, and binds the credential with `PUT /v1/machines/{id}/credentials` before the machine's first start, as [Credentials the machine never holds](/docs/cloud/lifecycle-storage-networking#credentials-the-machine-never-holds) describes. The value is never returned, to the provider or to anyone else, and the machine sees at most a placeholder, so the sub-organization's people can use the key at the credential's hosts but cannot read it. A new value stored under the same name reaches the running machines bound to it as that section describes. Each of these writes is recorded in the sub-organization's activity log, `GET /v1/audit`.
 
