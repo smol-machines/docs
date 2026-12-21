@@ -79,6 +79,7 @@ In a [sub-organization](/docs/cloud/organizations#who-does-what-in-a-sub-organiz
 | Credential values | `PUT /v1/credentials/{name}`, [below](#credentials-the-machine-never-holds) | `updateCredentialValues()` in Node, `update_credential_values()` in Python and Rust, `UpdateCredentialValues` in Go; a `value` passed on create or to `setCredentials()` is stored the same way | Running machines that bind it: from their next request |
 | Credential bindings | `PUT /v1/machines/{id}/credentials` | `setCredentials()` in Node, `set_credentials()` in Python and Rust, `SetCredentials` in Go, which replace the whole set | Only while the machine has no copy on a node and nothing to restore; otherwise `409` |
 | Public ingress | `POST` and `DELETE /v1/machines/{id}/public` | None | At once; needs a published port and a name of lowercase letters, digits and hyphens, else `422` |
+| Share link | `POST` and `DELETE /v1/machines/{id}/share` | `share()` and `unshare()` in Node, Python and Rust, `Share` and `Unshare` in Go; `smol cloud share` and `smol cloud unshare` | At once; the same needs as public ingress. A new `POST` replaces the link |
 | Idle clock | `POST /v1/machines/{id}/keepalive` | None | Started machines only |
 
 `PUT /v1/machines/{id}/env` takes the machine's whole environment, `{"env": {"NAME": "value"}}`, and replaces the one it had; `{"env": {}}` removes every variable. It answers with the machine, its values redacted.

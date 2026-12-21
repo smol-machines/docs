@@ -234,7 +234,6 @@ The Cloud API also provides endpoints for:
 - Running a snippet through `POST /v1/machines/{id}/code` with `language` set to `python`, `javascript`, `sh` or `bash` and the source in `code`; `bash` needs an image that has it, and any other language answers `400`
 - Machine events and logs
 - Per-machine usage and cached images
-- Sharing a machine through scoped share links
 - Branching a branchable machine, `POST /v1/machines/{id}/branches`, below
 - Exporting a machine to a `.smolmachine` artifact
 - Resizing a machine's vCPUs, memory or disk, `POST /v1/machines/{id}/resize` with any of `cpus`, `memoryMb` and `diskGb`: in place on a started machine, and at the next start or resume on a stopped or paused one. Memory and disk only grow; any other state answers `409`
@@ -246,6 +245,7 @@ The Cloud API also provides endpoints for:
 - Replacing a machine's environment, `PUT /v1/machines/{id}/env` with `{"env": {"NAME": "value"}}`: commands started after the call get it at once, and the workload at its next start
 - Replacing a machine's credential bindings before its first start, `PUT /v1/machines/{id}/credentials`
 - Opening a machine's published app to anyone without a login, and closing it again, `POST` and `DELETE /v1/machines/{id}/public`
+- Making or revoking a share link, which opens the published app without a login to whoever has the link, `POST` and `DELETE /v1/machines/{id}/share`
 - Getting or revoking login-free port links, one URL per published port, `POST` and `DELETE /v1/machines/{id}/port-links`
 - Listing every checkpoint the account owns, `GET /v1/checkpoints`, and uploading a `.smolcheckpoint` file captured outside the cloud with `POST /v1/checkpoints` and then `POST /v1/checkpoints/{id}/complete`
 - Rolling a machine back in place to its newest or a named checkpoint, keeping its id and name, `POST /v1/machines/{id}/rollback`
