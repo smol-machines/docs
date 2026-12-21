@@ -64,7 +64,7 @@ smol machine exec --name dev -- uname -a
 smol machine rm --name dev --yes
 ```
 
-`smol machine move --name NAME` moves a running local machine to smol cloud, processes and memory included. It does not move every machine yet; [Move a local machine to the cloud](/docs/cloud/lifecycle-storage-networking#move-a-local-machine-to-the-cloud) lists which.
+`smol machine move --name NAME` moves a running local machine to smol cloud, processes and memory included. [Move a local machine to the cloud](/docs/cloud/lifecycle-storage-networking#move-a-local-machine-to-the-cloud) lists its limits.
 
 `smol machine ssh --name NAME` opens SSH to a local machine, starting it first when it is stopped, and `smol machine ssh --name NAME -- COMMAND` runs one command; SSH joins the words of `COMMAND` into one line, as `ssh` does. `smol machine ssh-config --name NAME` prints the host name and the path of a generated SSH config as JSON, `{"host": ..., "config": ...}`, for an editor or `ssh -F`; [Connect over SSH](/docs/local/machine-lifecycle-cli-reference#connect-over-ssh) shows that config at work.
 
