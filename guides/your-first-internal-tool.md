@@ -83,8 +83,10 @@ confidential:
   answer.
 - **It doesn't have to leave the building.** The same app, unchanged, runs on
   a machine in your office with `smolvm`. A published port listens only on that
-  machine's loopback, so put your own authenticated proxy in front of it to serve
-  the LAN. For regulated data, the right deployment is often the one that never
+  machine's loopback, and it has no login of its own: to serve the LAN, put your
+  own authenticated proxy in front of it.
+  [Naming a LAN address](/docs/local/machine-lifecycle-cli-reference#publish-a-port-or-a-range-of-ports)
+  on the port instead opens it to the whole network with no login. For regulated data, the right deployment is often the one that never
   gets a public address at all. Talk to your IT team about which tools belong where.
 
 ## Where to go next

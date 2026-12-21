@@ -87,7 +87,7 @@ to the host is the rare case: it takes a bug in device emulation, and a machine 
 kernel behind a small virtio device surface rather than an emulated PC.
 
 What actually exposes a host is what you shared on purpose. A host mount is the guest's write
-access to that directory. A published port listens on the host's loopback unless the node widens it with `SMOLVM_PUBLISH_ADDR`, and then it is reachable from wherever that address is. An
+access to that directory. A published port listens on the host's loopback unless [the port names another address](/docs/local/machine-lifecycle-cli-reference#publish-a-port-or-a-range-of-ports) or the host sets `SMOLVM_PUBLISH_ADDR`, and then it is reachable from wherever that address is. An
 allow list one entry wider than you meant is egress you did not intend. And the code running
 inside the machine is code you chose to run. Every one of those is off by default, so the
 exposure a machine has is the exposure you gave it. One reach is on by default: a local machine on
