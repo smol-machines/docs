@@ -351,6 +351,8 @@ Metering semantics to build billing on:
 
 When the prepaid balance runs out, running work continues for 48 hours, with an email at the start and before the end. Then running machines are stopped, and requests that start or create work are refused with `402` (`payment_required`, detail "balance exhausted"). Reads, stop and delete still work. A plan with a monthly budget, or the egress budget, refuses the same way when reached. `PATCH /v1/account` from a signed-in session, with `lowBalanceThresholdMicros`, sets the low-balance email (`0` turns it off), and auto-recharge, set from [billing](/console/billing), charges the card on file a chosen amount when the balance falls to a threshold.
 
+`DELETE /v1/billing/card` (`billing:write`, which no API key carries, so only a signed-in session can call it) takes the card off the account and turns auto-recharge off. It answers `409` while the card pays for a plan, or while an account that has not made a payment has machines running. `DELETE /v1/account` closes your own account for good: it takes the card off, stops the account's API keys and erases your email, name and sign-in. It needs a signed-in session, not an API key, and answers `409`, naming what is left, while the account holds machines, checkpoints or other resources, a plan subscription, an organization you own, or credit you paid for.
+
 An account you sign up for yourself gets the same `402` on every request that creates or runs something, an API key included, until it has a card on file or has made a payment. Reads, stop, delete and billing still work:
 
 ```text
