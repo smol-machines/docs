@@ -4,7 +4,7 @@ title: MCP Server
 
 # MCP Server
 
-`smolmachines-mcp` is an MCP server that gives an agent tools to create machines, run commands in them, branch and checkpoint them, move files in and out, and change a machine's credentials, network and ports. This page lists every tool in `smolmachines-mcp` 1.37.3, with its parameters, what it returns and the limits it enforces.
+`smolmachines-mcp` is an MCP server that gives an agent tools to create machines, run commands in them, branch and checkpoint them, move files in and out, and change a machine's credentials, network and ports. This page lists every tool in `smolmachines-mcp` 1.43.0, with its parameters, what it returns and the limits it enforces.
 
 ## Run the server
 
