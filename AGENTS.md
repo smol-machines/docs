@@ -116,6 +116,8 @@ page.
 | `cloud/registry.md` | Official and custom registries: publish, discover, pull |
 | `cloud/organizations.md` | Shared accounts, roles, invitations and sub-organizations |
 | `cloud/projects.md` | Projects, keys and people limited to them, and one key per customer |
+| `cloud/managed-agents.md` | Managed agents: publish a version, run a session per user, keys, serving end users, limits |
+| `cloud/managed-agents-behavior.md` | What the platform does to agent sessions by itself, its switches, every status and reason, and what happens when you act on a session's machine |
 | `cloud/lifecycle-storage-networking.md` | How cloud machines start, persist, and are reached |
 | `cloud/examples.md` | Worked examples against the hosted platform |
 
