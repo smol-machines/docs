@@ -167,7 +167,7 @@ curl --fail-with-body -X DELETE "$SMOL_CLOUD_URL/v1/projects/$PROJECT_ID" \
   -H "Authorization: Bearer $SMOL_CLOUD_TOKEN"
 ```
 
-An empty project is deleted with `204`. One that still holds live machines answers `409`, `this project still holds live machines; move or delete them first`. Its checkpoints and agent sessions move under the account, and the project leaves every reach that named it, so a key limited to that project alone reaches no project afterwards. Revoke or limit such keys again.
+An empty project is deleted with `204`. One that still holds live machines or [agent series](/docs/cloud/managed-agents) answers `409`, `this project still holds live machines or agent series; move or delete them first`. A machine can move to another project; a series stays in its own, so delete it. When the project goes, its checkpoints and agent sessions move under the account, and it leaves every reach that named it, so a key limited to that project alone reaches no project afterwards. Revoke or limit such keys again.
 
 ## Projects or sub-organizations
 
@@ -183,7 +183,7 @@ Both let one account run machines for others. Projects live inside one account: 
 | `404` | `project_not_found` | A create or move named a project that does not exist or is outside the caller's reach |
 | `404` | `not_found` | The machine or project id is outside the caller's reach, or does not exist |
 | `409` | `project_name_taken` | Another project in the account has that name |
-| `409` | `conflict` | The project still holds live machines, or the machine moved meanwhile |
+| `409` | `conflict` | The project still holds live machines or agent series, or the machine moved meanwhile |
 | `409` | `project_gone` | The project a create or branch was landing in was deleted meanwhile |
 | `422` | `unprocessable` | A project named `none`, or a name shaped like a project id |
 | `422` | `project_required` | A credential limited to several projects created without naming one |

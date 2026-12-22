@@ -315,7 +315,25 @@ GET    /v1/groups/{name}/logs
 
 ### Managed agents
 
-A managed agent is a coding agent that smol cloud runs in a machine of its own. You send it turns, read what it did, and rewind or branch it to the state after any turn:
+A managed agent is a coding agent that smol cloud runs in a machine of its own. [Managed Agents](/docs/cloud/managed-agents) is the guide, and [How Managed Agents Behave](/docs/cloud/managed-agents-behavior) lists the states, the reasons and what smol cloud does by itself. They come with every plan above Standard. On Standard, creating, publishing or sending a turn answers `402`.
+
+A series is one named agent whose versions are built once and started many times:
+
+```text
+GET    /v1/agent-series
+POST   /v1/agent-series
+GET    /v1/agent-series/{name}
+PATCH  /v1/agent-series/{name}
+DELETE /v1/agent-series/{name}
+GET    /v1/agent-series/{name}/versions
+POST   /v1/agent-series/{name}/versions
+GET    /v1/agent-series/{name}/versions/{version}
+POST   /v1/agent-series/{name}/promote
+```
+
+`POST /v1/agent-series` takes `name`, `project`, and optionally `credentials`, the stored credentials every session binds, and `image` for the `command` harness. Creating and deleting a series need `agent:write` on a key that is not limited. `DELETE` answers `409` while a session of the series exists or a version builds. Publishing a version answers `202` and builds in the background: `status` reads `building`, then `ready` or `failed`. A version that builds becomes current unless the request adds `?promote=false`. Publishing, promoting and `PATCH` need `agent:write` for the series, and reads need any agent scope for it or `machine:read`. The version list is newest first and pages with `limit` and `after`.
+
+A session is one running agent. You send it turns, read what it did, and rewind or branch it to the state after any turn:
 
 ```text
 GET    /v1/agents
@@ -329,13 +347,17 @@ POST   /v1/agents/{name}/rewind
 POST   /v1/agents/{name}/branch
 POST   /v1/agents/{name}/pause
 POST   /v1/agents/{name}/resume
+POST   /v1/agents/{name}/detach
+GET    /v1/agents/{name}/machine
+GET    /v1/agents/{name}/usage
+GET    /v1/agents/{name}/logs
 GET    /v1/agents/{name}/events
 GET    /v1/agents/{name}/terminal
 GET    /v1/agents/{name}/desktop
 POST   /v1/agents/{name}/view-token
 ```
 
-`POST /v1/agents` (`machine:create`) answers `202` and sets the machine and harness up in the background: `status` reads `starting`, then `ready` or `failed`. The body takes `name` and optionally:
+`POST /v1/agents` (`machine:create`) answers `202` and sets the machine and harness up in the background: `status` reads `starting`, then `ready` or `failed`. With `series`, the body is `name`, `series` and optionally `version`, which needs `agent:write`, and the version sets everything else. Without it, the body takes `name` and optionally:
 
 | Field | Meaning |
 |---|---|
@@ -350,11 +372,13 @@ POST   /v1/agents/{name}/view-token
 
 `POST .../turns` (`machine:exec`) takes `prompt`, and optionally `env` for this turn's process and `timeoutSeconds`, 1800 by default; it answers `202` with the turn number, and the turn runs whether or not a client stays connected. An `Idempotency-Key` header makes a retry safe. Values in `env` reach the machine and any checkpoint taken during or after the turn, so pass a model key through `credential` instead. `GET .../turns/{turn}/events` streams the turn's events as server-sent events, then `done`; `?after=` replays only the events numbered above it. A second turn while one runs answers `409`.
 
-`rewind` takes `{"turn": N}` and restores the agent to the state right after that turn; `branch` takes `{"turn": N, "name": "..."}` and starts a new agent from it (`fork` is the same route under its older name). `pause` checkpoints and stops the agent's machine, and the next turn or `resume` starts it again. `DELETE` removes the agent, its machine and the checkpoints no other agent shares. Reads need `machine:read`, `DELETE` needs `machine:delete`, `turns` needs `machine:exec`, `cancel` needs both `machine:create` and `machine:exec`, and the rest `machine:create`.
+`rewind` takes `{"turn": N}` and restores the agent to the state right after that turn; `branch` takes `{"turn": N, "name": "..."}` and starts a new agent from it (`fork` is the same route under its older name). `pause` checkpoints and stops the agent's machine, and the next turn or `resume` starts it again. `DELETE` removes the agent, its machine and the checkpoints no other agent shares. `detach` ends the session and leaves its machine to the account. Reads need `machine:read`, `DELETE` needs `machine:delete`, `turns` needs `machine:exec`, with `machine:create` when the machine is paused, `cancel` needs both `machine:create` and `machine:exec`, and the rest `machine:create`. On a session of a series, `agent:run` for the series is enough for all of these except `detach`, which needs `agent:write` for the series, or `machine:create`, on a key that is not limited, so never a series key.
 
-`GET .../events` (`machine:read`, or a view token) is one server-sent event stream for a page that shows the whole agent: it replays every turn and its events, follows the running turn and stays open for the turns after it; `?after=` resumes after the last frame seen. `GET .../terminal` (`machine:exec`) upgrades to a WebSocket running a shell on a pseudo-terminal in the agent's machine, beside the agent and without stopping a turn in progress; `cmd` names another program, and `access_token` carries the credential for a browser that cannot set a header on a WebSocket. `GET .../desktop` upgrades to a WebSocket carrying the screen of an agent created with `desktop` as RFB, the VNC protocol, which a browser client such as noVNC draws: `machine:read` watches it, and `machine:exec` also types and clicks into it.
+`GET .../machine` returns the session's machine as it is now, and `GET .../usage` the same with what its turns cost, as the harness reported it. `GET .../logs` streams the machine's console output, for `machine:read` or `agent:write`.
 
-`POST .../view-token` (`machine:read`) mints a short-lived key for a browser the account does not control: it reads that one agent, its turns and their events, and nothing else. The body is optional: `ttlSeconds`, from 60 to 86400 and 3600 when left out, `desktop: true` to also watch the desktop, and `control: true` to also open the terminal and work the desktop, which needs `machine:exec` to mint. The token is in the `201` response and nowhere else, never outlives the key that minted it, and is revoked like any other key by the `id` it comes with. A stream or terminal opened with it closes within seconds of it expiring or being revoked.
+`GET .../events` (`machine:read`, or a view token) is one server-sent event stream for a page that shows the whole agent: it replays every turn and its events, follows the running turn and stays open for the turns after it; `?after=` with the URL-encoded `id` of the last frame resumes after it. `GET .../terminal` (`machine:exec`, or `agent:write` for the series) upgrades to a WebSocket running a shell on a pseudo-terminal in the agent's machine, beside the agent and without stopping a turn in progress; `cmd` names another program, and `access_token` carries the credential for a browser that cannot set a header on a WebSocket. `GET .../desktop` upgrades to a WebSocket carrying the screen of an agent created with `desktop` as RFB, the VNC protocol, which a browser client such as noVNC draws: `machine:read` watches it, and `machine:exec`, or `agent:write` for the series, also types and clicks into it.
+
+`POST .../view-token` (`machine:read`) mints a short-lived key for a browser the account does not control: it reads that one agent, its turns and their events, and nothing else. The body is optional: `ttlSeconds`, from 60 to 86400 and 3600 when left out, `desktop: true` to also watch the desktop, and `control: true` to also open the terminal and work the desktop, which needs `machine:exec`, or `agent:write` for the series, on an API key to mint. The token is in the `201` response and nowhere else, never outlives the key that minted it, and is revoked like any other key by the `id` it comes with. A stream or terminal opened with it closes within seconds of it expiring or being revoked.
 
 ### Usage and account
 
@@ -448,7 +472,7 @@ PUT    /v1/apikeys/{id}/reach
 ```
 
 Each needs the `members:write` scope, which a signed-in owner or admin holds and a newly created key
-cannot carry: a key may hold only `machine:`, `volume:`, `usage:read`, `group:write` and `project:write` scopes, besides the one-agent scopes of a view token from [Managed agents](#managed-agents). So
+cannot carry: a key may hold only `machine:`, `volume:`, `usage:read`, `group:write`, `project:write` and [agent](/docs/cloud/managed-agents#keys) scopes, besides the one-agent scopes of a view token from [Managed agents](#managed-agents). So
 keys are managed from the [console](/console), and a call with an API key gets a `403` naming the
 missing scope. The plaintext value of a newly created key is shown once. `reach` in the create body, or `PUT /v1/apikeys/{id}/reach` from a signed-in session, limits a key to projects, as [Limit a key to projects](/docs/cloud/projects#limit-a-key-to-projects) describes.
 
