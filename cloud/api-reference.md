@@ -356,7 +356,7 @@ When the prepaid balance runs out, running work continues for 48 hours, with an 
 An account you sign up for yourself gets the same `402` on every request that creates or runs something, an API key included, until it has a card on file or has made a payment. Reads, stop, delete and billing still work:
 
 ```text
-add a card at https://smolmachines.com/console/usage to run machines; it is not charged until your credit is used
+add a card at https://smolmachines.com/console/usage to run machines: $5 of credit comes with it at once, and it is not charged until your credit is used (a prepaid card or Link brings no credit)
 ```
 
 Until its first payment an account may send 2 GB (2,000,000,000 bytes) of outbound data in a calendar month, counted from the first of the month in UTC. Past that, its running machines are stopped with their disks kept, and requests that start or create work are refused with `402`. The limit lifts with the account's first payment, or when the next month begins:
