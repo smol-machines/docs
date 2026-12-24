@@ -108,6 +108,16 @@ deleting the machine. Once the volume is available, select **Start machine** aga
 to use it on a replacement. The volume stores disk data. Use a checkpoint to
 resume running processes.
 
+### When credit runs out
+
+On the Standard plan, everything stored in an account that stays out of credit for
+seven days is permanently deleted: machines, checkpoints, volumes, filesystems,
+agents, and cache disks.
+
+We email you the deletion date when the seven days start and again the day before.
+Adding credit or moving to a paid plan cancels the deletion. Data on a paid plan is
+not deleted this way.
+
 ### Paths that do not persist
 
 Some guest paths do not survive a restart. They keep their contents across exec calls while the machine runs, and are empty again after a stop and start, including a stop triggered by `autoStopSeconds`.
