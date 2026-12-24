@@ -138,8 +138,9 @@ smolvm machine monitor --name web --health-cmd 'wget -q -O /dev/null http://127.
 
 `--health-cmd` runs inside the machine through `sh -c`. `--interval` and `--health-timeout` default
 to the Smolfile's `[health]` values, else 5 seconds each, and `--health-retries`, the failures that
-trigger a restart, to the Smolfile's, else 3. `--restart` takes `never`, `always`, `on-failure` or
-`unless-stopped` and overrides the Smolfile's `[restart]` policy.
+trigger a restart, to the Smolfile's, else 3. From v1.41.4 each must be at least 1, whether it comes from the flag or the
+Smolfile. `--restart` takes `never`, `always`, `on-failure` or `unless-stopped` and overrides the Smolfile's `[restart]`
+policy.
 
 ### List machines for a script
 
@@ -227,9 +228,19 @@ smolvm machine run --net -p 3000-3009:3000-3009 --image node:22-alpine -- node s
 
 Append `/udp` to publish a UDP port instead, for example `-p 27015:27015/udp`.
 
-A published port listens on the host's `127.0.0.1` and `[::1]`, so only this host reaches it unless `SMOLVM_PUBLISH_ADDR` widens it. On macOS a host port below 1024, such as `-p 80:8080`, needs no root: macOS lets a normal user bind one only on every address, so smolvm binds it there and drops every connection that is not from this host. A machine can publish up to 4096 ports.
+A published port listens on the host's `127.0.0.1` and `[::1]`, so only this host reaches it. On macOS a host port below 1024, such as `-p 80:8080`, needs no root: macOS lets a normal user bind one only on every address, so smolvm binds it there and drops every connection that is not from this host. A machine can publish up to 4096 ports.
 
 A bare port or range uses the same numbers on both sides. Ranges map one to one, so the host and guest sides must cover the same number of ports; `3000-3009:4000-4001` is rejected. A range start must not exceed its end, and port 0 is not valid.
+
+From v1.43.0, name a host address in front of the pair to listen there instead, so other computers can reach that port:
+
+```bash
+smolvm machine run --net -p 192.168.1.10:8080:80 --image nginx -- nginx -g "daemon off;"
+```
+
+The address must belong to this host: another one is accepted by `machine create` and fails when the machine starts. `0.0.0.0` listens on every address of the host, IPv6 included, and an IPv6 address goes in brackets, as in `[::1]:8080:80`. Both ports are required; ranges and `/udp` work as above. The port is open to whoever can reach that address, with no authentication of its own. `machine update` adds or removes such a port only while the machine is stopped, `--remove-port 8080:80` removes it without naming the address, and `machine branch -p` does not take one. On macOS a port below 1024 on an address other than `0.0.0.0` or loopback needs root.
+
+`SMOLVM_PUBLISH_ADDR` moves every published port on the host instead of one. It also stops machines from reaching private addresses, so prefer the address on the port.
 
 Publishing a port selects the virtio-net backend for the machine, because the default outbound-only backend cannot accept inbound connections.
 
@@ -462,7 +473,7 @@ These change a machine while it runs; the last column says when each takes effec
 
 | Setting | CLI | `smolvm serve` API | On a running machine |
 |---|---|---|---|
-| Published TCP ports | `machine update -p`, `--remove-port` | `PUT /api/v1/machines/:name/ports` | At once; a UDP port needs a stop |
+| Published TCP ports | `machine update -p`, `--remove-port` | `PUT /api/v1/machines/:name/ports` | At once; a UDP port, or one the CLI gives a listen address, needs a stop |
 | Egress allow list | `machine update --allow-host`, `--allow-host-pattern`, `--allow-cidr`, `--allow-udp`, `--outbound-localhost-only`, `--remove-allow-host`, `--remove-allow-cidr`, `--remove-allow-udp` and `--reset-allow-list` | `POST /api/v1/machines/:name/egress`, or from v1.37.0 `PUT /api/v1/machines/:name/network` | At once on a machine started with an allow list; lifting the list, or adding one to a machine running without one, needs a stop |
 | Host directory mounts | `machine mount add`, `machine mount rm` | `/api/v1/machines/:name/mounts` | At once, until the machine stops |
 | CPUs, memory, disks | `machine resize` | `POST /api/v1/machines/:name/resize` | At once; memory and disks only grow |
@@ -605,8 +616,8 @@ CIDR is refused, since it would allow every host: pass `--net` to mean that. `ma
 
 Published TCP ports change the same way: on any running machine, including one on the default
 backend or with no networking, `-p` and `--remove-port` apply at once and the command reports `running; applies now`. A removed port stops accepting while
-connections it already accepted carry on. A UDP port, or an update that mixes ports with other
-settings, still needs the machine stopped.
+connections it already accepted carry on. A UDP port, a port that names a listen address, or an
+update that mixes ports with other settings, still needs the machine stopped.
 
 ### Mount a host directory
 
@@ -811,7 +822,7 @@ egress: egress policy (--allow-cidr/--allow-host/--outbound-localhost-only/--blo
 | `--shm-size` | Size of `/dev/shm`, such as `512m`, `2g` or `25%`; half the guest memory by default. Also on `machine update` |
 | `--volume`, `-v` | Mount a host directory or an S3 bucket: `SOURCE:GUEST_PATH[:ro]`, and for a host directory `[:uid=N[,gid=N]]` to set the guest owner of its files. A guest path alone, such as `-v /var/lib/docker`, is a directory on the machine's own disk that persists across stop and start |
 | `--cache-disk` | Mount a shared cache disk as `BASE:/guest/path`. `BASE` is a raw or qcow2 image that stays read-only and can back many machines; this machine writes only to its own layer, which its branches copy. A blank `BASE` gets an ext4 filesystem |
-| `--port`, `-p` | Forward `HOST_PORT:GUEST_PORT`, with `/udp` appended for a UDP port |
+| `--port`, `-p` | Forward `HOST_PORT:GUEST_PORT`, with `/udp` appended for a UDP port and, from v1.43.0, a host address in front to [listen beyond loopback](#publish-a-port-or-a-range-of-ports) |
 | `--auto-ports` | Publish every TCP port the guest listens on at the same host port on loopback, while it listens |
 | `--auto-ports-exclude` | A guest port auto ports never publish; repeatable, and implies `--auto-ports` |
 | `--user`, `-u` | Run the workload as a name or `uid[:gid]` |

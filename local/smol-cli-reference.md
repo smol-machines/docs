@@ -11,11 +11,11 @@ title: smol CLI Reference
 On macOS (Apple Silicon) and Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/smol-machines/smol/v1.40.5/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/smol-machines/smol/v1.43.0/scripts/install.sh | bash
 smol --version
 ```
 
-The script downloads the release bundle, checks its checksum, unpacks it under `~/.smol` and links `smol` into `~/.local/bin`. It installs the latest release; `SMOL_VERSION=v1.40.5` pins one, and `PREFIX` and `BIN_DIR` change those places. `smol --version` prints the CLI version and the engine version it carries, for example `smol 1.40.5 (engine smolvm 1.40.5)`.
+The script downloads the release bundle, checks its checksum, unpacks it under `~/.smol` and links `smol` into `~/.local/bin`. It installs the latest release; `SMOL_VERSION=v1.43.0` pins one, and `PREFIX` and `BIN_DIR` change those places. `smol --version` prints the CLI version and the engine version it carries, for example `smol 1.43.0 (engine smolvm 1.43.0)`.
 
 Sign in to reach smol cloud:
 
@@ -64,7 +64,7 @@ smol machine exec --name dev -- uname -a
 smol machine rm --name dev --yes
 ```
 
-`smol machine move --name NAME` moves a running local machine to smol cloud, processes and memory included. It does not move every machine yet; [Move a local machine to the cloud](/docs/cloud/lifecycle-storage-networking#move-a-local-machine-to-the-cloud) lists which.
+`smol machine move --name NAME` moves a running local machine to smol cloud, processes and memory included. [Move a local machine to the cloud](/docs/cloud/lifecycle-storage-networking#move-a-local-machine-to-the-cloud) lists its limits.
 
 `smol machine ssh --name NAME` opens SSH to a local machine, starting it first when it is stopped, and `smol machine ssh --name NAME -- COMMAND` runs one command; SSH joins the words of `COMMAND` into one line, as `ssh` does. `smol machine ssh-config --name NAME` prints the host name and the path of a generated SSH config as JSON, `{"host": ..., "config": ...}`, for an editor or `ssh -F`; [Connect over SSH](/docs/local/machine-lifecycle-cli-reference#connect-over-ssh) shows that config at work.
 

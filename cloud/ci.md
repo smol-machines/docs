@@ -15,10 +15,14 @@ jobs:
 
 ## Get started
 
-1. Open [ci in the console](/console/ci) and choose **add GitHub repositories**. GitHub asks which account and
-   repositories the smol ci App may see, then brings you back to the console, which links the installation to your
-   smol cloud account. Linking needs an owner of the account, since its jobs bill there.
+1. Open [ci in the console](/console/ci), choose **add GitHub repositories** and sign in with GitHub. If the smol ci App
+   is already installed for you, the console links that installation to your smol cloud account, or lists them when
+   there are several. Otherwise GitHub asks which account and repositories the App may see, then brings you back to the
+   console to link it. Linking needs an owner of the account, since its jobs bill there.
 2. In a workflow of a linked repository, change a job's `runs-on` to `smol` and push.
+
+The account needs a card on file before its jobs can start, unless it has already made a payment. Without one they stay
+queued on GitHub, and smol cloud emails the account's owner.
 
 Jobs that keep a GitHub runner label are not affected. To change which repositories smol ci can see, use the App's
 settings on GitHub (the console links to them).
