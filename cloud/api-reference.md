@@ -227,6 +227,23 @@ Request bodies are capped: 1 MiB on the JSON API, 1 GiB on a file upload to `/v1
 
 Upload targets follow the machine's filesystem layout. Write to `/workspace` or another path on the storage disk when the file must survive a stop and start; `/tmp` is empty after the machine restarts. An upload whose target resolves through a symlink into a memory-backed path succeeds, and the file is gone after a restart. See [Cloud Lifecycle, Storage, and Networking](/docs/cloud/lifecycle-storage-networking).
 
+### Storage
+
+| Resource | List and create | Use |
+|---|---|---|
+| Filesystems | `GET` or `POST /v1/filesystems` | Portable files mounted with `smol fs` |
+| Volumes | `GET` or `POST /v1/volumes` | Persistent storage for a cloud machine |
+
+For accounts where `GET /v1/me` returns `machineVolumes: true`, create a volume
+with `{"name":"work","sizeGb":20,"backend":"mighty"}`. Specify the backend
+explicitly. Omitting both `backend` and `durable` selects node-local storage.
+
+Include `"mounts":[{"volume":"work","mountPath":"/workspace"}]` in the machine
+create request. Use `/` as the mount path for the entire machine disk.
+A second machine cannot start with an attached volume. Wait for status
+`available` before reuse. To delete the volume permanently, send
+`DELETE /v1/volumes/{id}` with its ID from the list.
+
 ### Operational endpoints
 
 The Cloud API also provides endpoints for:
@@ -349,7 +366,7 @@ Metering semantics to build billing on:
 - `DELETE /v1/machines/{id}?includeUsage=true` returns `200` with the settled usage and cost in the response body — the recommended pattern for short-lived machines (create, run a job, delete, bill from the DELETE response). Without the flag, DELETE returns `204` as before.
 - `GET /v1/machines/{id}/usage` keeps answering for 30 days after a machine is deleted, for the current billing period only: a machine deleted in an earlier month reads 0.
 
-When the prepaid balance runs out, running work continues for 48 hours, with an email at the start and before the end. Then running machines are stopped, and requests that start or create work are refused with `402` (`payment_required`, detail "balance exhausted"). Reads, stop and delete still work. A plan with a monthly budget, or the egress budget, refuses the same way when reached. `PATCH /v1/account` from a signed-in session, with `lowBalanceThresholdMicros`, sets the low-balance email (`0` turns it off), and auto-recharge, set from [billing](/console/billing), charges the card on file a chosen amount when the balance falls to a threshold.
+When the prepaid balance runs out, running work continues for 48 hours, with an email at the start and before the end. Then running machines are stopped, and requests that start or create work are refused with `402` (`payment_required`, detail "balance exhausted"). Reads, stop and delete still work. On the Standard plan, stored data is [deleted after seven days out of credit](/docs/cloud/lifecycle-storage-networking#when-credit-runs-out). A plan with a monthly budget, or the egress budget, refuses the same way when reached. `PATCH /v1/account` from a signed-in session, with `lowBalanceThresholdMicros`, sets the low-balance email (`0` turns it off), and auto-recharge, set from [billing](/console/billing), charges the card on file a chosen amount when the balance falls to a threshold.
 
 `DELETE /v1/billing/card` (`billing:write`, which no API key carries, so only a signed-in session can call it) takes the card off the account and turns auto-recharge off. It answers `409` while the card pays for a plan, or while an account that has not made a payment has machines running. `DELETE /v1/account` closes your own account for good: it takes the card off, stops the account's API keys and erases your email, name and sign-in. It needs a signed-in session, not an API key, and answers `409`, naming what is left, while the account holds machines, checkpoints or other resources, a plan subscription, an organization you own, or credit you paid for.
 

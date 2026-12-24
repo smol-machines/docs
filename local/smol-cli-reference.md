@@ -87,6 +87,23 @@ smol kubernetes delete dev --yes
 
 `smol file up` mounts each Smolfile volume read-only unless it ends in `:rw` or `:staged`, and refuses a host directory outside the Smolfile's own folder unless `--allow-mount PATH` names it. It shows the mounts for approval the first time and whenever they change; `--yes` approves them without asking.
 
+### Storage
+
+Use **Filesystems** for portable files (`smol fs` or `smol filesystem`).
+Use **Volumes** for persistent storage on one cloud machine at a time.
+On accounts with volume access, run
+
+```sh
+smol volume create work --size 20
+smol cloud deploy registry.smolmachines.com/library/alpine:latest --volume work:/workspace
+smol volume ls
+```
+
+Only files under the mount persist in the volume. Use `--volume work:/`
+instead when creating a machine whose entire disk should persist.
+Delete the machine and wait for the volume to become available to reuse it.
+To permanently delete a volume, run `smol volume rm <id> --yes`.
+
 ### `smol cloud`
 
 | Command | What it does |
