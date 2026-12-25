@@ -91,7 +91,7 @@ smol kubernetes delete dev --yes
 
 Use **Filesystems** for portable files (`smol fs` or `smol filesystem`).
 Use **Volumes** for persistent storage on one cloud machine at a time.
-On accounts with volume access, run
+For example:
 
 ```sh
 smol volume create work --size 20

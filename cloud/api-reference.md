@@ -234,9 +234,8 @@ Upload targets follow the machine's filesystem layout. Write to `/workspace` or 
 | Filesystems | `GET` or `POST /v1/filesystems` | Portable files mounted with `smol fs` |
 | Volumes | `GET` or `POST /v1/volumes` | Persistent storage for a cloud machine |
 
-For accounts where `GET /v1/me` returns `machineVolumes: true`, create a volume
-with `{"name":"work","sizeGb":20,"backend":"mighty"}`. Specify the backend
-explicitly. Omitting both `backend` and `durable` selects node-local storage.
+Create a volume with `{"name":"work","sizeGb":20}`. The size is fixed at creation,
+from 1 to 1000 GB.
 
 Include `"mounts":[{"volume":"work","mountPath":"/workspace"}]` in the machine
 create request. Use `/` as the mount path for the entire machine disk.
