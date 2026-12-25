@@ -96,7 +96,7 @@ The machine filesystem persists across exec and stop/start. It is appropriate fo
 
 In the console, **Storage → Filesystems** lets you browse a portable file tree.
 Choose **Storage → Volumes** for a persistent disk attached to one cloud machine
-at a time. Each option appears only for accounts with access.
+at a time. Every account has Volumes; Filesystems appear only for accounts with access.
 
 1. Select **Create volume**, enter a name and capacity, and select **Create**.
 2. Select **Start machine** on the available volume.
