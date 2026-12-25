@@ -151,7 +151,8 @@ smol fs take ~/project
 
 A machine with a filesystem has open network access: it cannot use an allow list,
 and it cannot be branched or paused. Deleting the machine keeps the filesystem.
-Browse and download the files under **Storage** in the console.
+Create and delete filesystems, and see how much each one stores, under **Storage** in
+the console.
 
 ### When credit runs out
 
