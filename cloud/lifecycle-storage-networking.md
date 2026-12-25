@@ -105,36 +105,49 @@ smol fs put ./project project
 smol cloud deploy library/python:3.12 --name agent --fs project:/work
 ```
 
-The files are at `/work` before the machine's command starts. What the machine
-writes there is published every few seconds and once more when it stops.
+The files are at `/work` before the machine's command starts. Use the same files on
+your laptop, on macOS, Linux or Windows:
 
-One computer or machine writes to a filesystem at a time, and any number can read
-it. Add `:ro` to read:
+```sh
+smol fs mount project ~/project   # open it as a folder
+smol fs ls project:/              # or list the files
+smol fs get project ./copy        # or copy them here
+```
+
+Every machine and computer that has the filesystem open can write to it, at the same
+time. What one writes appears in the others a few seconds later, with nothing to run.
+If two of them change the same file before seeing each other's change, both versions
+are kept: one under the file's name, and the other next to it as
+`NAME.conflict-ID`.
+
+Writing does not need a connection. A computer that goes offline keeps working, and
+its changes appear in the others when it is back.
+
+To only read, add `:ro` on a machine or `--read-only` on a computer:
 
 ```sh
 smol cloud deploy library/python:3.12 --name viewer --fs project:/work:ro
+smol fs mount project ~/project --read-only
 ```
 
-Use the same files on your laptop:
+A program that relies on file locks to share its data, such as a database, should
+run in one place at a time: a lock on one computer is not seen by the others.
 
-```sh
-smol fs ls project:/                       # list them
-smol fs get project ./copy                 # copy them here
-smol fs mount project ~/project --read-only  # follow along in a folder
-```
+### One writer at a time
 
-If your laptop has the filesystem open for writing when the machine starts, it
-hands over to the machine. The machine then keeps the right to write until it
-stops. To write from your laptop again, stop the machine and take the folder
-back:
+`smol fs create project --single-writer` makes a filesystem that one machine or
+computer writes to at a time. The others read it with `:ro` or `--read-only`, and
+starting a second machine that writes to it is refused with `409`, which names the
+machine that has it. When a machine starts, a laptop that has the filesystem open
+hands over to it. To write from the laptop again, stop the machine and take the
+folder back:
 
 ```sh
 smol machine stop --cloud --name agent
 smol fs take ~/project
 ```
 
-Starting a second machine that writes to the same filesystem is refused with
-`409`, and the message names the machine that has it.
+### Machines that use a filesystem
 
 A machine with a filesystem has open network access: it cannot use an allow list,
 and it cannot be branched or paused. Deleting the machine keeps the filesystem.

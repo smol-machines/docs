@@ -101,8 +101,8 @@ smol fs mount project ~/project          # open it as a folder
 smol cloud deploy library/python:3.12 --name agent --fs project:/work
 ```
 
-One computer or machine writes at a time; add `:ro` to `--fs`, or `--read-only` to
-`mount`, to read from any number of them.
+Every computer and machine that opens a filesystem can write to it at the same time.
+Add `:ro` to `--fs`, or `--read-only` to `mount`, to only read.
 
 See [Share files between machines and computers](/docs/cloud/lifecycle-storage-networking#share-files-between-machines-and-computers).
 

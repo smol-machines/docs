@@ -243,9 +243,11 @@ To give a machine a filesystem, include it in the machine create request:
 }
 ```
 
-One machine or computer writes to a filesystem at a time. Starting a second
-machine that writes to it answers `409` and names the machine that has it. Set
-`readonly` to `true` to read from any number of machines. A machine with a
+Create a filesystem that every machine and computer can write to with
+`{"name": "project", "shared": true}`; `smol fs create` does this. Without `shared`,
+one of them writes at a time, and starting a second machine that writes to it answers
+`409` and names the machine that has it. Set `readonly` to `true` to only read.
+Deleting a filesystem that a running machine uses answers `409`. A machine with a
 filesystem cannot use an egress allow list, be branched or be paused. See
 [Share files between machines and computers](/docs/cloud/lifecycle-storage-networking#share-files-between-machines-and-computers).
 
