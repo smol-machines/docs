@@ -178,7 +178,8 @@ Each child comes back already `started`, with `parentMachineId` set to the sourc
   all.
 - **Published ports, ingress and egress scoping.** Deliberately out of scope, and the machine
   record's networking fields carry a defect that is not routed around here.
-- **`mounts`.** For accounts with access, use [Volumes](/docs/cloud/api-reference#storage). A missing volume returns `400` at creation. An attached volume prevents a second machine from starting with it.
+- **Filesystems.** `remoteMounts` with an `fs://` source gives a machine shared files. See
+  [Storage](/docs/cloud/api-reference#storage).
 - **The automatic cleanup fields** `autoStopSeconds`, `ttlSeconds` and `ephemeral`. They are in
   the create schema and were not exercised in this pass.
 - **The CLI half of the lifecycle.** Everything above was driven over HTTP. `smol cloud ls` is

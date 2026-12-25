@@ -231,18 +231,23 @@ Upload targets follow the machine's filesystem layout. Write to `/workspace` or 
 
 | Resource | List and create | Use |
 |---|---|---|
-| Filesystems | `GET` or `POST /v1/filesystems` | Portable files mounted with `smol fs` |
-| Volumes | `GET` or `POST /v1/volumes` | Persistent storage for a cloud machine |
+| Filesystems | `GET` or `POST /v1/filesystems` | Files shared by machines and computers |
 
-For accounts where `GET /v1/me` returns `machineVolumes: true`, create a volume
-with `{"name":"work","sizeGb":20,"backend":"mighty"}`. Specify the backend
-explicitly. Omitting both `backend` and `durable` selects node-local storage.
+To give a machine a filesystem, include it in the machine create request:
 
-Include `"mounts":[{"volume":"work","mountPath":"/workspace"}]` in the machine
-create request. Use `/` as the mount path for the entire machine disk.
-A second machine cannot start with an attached volume. Wait for status
-`available` before reuse. To delete the volume permanently, send
-`DELETE /v1/volumes/{id}` with its ID from the list.
+```json
+{
+  "remoteMounts": [
+    { "source": "fs://project", "mountPath": "/work", "readonly": false }
+  ]
+}
+```
+
+One machine or computer writes to a filesystem at a time. A create that would add
+a second writing machine answers `409` and names the machine that has it. Set
+`readonly` to `true` to read from any number of machines. A machine with a
+filesystem cannot use an egress allow list, be branched or be paused. See
+[Share files between machines and computers](/docs/cloud/lifecycle-storage-networking#share-files-between-machines-and-computers).
 
 ### Operational endpoints
 
