@@ -125,10 +125,16 @@ smol fs mount project ~/project --read-only  # follow along in a folder
 
 If your laptop has the filesystem open for writing when the machine starts, it
 hands over to the machine. The machine then keeps the right to write until it
-stops. After that, run `smol fs take ~/project` in a folder you mounted for
-writing to write from your laptop again. Creating a second machine that writes to
-the same filesystem is refused with `409`, and the message names the machine that
-has it.
+stops. To write from your laptop again, stop the machine and take the folder
+back:
+
+```sh
+smol machine stop --cloud --name agent
+smol fs take ~/project
+```
+
+Starting a second machine that writes to the same filesystem is refused with
+`409`, and the message names the machine that has it.
 
 A machine with a filesystem has open network access: it cannot use an allow list,
 and it cannot be branched or paused. Deleting the machine keeps the filesystem.
