@@ -92,21 +92,53 @@ Nothing changes `source`, `command`, `workdir`, `autoStopSeconds`, `idleAction`,
 
 The machine filesystem persists across exec and stop/start. It is appropriate for packages, caches, checked-out repositories, and other state tied to one machine.
 
-### Keep data when replacing a machine
+### Share files between machines and computers
 
-In the console, **Storage → Filesystems** lets you browse a portable file tree.
-Choose **Storage → Volumes** for a persistent disk attached to one cloud machine
-at a time. Each option appears only for accounts with access.
+A machine's disk belongs to that machine. For files that several machines and
+people use, or that must outlive a machine, use a filesystem: one folder you can
+open from a cloud machine, your laptop or the console.
 
-1. Select **Create volume**, enter a name and capacity, and select **Create**.
-2. Select **Start machine** on the available volume.
-3. Choose **One directory** to keep files under `/workspace`, or **Entire machine disk**
-   to keep the machine's disk, including installed tools. Start the machine.
+Put a folder in a filesystem, then give it to a machine at a path:
 
-Deleting the machine keeps the volume. Save anything outside the volume before
-deleting the machine. Once the volume is available, select **Start machine** again
-to use it on a replacement. The volume stores disk data. Use a checkpoint to
-resume running processes.
+```sh
+smol fs put ./project project
+smol cloud deploy library/python:3.12 --name agent --fs project:/work
+```
+
+The files are at `/work` before the machine's command starts. What the machine
+writes there is published every few seconds and once more when it stops.
+
+One computer or machine writes to a filesystem at a time, and any number can read
+it. Add `:ro` to read:
+
+```sh
+smol cloud deploy library/python:3.12 --name viewer --fs project:/work:ro
+```
+
+Use the same files on your laptop:
+
+```sh
+smol fs ls project:/                       # list them
+smol fs get project ./copy                 # copy them here
+smol fs mount project ~/project --read-only  # follow along in a folder
+```
+
+If your laptop has the filesystem open for writing when the machine starts, it
+hands over to the machine. The machine then keeps the right to write until it
+stops. To write from your laptop again, stop the machine and take the folder
+back:
+
+```sh
+smol machine stop --cloud --name agent
+smol fs take ~/project
+```
+
+Starting a second machine that writes to the same filesystem is refused with
+`409`, and the message names the machine that has it.
+
+A machine with a filesystem has open network access: it cannot use an allow list,
+and it cannot be branched or paused. Deleting the machine keeps the filesystem.
+Browse and download the files under **Storage** in the console.
 
 ### When credit runs out
 
