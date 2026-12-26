@@ -94,11 +94,10 @@ The machine filesystem persists across exec and stop/start. It is appropriate fo
 
 ### Share files between machines and computers
 
-A machine's disk belongs to that machine. For files that several machines and
-people use, or that must outlive a machine, use a filesystem: one folder you can
-open from a cloud machine, your laptop or the console.
+A filesystem is storage shared by your machines and computers. It outlives any one
+machine.
 
-Put a folder in a filesystem, then give it to a machine at a path:
+Add files, then give it to a machine at a path:
 
 ```sh
 smol fs put ./project project
@@ -135,25 +134,17 @@ run in one place at a time: a lock on one computer is not seen by the others.
 
 ### Go back to an earlier version
 
-Every save is kept for the filesystem's history window, 30 days unless you change it in
-the console. If an agent deletes or breaks something, open the filesystem in the
-[console](https://smolmachines.com/console/filesystems), set **as it was at** to a time
-before it happened, and download what you need. Copy it back with `smol fs put`.
-
-The history counts toward what the filesystem stores.
+Open the filesystem in the [console](https://smolmachines.com/console/filesystems), set
+**as it was at** to an earlier time, and download what you need. Versions are kept for 30
+days unless you change it, and count toward stored size.
 
 ### What a machine can reach
 
-A machine you give a filesystem to gets a short-lived key for that filesystem and no
-other. It never gets your account's key, and it cannot open, list or delete your other
-filesystems. It can change or delete the files in this one, but not the versions saved
-before.
-
-- Give an agent only the folder it needs. Put unrelated work in another filesystem.
-- Add `:ro` when it only has to read. The key itself is then read-only.
-- A machine with a filesystem can reach the internet, so an agent that can read a file
-  can also send it somewhere. Keep passwords and keys out of the folder, and use
-  [credentials the machine never holds](#credentials-the-machine-never-holds) instead.
+- Only the filesystems you give it, never your account's key.
+- With `:ro`, it can read and not write.
+- It can change files, but not the versions saved before.
+- It can reach the internet. Keep secrets out of the filesystem and use
+  [credentials the machine never holds](#credentials-the-machine-never-holds).
 
 ### One writer at a time
 
