@@ -133,6 +133,28 @@ smol fs mount project ~/project --read-only
 A program that relies on file locks to share its data, such as a database, should
 run in one place at a time: a lock on one computer is not seen by the others.
 
+### Go back to an earlier version
+
+Every save is kept for the filesystem's history window, 30 days unless you change it in
+the console. If an agent deletes or breaks something, open the filesystem in the
+[console](https://smolmachines.com/console/filesystems), set **as it was at** to a time
+before it happened, and download what you need. Copy it back with `smol fs put`.
+
+The history counts toward what the filesystem stores.
+
+### What a machine can reach
+
+A machine you give a filesystem to gets a short-lived key for that filesystem and no
+other. It never gets your account's key, and it cannot open, list or delete your other
+filesystems. It can change or delete the files in this one, but not the versions saved
+before.
+
+- Give an agent only the folder it needs. Put unrelated work in another filesystem.
+- Add `:ro` when it only has to read. The key itself is then read-only.
+- A machine with a filesystem can reach the internet, so an agent that can read a file
+  can also send it somewhere. Keep passwords and keys out of the folder, and use
+  [credentials the machine never holds](#credentials-the-machine-never-holds) instead.
+
 ### One writer at a time
 
 `smol fs create project --single-writer` makes a filesystem that one machine or
