@@ -179,13 +179,26 @@ The series keeps the current version, the three newest other ready ones, and any
 | `model` | The model: optional for `codex`, required as `provider/model` for `opencode`. The other harnesses take none |
 | `instructions` | Written to `CLAUDE.md` or `AGENTS.md` in `/workspace`, at most 64 KiB |
 | `setup` | A shell script run once in `/workspace` while the version builds, at most 64 KiB. A program it leaves running runs in every session, until that session's machine stops |
-| `allowHosts` | Hosts sessions may reach beyond the model provider and package registry. Name the host of every other credential on the series, since each session carries them all. After you change a credential's hosts or variable, publish again: a version keeps the ones it was built with. |
+| `allowHosts` | Hosts sessions may reach beyond the model provider and package registry. Name the host of every other credential on the series, since each session carries them all. After you change a credential's hosts or variable, publish again: a version keeps the ones it was built with. One published from a machine keeps that machine's, so publish from a new machine |
 | `buildHosts` | Hosts only the build may reach, such as a package mirror |
 | `openNetwork` | Lets sessions reach any host |
 | `cpus`, `memoryMb`, `arch` | The size and architecture of each session's machine |
 | `desktop` | Gives each session a screen. The build installs it, so with `command` it must reach your image's package mirror, unless the image has Xvfb, x11vnc and socat |
 | `checkpoints` | Checkpoints a session after every turn (default `true`). Recovery, rewind and branch need them |
 | `buildTimeoutSeconds` | The longest the build may run: 900 by default, at most 3600 |
+
+### Publish from a machine
+
+When it is easier to set an agent up by hand, prepare a machine in the series' project and publish it. The version starts from that machine's disk, network and size:
+
+```bash
+curl --fail-with-body -X POST "$SMOL_CLOUD_URL/v1/agent-series/support/versions" \
+  -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"fromMachine": "'"$MACHINE_ID"'", "harness": "claude-code"}'
+```
+
+The key needs `machine:read` and `machine:create` as well as `agent:write`, so a series key cannot do it. The machine must be started, have a network and the harness installed, bind every credential of the series, and hold no filesystem, no cache disk and no volume other than its own disk. Everything on its disk reaches every session, and a deleted file or an old copy of a variable may still be read from its unused space, so publish from a machine that never held what your users should not see. Its environment variables, its running programs and what it keeps in `/tmp` and `/run` stay behind: put what your agent needs in a credential, a file elsewhere on its disk, or each turn's `env`. The machine's start command is started again during the build, with its arguments, and each session carries on from there. Its working directory and published ports are kept, though never public. A start waits up to 12 seconds for a published port to answer, so publish from a machine without ports your agent does not serve.
 
 ## Keys
 
@@ -218,6 +231,7 @@ If you delete a session to remove a user's data, check for these too:
 
 - **Branches**: a session branched from this one has its own copy of the turns up to that point. Delete it too.
 - **Checkpoints you took yourself** of a machine the session ran on before a rewind, a recovery or a retirement. Delete those too.
+- **A version you published from the session's machine** has a copy of its files until the version is [pruned](#publish-a-new-version) or you delete the series.
 
 ### Let the browser watch
 

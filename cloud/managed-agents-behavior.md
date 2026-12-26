@@ -149,6 +149,8 @@ curl --fail-with-body -X POST "$SMOL_CLOUD_URL/v1/agents/support-u123/detach" \
 
 The machine keeps its disk, memory, network and credentials, is renamed `detached-<session>-<suffix>`, and loses its idle timer, so it runs until you stop it. The session's checkpoints become ordinary checkpoints of the account. The record reads `detached`, with the machine in `detachedMachineId`, until you delete it, and deleting it never touches the machine.
 
+A detached machine can go back in as a version: tune it by hand, then [publish from it](/docs/cloud/managed-agents#publish-from-a-machine).
+
 ## Drive a session in a loop
 
 `send` in the [SDKs](/docs/cloud/managed-agents#with-an-sdk) sends a turn and waits for it, and raises when the session is busy. Over the API, this program also waits until the session can take the turn:
