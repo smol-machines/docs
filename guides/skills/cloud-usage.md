@@ -4,10 +4,12 @@ title: "Cloud usage: find out what a run cost"
 
 # Cloud usage: find out what a run cost
 
-Reads what a smol cloud account has spent, and reconciles one machine's bill against its own uptime and the plan's published rate. Use when a run needs a spend figure, a budget gate or a cost regression check; when a bill looks wrong and the arithmetic needs checking; when deciding where to read usage from, because the surfaces disagree; or when a machine was deleted before its bill was taken. Do not use it to read consumption over an arbitrary window, because `/v1/usage` reports CPU, memory, disk and egress for the current billing period whatever window it is given, and do not use it as a leak check, because the machine count it reports is cumulative.
+Reads what a smol cloud account has spent, and reconciles one machine's bill against its own uptime and the plan's published rates. Use when a run needs a spend figure, a budget gate or a cost regression check; when a bill looks wrong and the arithmetic needs checking; when deciding where to read usage from, because the surfaces disagree; or when a machine was deleted before its bill was taken. Do not use it to read consumption over an arbitrary window, because `/v1/usage` reports CPU, memory, disk and egress for the current billing period whatever window it is given, and do not use it as a leak check, because the machine count it reports is cumulative.
 
 Verified on **smolfleet API 0.1.0**, macOS 27.2 arm64 client, on 2026-11-09, twice, each time
-from a fresh `HOME`; first written on 2026-09-10. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match. **This packet
+from a fresh `HOME`; first written on 2026-09-10. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match. The rates
+changed in December 2026: the arithmetic and the two scripts that print it were rewritten on 2026-12-28 from the
+published rates and tested against sample responses, **not re-run against an account**. **This packet
 costs nothing**: it only reads, and the usage it reads was produced by other work.
 
 **Every cost field on this API is in micros.** One million micros is one US dollar. Reading them
@@ -36,15 +38,20 @@ scripts/report.sh
 
 ```
 plan=Standard
-uptime_seconds=3618
-machines_this_period=90  (cumulative, NOT a live count)
-baseMicros=36667
-totalMicros=43377
-credit_applied_micros=43377
+uptime_seconds=600
+machines_this_period=1  (cumulative, NOT a live count)
+cpuMicros=833
+memoryMicros=42
+filesystemMicros=0
+baseMicros=2458
+totalMicros=3333
+credit_applied_micros=3333
 amount_due_micros=0
-total_usd=0.043377
-base_rate_micros_per_hour=40000
+total_usd=0.003333
+minimum_micros_per_hour=20000
 ```
+
+These are the main lines, for a sample account whose one machine used a minute of one vCPU in ten minutes.
 
 `amount_due_micros` is what is actually owed after the credit is applied, and it is the number to
 gate on. `totalMicros` is what was consumed.
@@ -56,11 +63,14 @@ scripts/machine-bill.sh mach-...
 ```
 
 ```
-uptime_seconds=157
-baseMicros=1744
-totalMicros=1811
-total_usd=0.001811
-base_rate_arithmetic=ok (expected=1744 actual=1744)
+uptime_seconds=600
+baseMicros=0
+cpuMicros=833
+memoryMicros=42
+totalMicros=875
+total_usd=0.000875
+arithmetic=ok (expected=875 actual=875)
+note=the hourly minimum is charged on the account, not shown on a machine
 ```
 
 **This route keeps answering for 30 days after the machine is deleted, but for the current billing
@@ -82,19 +92,39 @@ sub-organization, build a usage report for its own tenant over a time range.
 
 ## The arithmetic that reconciles, and the one that does not
 
-**One machine reconciles exactly.** The base term is uptime hours times the plan's
-`rateBaseHourMicros`, and it reconciles exactly; for a run under a minute the CPU term, about 830
-micros, is larger. Three machines checked, all exact to the micro:
+The Standard, Pro and Startup plans charge for the CPU and memory a machine uses, with a minimum for
+each hour it runs. The rates come from `GET /v1/pricing`, which needs no key, and `plan` in
+`GET /v1/account` carries the ones that apply to you:
 
-| Uptime | Expected base | Actual base |
+| Term | Rate | Field in the bill |
 |---|---|---|
-| 157 s | 1744 | 1744 |
-| 7 s | 78 | 78 |
-| 2 s | 22 | 22 |
+| CPU used | 50000 micros a vCPU hour | `cpuMicros` |
+| Memory used | 10000 micros a GB hour | `memoryMicros` |
+| Minimum while running | 20000 micros a machine hour, `minimumHourMicros` | `baseMicros` on the account, only the part CPU and memory did not reach |
+| Data out above the plan's allowance | 70000 micros a GB | `egressMicros`, on the account only |
+| Storage above the plan's allowance | 40000 micros a GB month | `filesystemMicros`, on the account only |
 
-**The period aggregate does not**, and is not meant to. Machines bill on overlapping windows and
-a stopped machine still bills disk without base, so `totalUptimeSeconds` times the base rate does
-not equal `periodCost.baseMicros`. Reconcile a machine, not a period.
+**One machine reconciles against what it used.** Its `cpuMicros` is `cpuHours` times
+`rateCpuHourMicros`, and its `memoryMicros` is `memoryGbHours` times `rateMemoryGbHourMicros`. A new
+machine stopped, paused or deleted before its first usage sample, which comes every few minutes, is
+charged at least one minute of CPU at its full size, about 833 micros for each vCPU, and one minute of
+the memory it held, so that is most of the bill of a run of a few seconds. Reading its usage before
+then does the same. A branch has no such minimum.
+
+**The minimum is on the account, not on the machine.** `/v1/machines/{id}/usage` answers a
+`baseMicros` of 0, and so does the bill a delete returns. `periodCost.baseMicros` in `/v1/account` is
+the minimum for the period's running time less what CPU and memory came to, and never below zero:
+
+```text
+baseMicros = max(0, running_seconds * minimumHourMicros / 3600 - (cpuMicros + memoryMicros))
+```
+
+So a machine that sat idle costs more than its own bill says: an idle hour comes to 20000 micros, USD
+0.02, on the account. One busy machine's CPU covers an idle one's minimum, because the subtraction is
+made once, on the period's totals. Storage and data out are on the account only, too.
+
+A plan with rates of its own can have `minimumHourMicros` null. There a machine's `baseMicros` is its
+uptime hours times `rateBaseHourMicros`, and the script checks that instead.
 
 ## Security defaults, and why they are the defaults
 
@@ -123,6 +153,15 @@ not equal `periodCost.baseMicros`. Reconcile a machine, not a period.
   over-budget behaviour was observed.
 
 ## Corrections
+
+### 2026-12-28, smolfleet API 0.1.0
+
+The hourly base charge of 40000 micros is gone: `GET /v1/pricing` answered `baseHourMicros` 0 and
+`minimumHourMicros` 20000 on this day. The old check, uptime times `rateBaseHourMicros`, no longer
+says anything, so `machine-bill.sh` now checks the CPU and memory terms and `report.sh` prints the
+minimum. Both were run against sample responses, not an account, and that a machine's own bill leaves
+the minimum out was read from the service's source. The entries below, and the figures in the traps, were
+measured under the old rate.
 
 ### 2026-11-09, smolfleet API 0.1.0
 
@@ -236,8 +275,8 @@ echo "note=a machine:* key also reads /v1/account for the period and /v1/machine
 
 ```bash
 #!/usr/bin/env bash
-# Prints the account's period usage and cost, and checks the base-rate arithmetic
-# against the plan's own published rate. Read-only, bills nothing.
+# Prints the account's period usage and cost, and the rates it is charged at.
+# Read-only, bills nothing.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 require_token
@@ -249,18 +288,22 @@ print("plan=" + p["name"])
 print("period_from=" + str(u["from"]))
 print("uptime_seconds=" + str(u["totalUptimeSeconds"]))
 print("machines_this_period=" + str(u["machineCount"]) + "  (cumulative, NOT a live count)")
-for k in ("cpuMicros","memoryMicros","diskMicros","egressMicros","execMicros","baseMicros","totalMicros"):
-    print(k + "=" + str(c[k]))
+for k in ("cpuMicros","memoryMicros","diskMicros","filesystemMicros","egressMicros","execMicros","baseMicros","totalMicros"):
+    print(k + "=" + str(c.get(k, 0)))
 print("credit_applied_micros=" + str(c["creditAppliedMicros"]))
 print("amount_due_micros=" + str(c["amountDueMicros"]))
 # Every cost field is MICROS. Reading them as cents overstates the bill by 10000x.
 print("total_usd=%.6f" % (c["totalMicros"] / 1000000))
 print("amount_due_usd=%.6f" % (c["amountDueMicros"] / 1000000))
-# The period aggregate does NOT reconcile against uptime times the base rate, and
-# is not expected to: machines bill on overlapping windows and a stopped machine
-# still bills disk without base. Reconcile one machine instead, where it is exact.
-print("base_rate_micros_per_hour=" + str(p["rateBaseHourMicros"]))
-print("note=reconcile a single machine with machine-bill.sh; the period aggregate does not reconcile this way")
+# baseMicros is the part of the hourly minimum that CPU and memory did not reach.
+# A plan with no minimum is charged rateBaseHourMicros for each hour instead.
+if p.get("minimumHourMicros") is not None:
+    print("minimum_micros_per_hour=" + str(p["minimumHourMicros"]))
+else:
+    print("base_rate_micros_per_hour=" + str(p["rateBaseHourMicros"]))
+print("cpu_micros_per_vcpu_hour=" + str(p["rateCpuHourMicros"]))
+print("memory_micros_per_gb_hour=" + str(p["rateMemoryGbHourMicros"]))
+print("note=reconcile a single machine with machine-bill.sh; the period also holds the minimum, data out and storage")
 print("result=reported")
 '
 ```
@@ -275,7 +318,11 @@ set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 require_token
 ID="${1:-}"; [ -n "$ID" ] || { echo "usage: machine-bill.sh <machine-id>"; exit 2; }
-RATE=$(api GET /v1/account | sed -n 's/.*"rateBaseHourMicros":\([0-9]*\).*/\1/p')
+ACCOUNT=$(api GET /v1/account)
+MINIMUM=$(printf '%s' "$ACCOUNT" | jget plan.minimumHourMicros)
+BASE=$(printf '%s' "$ACCOUNT" | jget plan.rateBaseHourMicros)
+CPU=$(printf '%s' "$ACCOUNT" | jget plan.rateCpuHourMicros)
+MEMORY=$(printf '%s' "$ACCOUNT" | jget plan.rateMemoryGbHourMicros)
 api GET "/v1/machines/$ID/usage" | python3 -c '
 import json,sys
 d = json.load(sys.stdin)
@@ -287,22 +334,27 @@ for k in ("baseMicros","cpuMicros","memoryMicros","diskMicros","egressMicros","e
     if k in c: print(k + "=" + str(c[k]))
 if "totalMicros" in c:
     print("total_usd=%.6f" % (c["totalMicros"] / 1000000))
-    # For one machine the base term reconciles exactly against the plan rate:
-    # uptime hours times rateBaseHourMicros. For a run under a minute the CPU term,
-    # about 830 micros, is larger; a mismatch here means the rate or the uptime is
-    # not what you think.
-    rate = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-    if rate and "baseMicros" in c and u.get("totalUptimeSeconds") is not None:
-        exp = u["totalUptimeSeconds"] / 3600 * rate
-        ok = abs(exp - c["baseMicros"]) <= 1
-        print("base_rate_arithmetic=" + ("ok" if ok else "MISMATCH") +
-              " (expected=%.0f actual=%d)" % (exp, c["baseMicros"]))
+    # A machine is charged for the CPU and memory it used. A plan with no hourly
+    # minimum also charges rateBaseHourMicros for each hour of uptime. A mismatch
+    # means the rates are not what you think.
+    minimum, base, cpu, memory = (int(a) if a else 0 for a in sys.argv[1:5])
+    if cpu and "cpuHours" in u and "memoryGbHours" in u:
+        exp = round(u["cpuHours"] * cpu) + round(u["memoryGbHours"] * memory)
+        got = c["cpuMicros"] + c["memoryMicros"]
+        if not minimum and base and u.get("totalUptimeSeconds") is not None:
+            exp += round(u["totalUptimeSeconds"] / 3600 * base)
+            got += c["baseMicros"]
+        ok = abs(exp - got) <= 2
+        print("arithmetic=" + ("ok" if ok else "MISMATCH") +
+              " (expected=%d actual=%d)" % (exp, got))
+    if minimum:
+        print("note=the hourly minimum is charged on the account, not shown on a machine")
     if c["totalMicros"] == 0 and not u.get("totalUptimeSeconds"):
         print("note=zero for this billing period; a machine deleted in an earlier month reads 0 here")
 else:
     print("note=no cost block on this response; take the bill from DELETE ?includeUsage=true")
 print("result=billed")
-' "$RATE"
+' "$MINIMUM" "$BASE" "$CPU" "$MEMORY"
 ```
 
 ## Traps, with the observation behind each
@@ -369,14 +421,12 @@ so a working `machine:*` key that gets this 403 is acting in a sub-organization.
 pages name `/v1/usage` for usage over a time range without mentioning the scope, so such a reader
 reasonably concludes something is broken.
 
-### The period aggregate does not reconcile against the base rate
+### The period is not the sum of its machines
 
-Per machine, uptime hours times `rateBaseHourMicros` equals `baseMicros` exactly. For the period
-it does not: 3618 uptime-seconds at 40000 micros/hour predicts about 40200, while
-`periodCost.baseMicros` was 36667.
-
-That is not an error. Machines bill on overlapping windows, and a stopped machine still bills
-disk without accruing base. **Reconcile one machine, never a period.**
+The hourly minimum, data out and storage above the allowance are charged on the account and appear
+only in `periodCost`, as `baseMicros`, `egressMicros` and `filesystemMicros`. Adding up the machines'
+bills gives less, by the most when machines sat idle. **Reconcile one machine, and budget on the
+period.**
 
 ### `execMicros` is always 0
 

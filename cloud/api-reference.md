@@ -369,7 +369,8 @@ still subject to the per-tenant rate limit, so a burst can return `429`.
 
 Metering semantics to build billing on:
 
-- Uptime, base, and disk accrue in near real time. CPU and memory accrue through a metering rollup that samples every few minutes, so a mid-life `/usage` read is a lower bound on the eventual cost — not the settled number.
+- `periodCost` on `GET /v1/account` is the whole bill. A machine's own cost leaves out what is charged on the account: outbound data, storage above the plan's allowance, and, as `baseMicros`, the part of the [minimum for each running hour](/pricing) that CPU and memory did not reach.
+- Uptime and disk accrue in near real time. CPU and memory accrue through a metering rollup that samples every few minutes, so a mid-life `/usage` read is a lower bound on the eventual cost, not the settled number.
 - Stop and delete take a synchronous final metering sample, so usage is fully settled the moment a machine ends.
 - `DELETE /v1/machines/{id}?includeUsage=true` returns `200` with the settled usage and cost in the response body — the recommended pattern for short-lived machines (create, run a job, delete, bill from the DELETE response). Without the flag, DELETE returns `204` as before.
 - `GET /v1/machines/{id}/usage` keeps answering for 30 days after a machine is deleted, for the current billing period only: a machine deleted in an earlier month reads 0.

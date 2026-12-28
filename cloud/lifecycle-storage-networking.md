@@ -41,11 +41,11 @@ Poll the machine until `ready` is true before sending dependent work. Probe the 
 
 `POST /v1/machines/{id}/stop` stops compute while preserving the machine filesystem. Installed packages and files remain available after the next start.
 
-Current public pricing states that stopped machines have no base, CPU, or memory charge. Stored disk continues to bill. Check the [pricing page](/pricing) for current rates.
+A stopped machine has no CPU, memory or minimum charge. What its disk holds still counts toward your account's storage, which is charged above the plan's allowance. Check the [pricing page](/pricing) for current rates.
 
 ### Delete
 
-`DELETE /v1/machines/{id}` removes the machine. Export any required data first. Deleting the machine ends billing for its machine storage.
+`DELETE /v1/machines/{id}` removes the machine. Export any required data first. Deleting the machine ends the charge for its storage.
 
 ### Automatic cleanup
 
