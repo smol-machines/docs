@@ -197,3 +197,16 @@ config = MachineConfig(
 `run()`, `pullImage()` / `pull_image()`, and `listImages()` / `list_images()` are local-only. Create a cloud machine from an image and use `exec()` instead.
 
 For concurrent Python applications, use `AsyncMachine`. The default `Machine` API remains synchronous.
+
+## Bundle the TypeScript SDK
+
+The `smolmachines` package is CommonJS. When esbuild bundles it into an ES module, the build passes and the bundle then fails with `Dynamic require of "node:crypto" is not supported`. Leave the package out of the bundle with `--external:smolmachines` when it is installed where the code runs. For a single file that uses smol cloud only, define `require` in a banner:
+
+```bash
+esbuild app.ts --bundle --platform=node --format=esm --outfile=app.mjs \
+  --banner:js="import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);"
+```
+
+Output with `--format=cjs` needs neither, but esbuild refuses a top-level `await` in it.
+
+The banner does not work for local machines, which fail with `__dirname is not defined`. Use `--external:smolmachines` for them, since the SDK loads the engine from the installed package.
