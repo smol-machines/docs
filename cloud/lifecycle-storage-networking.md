@@ -416,12 +416,15 @@ To return the same machine to a checkpoint instead, `POST /v1/machines/{id}/roll
 
 ### Move a local machine to the cloud
 
-`smol machine move --name NAME` moves a running local machine to the cloud, processes and all: it pauses the machine, uploads the saved execution as a checkpoint and resumes it as a cloud machine. Commands that name the machine then reach the cloud copy, and the paused one stays here as `local/NAME` until `smol machine resume` runs it again or `smol machine rm` removes it. `--keep-local` leaves the local machine running and sends a copy as of now, and `--as` names the cloud machine. The cloud copy never gets an allow list the local machine did not have. When a move without `--keep-local` fails, the local machine stays paused with its execution saved, and `smol machine resume --name NAME` continues it here.
+`smol machine move --name NAME` moves a running local machine to the cloud, processes and all: it pauses the machine, uploads the saved execution as a checkpoint and resumes it as a cloud machine. Commands that name the machine then reach the cloud copy, and the paused one stays here as `local/NAME` until `smol machine resume` runs it again or `smol machine rm` removes it. `--keep-local` leaves the local machine running and sends a copy as of now, and `--as` names the cloud machine. The cloud copy gets open outbound access when the local machine has it, and a blocked network when it does not; `--net` and `--no-net` choose instead, though `--net` cannot give a network to a machine created without one. When a move without `--keep-local` fails, the local machine stays paused with its execution saved, and `smol machine resume --name NAME` continues it here.
 
-From `smol` v1.41.2 a machine created without networking, or with an allow list, moves too; an older release is refused with `source reference must name a registry image, not a path or local source on the node`.
+From `smol` v1.46.0 a move also prints a link that opens the moved machine's terminal in the browser. A terminal open in the local machine keeps its program running through the move, and the next plain shell opened there picks it up.
+
+From `smol` v1.41.2 a machine created without networking moves too; an older release is refused with `source reference must name a registry image, not a path or local source on the node`.
 
 A move has these limits:
 
+- A move does not carry over a limit on outbound access: an allow list, `--block-private`, a denied range, or published ports without `--net`. From `smol` v1.45.7 such a machine is refused, and left unchanged, unless you pass `--net` for open access or `--no-net` for none.
 - When the machine publishes a port, the move waits for that port to accept connections in the cloud copy. If nothing listens within 10 minutes, it deletes the cloud copy; without `--keep-local` the local machine stays paused. Start the service before you move, or move a machine without published ports.
 - A move is refused when the cloud node lacks a CPU instruction set the local guest was given.
 
