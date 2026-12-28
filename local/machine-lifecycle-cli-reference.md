@@ -808,6 +808,7 @@ egress: egress policy (--allow-cidr/--allow-host/--outbound-localhost-only/--blo
 | `--allow-host` | Allow egress to a hostname and its subdomains. From v1.38.0 a name never opens the host itself: an answer in loopback, `0.0.0.0/8` or link-local is dropped, and a name with no other answer, such as `localhost`, is refused, so reach the host's loopback with `--allow-cidr` |
 | `--allow-host-pattern` | Allow egress to an exact hostname, or to the subdomains of `*.domain`; any other pattern is refused |
 | `--allow-cidr` | Allow egress to a CIDR |
+| `--enforce-sni` | From v1.45.0, on `machine run` and `machine create`: also hold each connection to the names in the `--allow-host` list, not only to their addresses, as [Networking](/docs/introduction/concepts/isolation-networking-credentials#networking) describes. Refused without `--allow-host` or `--allow-host-pattern` |
 | `--allow-udp` | Allow UDP to a CIDR, optionally on one port or a range, as `CIDR[:PORT[-END]]`; a `--deny-cidr` still wins; implies `--net` |
 | `--block-private` | Keep the public internet open and block private, internal and link-local destinations, cloud metadata and the host's loopback, and from v1.38.2 every address the host itself holds, such as a public IPv6 or a VPN address; implies `--net` |
 | `--allow-private` | Reopen one private CIDR under `--block-private`, which it implies; cloud metadata stays blocked. From v1.38.0 also on `machine update`, with `--remove-allow-private` and `--reset-allow-private` |
