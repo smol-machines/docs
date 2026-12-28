@@ -263,6 +263,7 @@ The Cloud API also provides endpoints for:
 - Resizing a machine's vCPUs, memory or disk, `POST /v1/machines/{id}/resize` with any of `cpus`, `memoryMb` and `diskGb`: in place on a started machine, and at the next start or resume on a stopped or paused one. Memory and disk only grow; any other state answers `409`
 - Resetting the idle clock without running anything, `POST /v1/machines/{id}/keepalive`
 - Changing labels in any state, `PATCH /v1/machines/{id}/labels`, and finding machines by them with `GET /v1/machines?label=key=value`
+- Reaching a published TCP port over a WebSocket, `GET /v1/machines/{id}/tunnel/{port}`, as [Ingress and published ports](/docs/cloud/lifecycle-storage-networking#ingress-and-published-ports) describes
 - Minting a short-lived token that opens only one machine's connect bridge, `POST /v1/machines/{id}/connect-token`
 - Replacing a machine's published ports, live while it runs, `PUT /v1/machines/{id}/ports` with `{"ports": [{"port": 8080}]}`
 - Replacing a machine's outbound network policy, `PUT /v1/machines/{id}/network` with the create's `network` object: live from one allow list to another on a started machine, otherwise at the next start

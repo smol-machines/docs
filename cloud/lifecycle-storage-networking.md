@@ -350,6 +350,8 @@ curl --fail \
 
 The connect route also accepts WebSocket upgrades for clients that need a bidirectional connection.
 
+For a TCP service that does not speak HTTP, such as SSH or a database, `GET /v1/machines/{id}/tunnel/{port}` opens a WebSocket whose binary frames carry the raw bytes of one TCP connection to a published guest port. The key needs the `machine:exec` scope. A stopped or paused machine is started first, `404` means no such machine or published port, and `502`, `503` or `504` means nothing answers on the port. In Python, `async with machine.tunnel(22) as endpoint` on an `AsyncMachine` opens a local address, `endpoint.host` and `endpoint.port`, that any TCP client can use; install `smolmachines[tunnel]` for it. In Rust, `machine.tunnel(22)?` does the same.
+
 Set `public: true` only when the service should be reachable without the caller's API authorization. Public ingress exposes application traffic, so the application must provide any authentication and authorization it needs.
 
 To change the ports of a machine that already exists, send the whole new list to `PUT /v1/machines/{id}/ports`:
