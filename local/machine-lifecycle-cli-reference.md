@@ -568,10 +568,15 @@ smolvm machine update --name dev --remove-env LOG_LEVEL
 On a running machine each prints `running; new commands get it now, processes already running keep
 theirs until restarted`, and the change is kept for later starts.
 
-On a stopped machine it also takes `--remove-volume HOST:GUEST`, `--no-gpu`,
+On a stopped machine it also takes `--remove-volume [HOST:]GUEST`, `--no-gpu`,
 `--no-rosetta` and `--no-egress-interceptor` to take a setting back out, and `--storage` and
 `--overlay` to grow the disks of a machine that has started at least once; on one that never
-started they fail with `open disk: No such file or directory`.
+started they fail with `open disk: No such file or directory`. From v1.45.11 `--remove-volume` takes the
+guest path alone, and one update can take a mount away and put another in its place:
+
+```bash
+smolvm machine update --name dev --remove-volume /app -v ./other:/app
+```
 
 From v1.38.0 it also replaces the workload command of a stopped machine, from its next start. The
 command goes after `--`, and a command without it is refused rather than guessed at:
