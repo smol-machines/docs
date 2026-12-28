@@ -28,7 +28,7 @@ curl --fail -X PATCH "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/labels" \
 
 ### Start
 
-`POST /v1/machines/{id}/start` starts a stopped machine. An exec request also starts a stopped machine automatically. `?waitReady=true` holds the start's answer until the machine is ready, so the response already carries a working URL.
+`POST /v1/machines/{id}/start` starts a stopped machine. An exec, a terminal or a file request also starts a stopped machine, and resumes a paused one whoever paused it, automatically. `?waitReady=true` holds the start's answer until the machine is ready, so the response already carries a working URL.
 
 Starting and ready are separate conditions:
 
@@ -55,7 +55,7 @@ The create request can include:
   A machine that publishes a port and sets no `autoStopSeconds` can still be stopped when idle by the platform's default timeout, unless its plan includes always-on. Set `autoStopSeconds` yourself to choose the timeout; a machine with no published port is not stopped this way.
   `0` means never auto-stop. On a plan without always-on, `0` together with `ports` is refused with `422` while an idle default is in force.
   On the free plan, until an account makes its [first payment](/docs/cloud#1-create-an-account-and-api-key), a machine stops 3 hours after its last activity, with or without a published port: a shorter `autoStopSeconds` is kept, and a longer one, `0` or none counts as 3 hours. A background job or a resumable exec does not keep such a machine running; an exec in progress does.
-- `idleAction`: what the idle timeout does. `stop`, the default, ends the machine's processes. `pause` saves the machine, memory included, so its processes carry on when it resumes, and a paused machine with a published port resumes on its next request. Records show it as `idleAction`.
+- `idleAction`: what the idle timeout does. `stop`, the default, ends the machine's processes. `pause` saves the machine, memory included, so its processes carry on when it resumes, and a machine paused this way with a published port resumes on its next request. One you paused yourself stays paused through a request to its port, which answers `503`; an exec, a terminal, a file request or `POST /v1/machines/{id}/resume` resumes it. Records show it as `idleAction`.
 - `ttlSeconds`: hard lifetime limit: the machine is deleted this many seconds after creation regardless of activity, on the same sweep and offset.
 - `ephemeral`: the machine is deleted (not kept as stopped) once it stops.
 

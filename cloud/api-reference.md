@@ -95,7 +95,7 @@ POST /v1/machines/{id}/jobs/{job_id}/cancel
 ```
 
 `POST` takes `command`, with optional `cwd`, `env`, `user` and `timeoutSeconds`, and returns `202`
-at once; it wakes a stopped machine, and a running job keeps the machine from auto-stopping, except
+at once; it wakes a stopped or paused machine, and a running job keeps the machine from auto-stopping, except
 before the account's first payment, when a machine [stops 3 hours after you last use it](/docs/cloud/lifecycle-storage-networking#automatic-cleanup)
 whatever job it runs. A job's
 `state` is `running`, `exited` with its `exitCode`, or `lost` when the machine stopped or restarted
@@ -137,7 +137,7 @@ GET /v1/machines/{id}/exec/interactive   (WebSocket upgrade)
 | `ws_ticket` | A one-time ticket from `POST /v1/auth/ws-ticket`, for clients that cannot set an `Authorization` header on a WebSocket, such as browsers. Servers should send the bearer header instead. |
 | `access_token` | Your API key in the URL, still accepted for the same clients. Prefer `ws_ticket`, which keeps the key out of the URL. |
 
-The key needs the `machine:exec` scope. A stopped machine is started before the terminal opens.
+The key needs the `machine:exec` scope. A stopped or paused machine is started before the terminal opens.
 
 A ticket stands in for the key that minted it. `POST /v1/auth/ws-ticket` with the key in the `Authorization` header answers `{"ticket": "wst_...", "expiresInSeconds": 30}`; the ticket opens one socket within those 30 seconds, with that key's scopes and the account its `Smol-Tenant` header named. A used, unknown or expired ticket answers `401` with the code `bad_ticket`, and an upgrade that sends both a ticket and an `Authorization` header answers `400`. Mint the ticket on your server and hand it to the page, and the key never reaches the browser.
 
@@ -528,7 +528,7 @@ a stopped machine still holds its slot.
 
 ## Errors and request IDs
 
-Use the HTTP status code first. An `exec` whose command failed still answers `200`; read `exitCode`. Error bodies are RFC 9457 `application/problem+json`: a stable `code`, a `detail` sentence, and `retryable`, which is true for `408`, `429`, `502`, `503` and `504`; those also carry `Retry-After` in seconds. An exec whose machine stopped under it returns `503` with code `machine_interrupted`: the command may have partly run, and a retry runs it again. Two other refusals are worth retrying after a wait: a branch answers `409` "branches of this source made no progress ...; retry" while it waits behind its siblings, and a start answers `422` "no ready <arch> node" while no node of that architecture is up. So do a command that starts a stopped machine and a create with `"start": true`, which then deletes the machine it made; a create without `start` places nothing and never answers it. A start refused this way, explicit or automatic, leaves the machine `stopped`, not `error`, and so does one refused with `402`, `409` or `503`. Any other failed start leaves it in `error`, and a start from there is accepted. For guest exit codes and SDK error patterns, see [Error handling](/docs/guides/error-handling).
+Use the HTTP status code first. An `exec` whose command failed still answers `200`; read `exitCode`. Error bodies are RFC 9457 `application/problem+json`: a stable `code`, a `detail` sentence, and `retryable`, which is true for `408`, `429`, `502`, `503` and `504`; those also carry `Retry-After` in seconds. An exec whose machine stopped under it returns `503` with code `machine_interrupted`: the command may have partly run, and a retry runs it again. A command that cannot start answers `422` on `/execs`, with code `command_not_found`, `command_not_executable` or `exec_user_not_found`; `/exec` does so only for `exec_user_not_found`, and answers `200` with `exitCode` 255 for the other two. Two other refusals are worth retrying after a wait: a branch answers `409` "branches of this source made no progress ...; retry" while it waits behind its siblings, and a start answers `422` "no ready <arch> node" while no node of that architecture is up. So do a command that starts a stopped machine and a create with `"start": true`, which then deletes the machine it made; a create without `start` places nothing and never answers it. A start refused this way, explicit or automatic, leaves the machine `stopped`, not `error`, and so does one refused with `402`, `409` or `503`. Any other failed start leaves it in `error`, and a start from there is accepted. For guest exit codes and SDK error patterns, see [Error handling](/docs/guides/error-handling).
 
 [Error handling](/docs/guides/error-handling#rest-api-errors) says what each status means.
 

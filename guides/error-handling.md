@@ -139,12 +139,23 @@ Typical meanings:
 - `401` or `403`: missing, invalid, or insufficient credentials
 - `402`: a billing restriction on the account: no card on file yet, an exhausted balance, or a budget or monthly outbound data limit reached. See [usage and account](/docs/cloud/api-reference#usage-and-account)
 - `404`: machine or other resource does not exist, or is not yours
-- `409`: lifecycle conflict or duplicate name; code `exec_exited` means the command had ended before the input you sent to it, so stop sending
-- `422`: the body parsed but did not satisfy the schema, or the request was refused by a quota. A quota refusal names the plan and the ceiling it hit, so the body is worth surfacing to whoever triggered the call. See [plan limits](/docs/cloud/api-reference#plan-limits)
+- `409`: lifecycle conflict or duplicate name; code `exec_exited` means the command had ended before the input you sent to it, so stop sending. `machine_not_running` means the machine is stopped, or its VM stopped on its own: start it, then resend. `machine_paused` means it is paused: resume it, or resend an exec, which resumes it
+- `422`: the body parsed but did not satisfy the schema, or the request was refused by a quota, or a command could not start, below. A quota refusal names the plan and the ceiling it hit, so the body is worth surfacing to whoever triggered the call. See [plan limits](/docs/cloud/api-reference#plan-limits)
 - `429`: rate limited; wait `Retry-After` seconds, then resend. The request never ran
 - `503` with code `machine_interrupted`: the machine stopped or became unreachable while an exec ran. Wait `Retry-After`; resend only a command that is safe to run twice
+- `503` with code `machine_paused`: smol cloud paused the machine briefly and resumes it itself. The command never ran; wait `Retry-After`, then resend
 - `502`, `503`, `504`: briefly unavailable; wait `Retry-After`, then resend requests that are safe to repeat
 - `500`: server error; not marked retryable
+
+A command that cannot start is reported differently by each route:
+
+| Cause | `POST /exec` | `POST /exec/stream` | `POST /execs` |
+|---|---|---|---|
+| No such program, or a whole command line sent as one word | `200`, `exitCode` 255 | `error` event | `422` `command_not_found` |
+| The file is there but not executable | `200`, `exitCode` 255 | `error` event | `422` `command_not_executable` |
+| The `user` or group does not exist in the machine | `422` `exec_user_not_found` | `error` event | `422` `exec_user_not_found` |
+
+With exit code 255, `stderr` says what was wrong. The stream answers `200` before the command starts, so read its `error` event. A command that a shell cannot find, such as `["sh", "-c", "nope"]`, ends with exit code 127, because the shell itself started.
 
 Every response with `retryable: true` carries `Retry-After`. The status does not separate client errors cleanly, so read `code` and `detail` rather than branching on the status alone: a wrong field name, a wrong type and a quota refusal are all `422` (`unprocessable`), and a body that parses but breaks a semantic rule comes back as `400`.
 
