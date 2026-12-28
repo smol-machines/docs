@@ -192,7 +192,7 @@ config = MachineConfig(
 )
 ```
 
-`MountSpec` maps host directories into local machines. A cloud machine has no host to map from and keeps its data on its own filesystem.
+`MountSpec` maps host directories into local machines. A cloud machine has no host to map from: it keeps its data on its own disk, or on a shared [filesystem](/docs/sdk/machine-api#filesystemmount) passed in `filesystems`.
 
 `run()`, `pullImage()` / `pull_image()`, and `listImages()` / `list_images()` are local-only. Create a cloud machine from an image and use `exec()` instead.
 
