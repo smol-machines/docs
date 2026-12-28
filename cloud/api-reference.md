@@ -52,7 +52,7 @@ Machine creation accepts an OCI image or a `.smolmachine` registry reference as 
 
 `command` replaces the source's own entrypoint and command as what the machine runs when it starts. It takes an argument list, or, as an exec's `command` does, one string run with `sh -lc`; a blank string is refused.
 
-When `resources` is omitted, a machine currently defaults to 4 vCPUs and 8192 MB of memory. When `network` is omitted, outbound access defaults to **open**, so set `network.mode` explicitly (`blocked` or `allowCidrs`) when egress policy matters. Note a `blocked` machine also cannot pull its image, which runs in-guest, unless the image is already cached on its node. Larger machines cost more, so pass `resources` explicitly (for example `{"cpus": 1, "memoryMb": 256}`) rather than relying on the default. Disk per machine is capped by the plan, which `effectiveMaxDiskGb` shows; 16 TiB is the most any request can ask for. Check the OpenAPI document for the current request limits.
+When `resources` is omitted, a machine currently defaults to 4 vCPUs and 8192 MB of memory. When `network` is omitted, outbound access defaults to **open**, so set `network.mode` explicitly (`blocked` or `allowCidrs`) when egress policy matters. Note a `blocked` machine also cannot pull its image, which runs in-guest, unless the image is already cached on its node. Larger machines cost more, so pass `resources` explicitly (for example `{"cpus": 1, "memoryMb": 256}`) rather than relying on the default. The largest disk one machine may ask for is `effectiveMaxDiskGb` in `GET /v1/account`. Disk is charged for what the machine writes, not for the size asked for. Check the OpenAPI document for the current request limits.
 
 `resources.diskDurability` is `full` (the default), where a guest `fsync` waits for the node's disk, or `deferred`, which is faster for fsync-heavy work and can lose recent writes if the node crashes; a branch keeps its source's.
 
@@ -510,7 +510,7 @@ three to the plan's limits at once; a card on file does not. Its refusals read:
 
 ```text
 concurrency limit reached: an account that has not made a payment yet can run 1 machine at once; add credit at https://smolmachines.com/console/usage to run up to your plan's limit
-machine size exceeds what an account that has not made a payment yet can run, up to 2 vCPU, 5 GB memory and 50 GB disk per machine (requested 4 vCPU, 8 GB); add credit at https://smolmachines.com/console/usage to use your plan's full limit
+machine size exceeds what an account that has not made a payment yet can run, up to ... per machine (requested 4 vCPU, 8 GB); add credit at https://smolmachines.com/console/usage to use your plan's full limit
 ```
 
 Until that payment its machines also [stop 3 hours after you last use them](/docs/cloud/lifecycle-storage-networking#automatic-cleanup).
