@@ -70,6 +70,12 @@ Every row but the last is a problem body: `{"type","title","status","detail","co
 | Missing scope | `403` | `forbidden` | Stop. `detail` names the scope; the key needs minting again |
 | Body is not JSON | `400` | `bad_request` | Fix the request |
 | Body parses, schema unsatisfied | `422` | `unprocessable` | Fix the request. **Not** retryable |
+| Command not in the machine, on `/execs` | `422` | `command_not_found` | Install it, fix the path, or send each word as its own item |
+| Command file not executable, on `/execs` | `422` | `command_not_executable` | `chmod +x` it, or run it with its interpreter |
+| `user` or group not in the machine | `422` | `exec_user_not_found` | Name one that exists |
+| Machine is stopped, or its VM stopped on its own | `409` | `machine_not_running` | Start the machine, then resend |
+| Machine is paused | `409` | `machine_paused` | Resume it, or resend an exec, which resumes it |
+| Machine paused briefly by the service | `503` | `machine_paused` | Wait `Retry-After`, then resend. It never ran |
 | Semantic rule broken | `400` | `bad_request` | Fix the request. See the counterexample below |
 | No such machine | `404` | `not_found` | Stop |
 | Duplicate name | `409` | `conflict` | Choose another name |
@@ -80,7 +86,7 @@ Every row but the last is a problem body: `{"type","title","status","detail","co
 | **Guest command failed** | **`200`** | none, JSON `exitCode` non-zero | **Read `exitCode`** |
 
 Guest exit codes worth knowing: `42` is whatever the command returned, `124` is a timeout, and
-`255` is an executable that was not found.
+`255` is, on `/exec`, a program that is missing or not executable; `stderr` says which.
 
 ## The 400 versus 422 split does not hold
 
@@ -98,8 +104,9 @@ allowCidrs network mode requires at least one CIDR or host
 http=400
 ```
 
-So a client cannot triage by status alone. The `code` narrows it, but every `422` shares
-`unprocessable`, so a quota refusal and a typo still differ only in `detail`.
+So a client cannot triage by status alone. The `code` narrows it for a command that could not
+start, but the other `422`s share `unprocessable`, so a quota refusal and a typo still differ only in
+`detail`.
 
 ## Security defaults, and why they are the defaults
 
@@ -132,6 +139,13 @@ So a client cannot triage by status alone. The `code` narrows it, but every `422
 - **`501`** was recorded from the export route by an earlier run and was not re-provoked here.
 
 ## Corrections
+
+### 2026-12-28, smol v1.46.0
+
+Added the `422` codes for a command that cannot start and the `machine_not_running` and
+`machine_paused` rows, read from the service's source and **not run against a live machine**. The
+script's missing interpreter check stands: `/exec` still gives `200` and exit code 255 for it, as run
+on the smolvm v1.46.0 engine.
 
 ### 2026-11-09, smol v1.32.4
 
