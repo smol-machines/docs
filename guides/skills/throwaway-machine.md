@@ -203,7 +203,11 @@ Read these when the situation calls for them; they are not needed for a normal r
 - **`--allow-host` grants a name and its subdomains, and the run still has a network stack.**
   `--allow-host-pattern` grants the exact name only. Prefer either to `--net`, but treat it as a
   narrower opening rather than as no opening. A denial under it looks like a DNS
-  failure, so a workload can fail confusingly rather than obviously.
+  failure, so a workload can fail confusingly rather than obviously. The grant is by address, so
+  another site served from the same address (a shared CDN) is reachable too; from v1.45.0
+  `--enforce-sni` holds each connection to the allowed names. It refuses anything that names no host,
+  SSH and database protocols included, drops UDP that no `--allow-udp` rule admits, cannot see
+  inside TLS, and checks only the first request on a plain HTTP connection ([traps](https://github.com/smol-machines/smolvm/blob/main/docs/throwaway-machine/references/traps.md)).
 - **The repo is `:ro` because a read-only mount is enforced by the guest kernel**, not by the
   workload's good behaviour. `verify.sh` tries to write it and asserts the write failed, then checks
   from the host that nothing landed.
