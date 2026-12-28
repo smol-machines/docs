@@ -207,7 +207,7 @@ These changed:
   size, which on this run was 4 CPUs and 8192 MiB: a larger machine than asked for, billed as one.
 - The base rate no longer dominates a short run. Each machine on this run billed about 830
   micros of CPU however short it lived (1 to 66 seconds), against a base of 11 to 733 micros. The
-  base term still reconciles exactly; see `cloud-usage`.
+  base term still reconciled exactly. The base rate has been replaced since; see `cloud-usage`.
 - `smol cloud logs` now reads back the output of a detached `smol cloud exec`.
 - Not re-run: branching, a published port and `ready`, ingress forwarding the key, and the CLI's
   exit code from `smol cloud exec`.
@@ -611,8 +611,10 @@ documented lower bound. One observed pass:
 uptime_s=157  micros=1810
 ```
 
-`baseMicros` dominates for a short-lived small machine: you are paying for the machine existing,
-not for its CPU. `execMicros` is always 0.
+That sample is from the old rates: about 1744 of its 1810 micros were an hourly base charge that is
+gone. A machine's bill is now the CPU and memory it used, and the minimum for each running hour is
+charged on the account, as `cloud-usage` describes.
+`execMicros` is always 0.
 
 ### `periodUsage.machineCount` is not a live count
 

@@ -48,7 +48,7 @@ A machine in `state: "started"` is not yet ready for work. Wait for `ready` to b
 
 - An agent's own account is a new account like any other. It creates nothing, an API key included, until a card is on file; the card brings $5 of sign-up credit to run machines on; and its first payment adds the rest. See [Plan limits](/docs/cloud/api-reference#plan-limits) and [pricing](/pricing).
 - Inboxes on `agentmail.to` share one email domain. If many accounts sign up from the same email domain or network on one day, later ones create nothing until they add credit or turn on auto-recharge, and receive the credit later, once a payment has settled. An agent in your organization uses the organization's credit instead.
-- A stopped machine pays no base, CPU or memory charge, but its disk is still billed until the machine is deleted.
+- A stopped machine has no CPU, memory or minimum charge, but its disk counts toward the account's storage until the machine is deleted.
 
 ## Links
 

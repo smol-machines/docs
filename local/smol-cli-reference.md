@@ -11,11 +11,11 @@ title: smol CLI Reference
 On macOS (Apple Silicon) and Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/smol-machines/smol/v1.43.0/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/smol-machines/smol/v1.46.0/scripts/install.sh | bash
 smol --version
 ```
 
-The script downloads the release bundle, checks its checksum, unpacks it under `~/.smol` and links `smol` into `~/.local/bin`. It installs the latest release; `SMOL_VERSION=v1.43.0` pins one, and `PREFIX` and `BIN_DIR` change those places. `smol --version` prints the CLI version and the engine version it carries, for example `smol 1.43.0 (engine smolvm 1.43.0)`.
+The script downloads the release bundle, checks its checksum, unpacks it under `~/.smol` and links `smol` into `~/.local/bin`. It installs the latest release; `SMOL_VERSION=v1.46.0` pins one, and `PREFIX` and `BIN_DIR` change those places. `smol --version` prints the CLI version and the engine version it carries, for example `smol 1.46.0 (engine smolvm 1.46.0)`.
 
 Sign in to reach smol cloud:
 
@@ -64,7 +64,7 @@ smol machine exec --name dev -- uname -a
 smol machine rm --name dev --yes
 ```
 
-`smol machine move --name NAME` moves a running local machine to smol cloud, processes and memory included. [Move a local machine to the cloud](/docs/cloud/lifecycle-storage-networking#move-a-local-machine-to-the-cloud) lists its limits.
+`smol machine move --name NAME` moves a running local machine to smol cloud, processes and memory included. A machine that limits its outbound access also needs `--net` or `--no-net`. [Move a local machine to the cloud](/docs/cloud/lifecycle-storage-networking#move-a-local-machine-to-the-cloud) lists its limits.
 
 `smol machine ssh --name NAME` opens SSH to a local machine, starting it first when it is stopped, and `smol machine ssh --name NAME -- COMMAND` runs one command; SSH joins the words of `COMMAND` into one line, as `ssh` does. `smol machine ssh-config --name NAME` prints the host name and the path of a generated SSH config as JSON, `{"host": ..., "config": ...}`, for an editor or `ssh -F`; [Connect over SSH](/docs/local/machine-lifecycle-cli-reference#connect-over-ssh) shows that config at work.
 
@@ -103,6 +103,26 @@ smol cloud deploy library/python:3.12 --name agent --fs project:/work
 
 Every computer and machine that opens a filesystem can write to it at the same time.
 Add `:ro` to `--fs`, or `--read-only` to `mount`, to only read.
+
+| Command | What it does |
+|---|---|
+| `smol fs flush PATH` | Send every edit in a mount now |
+| `smol fs reload PATH` | Send your edits, then bring in what the others have sent |
+| `smol fs status PATH` | Show the state of a mount |
+| `smol fs prefetch PATH` | Download files into the local cache, so they open offline too until the cache needs their space |
+| `smol fs unmount PATH` | Send every edit and close the mount |
+| `smol fs rm project:/file` | Delete a file, or a folder with `--yes` |
+| `smol fs rm project --yes` | Delete the filesystem and everything in it |
+
+Stop the machines that use a filesystem and unmount it on your computers before you delete it.
+The delete is refused while a running machine has it mounted, or while something holds a
+`--single-writer` one for writing, unless `--force`. A computer that has an ordinary one open
+does not stop the delete, and edits not sent yet are lost.
+
+On Windows, `mount` needs ProjFS turned on and a folder on a local
+NTFS disk. A filesystem made with `smol` 1.45.7 or earlier lets
+[one writer in at a time](/docs/cloud/lifecycle-storage-networking#one-writer-at-a-time), and
+`smol fs ls` shows which kind each one is.
 
 See [Share files between machines and computers](/docs/cloud/lifecycle-storage-networking#share-files-between-machines-and-computers).
 

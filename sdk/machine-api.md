@@ -353,6 +353,7 @@ Cloud authentication also reads `SMOL_CLOUD_TOKEN`. The base URL override is `SM
 | `name` | `name` | Both | Name; generated when omitted |
 | `image` | `image` | Both | Required for cloud; optional for local |
 | `mounts` | `mounts` | Local | Host-directory mounts |
+| `filesystems` | `filesystems` | Cloud | From smolmachines 1.45.13: [filesystems](#filesystemmount) to open in the machine |
 | `ports` | `ports` | Both | Host-to-guest or published port mappings |
 | `resources` | `resources` | Both | CPU, memory, disk, network, and local GPU settings |
 | `persistent` | `persistent` | Local | Keep the local machine record |
@@ -412,6 +413,36 @@ machine keeps its data on its own filesystem. See
 :::
 
 Set `readOnly` / `read_only` explicitly for every mount. Use read-only mounts for source code and writable mounts only for directories the guest must change.
+
+### `FilesystemMount`
+
+Cloud only, from smolmachines 1.45.13: a [filesystem](/docs/cloud/lifecycle-storage-networking#share-files-between-machines-and-computers) of your account, opened at a path in the machine.
+
+```ts
+import { Filesystem, Machine } from "smolmachines";
+
+const cloud = { target: "cloud" } as const;
+await Filesystem.create({ name: "project" }, cloud);
+const machine = await Machine.create({
+  image: "python:3.12",
+  filesystems: [{ name: "project", mountPath: "/work", readOnly: false }],
+}, cloud);
+```
+
+```python
+from smol import ConnectOptions, Filesystem, FilesystemMount, Machine, MachineConfig
+
+cloud = ConnectOptions(target="cloud")
+Filesystem.create("project", conn=cloud)
+machine = Machine.create(
+    MachineConfig(image="python:3.12", filesystems=[FilesystemMount("project", "/work", read_only=False)]),
+    cloud,
+)
+```
+
+`Filesystem.list()` returns every filesystem in the account, and `Filesystem.delete(name)` deletes one with its files. It is refused while a running machine has it mounted, or while something holds a single-writer one for writing, unless `force` is set. A computer that has an ordinary one open does not stop the delete, so unmount it there first. `singleWriter` (`single_writer`) at create lets one machine or computer write at a time and cannot be changed later. A machine with a filesystem needs open outbound access, so an allow list is refused. A local machine refuses `filesystems`; open one with `smol fs mount` and pass the folder in `mounts` instead.
+
+In Go: `smol.CreateFilesystem`, `smol.ListFilesystems`, `smol.DeleteFilesystem` and the config's `Filesystems`. In Rust: `Filesystem::create`, `list` and `delete`, and `.filesystem(FilesystemMount::new("project", "/work"))` on the config.
 
 ### `PortSpec`
 

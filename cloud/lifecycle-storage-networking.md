@@ -28,7 +28,7 @@ curl --fail -X PATCH "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/labels" \
 
 ### Start
 
-`POST /v1/machines/{id}/start` starts a stopped machine. An exec request also starts a stopped machine automatically. `?waitReady=true` holds the start's answer until the machine is ready, so the response already carries a working URL.
+`POST /v1/machines/{id}/start` starts a stopped machine. An exec, a terminal or a file request also starts a stopped machine, and resumes a paused one whoever paused it, automatically. `?waitReady=true` holds the start's answer until the machine is ready, so the response already carries a working URL.
 
 Starting and ready are separate conditions:
 
@@ -41,11 +41,11 @@ Poll the machine until `ready` is true before sending dependent work. Probe the 
 
 `POST /v1/machines/{id}/stop` stops compute while preserving the machine filesystem. Installed packages and files remain available after the next start.
 
-Current public pricing states that stopped machines have no base, CPU, or memory charge. Stored disk continues to bill. Check the [pricing page](/pricing) for current rates.
+A stopped machine has no CPU, memory or minimum charge. What its disk holds still counts toward your account's storage, which is charged above the plan's allowance. Check the [pricing page](/pricing) for current rates.
 
 ### Delete
 
-`DELETE /v1/machines/{id}` removes the machine. Export any required data first. Deleting the machine ends billing for its machine storage.
+`DELETE /v1/machines/{id}` removes the machine. Export any required data first. Deleting the machine ends the charge for its storage.
 
 ### Automatic cleanup
 
@@ -55,7 +55,7 @@ The create request can include:
   A machine that publishes a port and sets no `autoStopSeconds` can still be stopped when idle by the platform's default timeout, unless its plan includes always-on. Set `autoStopSeconds` yourself to choose the timeout; a machine with no published port is not stopped this way.
   `0` means never auto-stop. On a plan without always-on, `0` together with `ports` is refused with `422` while an idle default is in force.
   On the free plan, until an account makes its [first payment](/docs/cloud#1-create-an-account-and-api-key), a machine stops 3 hours after its last activity, with or without a published port: a shorter `autoStopSeconds` is kept, and a longer one, `0` or none counts as 3 hours. A background job or a resumable exec does not keep such a machine running; an exec in progress does.
-- `idleAction`: what the idle timeout does. `stop`, the default, ends the machine's processes. `pause` saves the machine, memory included, so its processes carry on when it resumes, and a paused machine with a published port resumes on its next request. Records show it as `idleAction`.
+- `idleAction`: what the idle timeout does. `stop`, the default, ends the machine's processes. `pause` saves the machine, memory included, so its processes carry on when it resumes, and a machine paused this way with a published port resumes on its next request. One you paused yourself stays paused through a request to its port, which answers `503`; an exec, a terminal, a file request or `POST /v1/machines/{id}/resume` resumes it. Records show it as `idleAction`.
 - `ttlSeconds`: hard lifetime limit: the machine is deleted this many seconds after creation regardless of activity, on the same sweep and offset.
 - `ephemeral`: the machine is deleted (not kept as stopped) once it stops.
 
@@ -72,7 +72,7 @@ In a [sub-organization](/docs/cloud/organizations#who-does-what-in-a-sub-organiz
 | Setting | Route | SDK and CLI | When it applies |
 |---|---|---|---|
 | Published ports | `PUT /v1/machines/{id}/ports`, [below](#ingress-and-published-ports) | `publish()` and `unpublish()` in Node and Python, `Publish` and `Unpublish` in Go; no Rust `Machine` method and no `smol` command | Started: at once, no restart. Stopped: at the next start |
-| Outbound network | `PUT /v1/machines/{id}/network`, [below](#change-the-network-of-an-existing-machine) | From smol v1.36.1, `setNetworkPolicy()` in Node, `set_network_policy()` in Python, `SetNetworkPolicy` in Go; Rust's `update_network()` is local only, and no `smol` command | Started: one allow list for another, at once; to or from `open` needs a stop first. Stopped: at the next start. A restored machine runs with the network its checkpoint was captured with |
+| Outbound network | `PUT /v1/machines/{id}/network`, [below](#change-the-network-of-an-existing-machine) | From smol v1.36.1, `setNetworkPolicy()` in Node, `set_network_policy()` in Python, `SetNetworkPolicy` in Go; Rust's `update_network()` is local only, and no `smol` command | Started: one allow list for another, at once; to or from `open` needs a stop first. Stopped: at the next start. A machine restored from a checkpoint takes its network [at the restore](#branches-and-checkpoints) |
 | vCPUs, memory, disk | `POST /v1/machines/{id}/resize` | `resize()` in Node, Python and Rust; not in Go, and not `smol machine resize` | Started: in place. Stopped or paused: at the next start or resume. Memory and disk only grow |
 | Labels | `PATCH /v1/machines/{id}/labels`, [above](#find-a-machine-again) | From smol v1.37.3, `setLabels()` in Node, `set_labels()` in Python and Rust, `SetLabels` in Go; a `null`, `None` or `nil` value removes that label | Any state, at once |
 | Environment | `PUT /v1/machines/{id}/env` | From smol v1.37.3, `setEnv()` in Node, `set_env()` in Python and Rust, `SetEnv` in Go, which replace the whole set | Started: commands started from then on, at once; the workload itself at its next start. Stopped: at the next start. Starting, stopping, paused or a frozen branch base: `409` |
@@ -86,7 +86,7 @@ In a [sub-organization](/docs/cloud/organizations#who-does-what-in-a-sub-organiz
 
 The SDK label and environment methods work on cloud machines only. On a local machine they fail with a not-supported error; change a local machine's environment with `smolvm machine update -e`, as [Change a running machine](/docs/local/machine-lifecycle-cli-reference#change-a-running-machine) describes.
 
-Nothing changes `source`, `command`, `workdir`, `autoStopSeconds`, `idleAction`, `ttlSeconds`, `ephemeral`, `cacheDisk`, `remoteMounts` or `nestedVirt` on an existing machine. Create a new machine with the values you need, or checkpoint this one and restore it with new `env`, `autoStopSeconds`, `idleAction` or `labels`, as [Branches and checkpoints](#branches-and-checkpoints) describes.
+Nothing changes `source`, `command`, `workdir`, `autoStopSeconds`, `idleAction`, `ttlSeconds`, `ephemeral`, `cacheDisk`, `remoteMounts` or `nestedVirt` on an existing machine. Create a new machine with the values you need, or checkpoint this one and restore it with new `env`, `autoStopSeconds`, `idleAction`, `ttlSeconds`, `network` or `labels`, as [Branches and checkpoints](#branches-and-checkpoints) describes.
 
 ## Machine storage
 
@@ -116,8 +116,11 @@ smol fs get project ./copy        # or copy them here
 Every machine and computer that has the filesystem open can write to it, at the same
 time. What one writes appears in the others a few seconds later, with nothing to run.
 If two of them change the same file before seeing each other's change, both versions
-are kept: one under the file's name, and the other next to it as
-`NAME.conflict-ID`.
+are kept: one under the file's name, and the other next to it with the extension
+last, so `notes.txt` gives a `notes.conflict-1a2b3c.txt`.
+
+To skip the wait, `smol fs flush ~/project` sends your edits now, and
+`smol fs reload ~/project` also brings in what the others have sent.
 
 Writing does not need a connection. A computer that goes offline keeps working, and
 its changes appear in the others when it is back.
@@ -300,7 +303,7 @@ It answers `200` with the machine. What it accepts depends on the machine's stat
 - On a started machine, an allow list replaces another allow list at once, without a restart, from the machine's next connection or DNS lookup; a new list of only CIDRs leaves names the machine already looked up reachable until their DNS TTL expires. Lifting the allow list (`open`), or adding one to a machine running with `open`, answers `409` until the machine is stopped.
 - On a stopped machine, any change applies at its next start, except turning networking off. `blocked` on a machine that has run answers `422`; restrict it with `allowCidrs`, or create a new machine with `blocked`.
 - On a machine created with `POST /v1/machines` that has never started, any policy is recorded for its first start, `blocked` included.
-- A machine restored from a checkpoint runs with the network its checkpoint was captured with. To give it an allow list instead, start it once, then send the list: at once when it was captured with an allow list, or, when it was captured with `open` or `blocked`, after a stop and before the next start.
+- To give a machine restored from a checkpoint another network than the captured one, pass `network` in the [restore](#branches-and-checkpoints).
 
 An allow list with no host and no CIDR answers `400`, and so does a malformed CIDR or host. `blocked` on a machine that binds credentials answers `422`. A frozen branch base, or a machine in any other state, such as `creating` or `paused`, answers `409`. The Node, Python and Go SDKs send this request with the methods the [table above](#change-a-machine-after-create) names; no Rust method or `smol` command changes a cloud machine's network yet.
 
@@ -349,6 +352,8 @@ curl --fail \
 ```
 
 The connect route also accepts WebSocket upgrades for clients that need a bidirectional connection.
+
+For a TCP service that does not speak HTTP, such as SSH or a database, `GET /v1/machines/{id}/tunnel/{port}` opens a WebSocket whose binary frames carry the raw bytes of one TCP connection to a published guest port. The key needs the `machine:exec` scope. A stopped or paused machine is started first, `404` means no such machine or published port, and `502`, `503` or `504` means nothing answers on the port. In Python, `async with machine.tunnel(22) as endpoint` on an `AsyncMachine` opens a local address, `endpoint.host` and `endpoint.port`, that any TCP client can use; install `smolmachines[tunnel]` for it. In Rust, `machine.tunnel(22)?` does the same.
 
 Set `public: true` only when the service should be reachable without the caller's API authorization. Public ingress exposes application traffic, so the application must provide any authentication and authorization it needs.
 
@@ -404,18 +409,25 @@ smol cloud checkpoint restore CHECKPOINT_ID --name myapp-restored
 smol cloud checkpoint rm CHECKPOINT_ID
 ```
 
-`restore` creates and starts a new machine from the checkpoint. A restored machine runs with the network its checkpoint was captured with, and [Change the network of an existing machine](#change-the-network-of-an-existing-machine) shows how to give it another allow list. `POST /v1/checkpoints/{id}/restore` takes `name`, and with it `labels`, `env` for processes started after the restore, `autoStopSeconds`, `idleAction` and `ports`. The machine binds the credentials its checkpoint's machine bound, publishes the checkpoint's ports unless `ports` is given, and has no labels or env unless they are given. `ports`, when given, must list exactly the checkpoint's guest ports; anything else answers `422`. The API restore leaves the machine stopped; start it to resume. A downloaded artifact can also be restored locally with `smolvm machine create --from`, subject to the host requirements in [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots). Neither branching nor checkpoint provides a cross-architecture restore format.
+`restore` creates and starts a new machine from the checkpoint. A restored machine runs with the network its checkpoint was captured with, unless `--net` asks for open access. `POST /v1/checkpoints/{id}/restore` takes `name`, and with it `labels`, `env` for processes started after the restore, `network`, `autoStopSeconds`, `idleAction`, `ttlSeconds`, which deletes the machine that many seconds after the restore, and `ports`. The machine binds the credentials its checkpoint's machine bound, publishes the checkpoint's ports unless `ports` is given, and has no labels or env unless they are given. `ports`, when given, must list exactly the checkpoint's guest ports; anything else answers `422`. The API restore leaves the machine stopped; start it to resume. A downloaded artifact can also be restored locally with `smolvm machine create --from`, subject to the host requirements in [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots). Neither branching nor checkpoint provides a cross-architecture restore format.
+
+`network` in a restore is the object a create takes. The start applies it or fails: a checkpoint of a machine that had no network cannot be given one, and some captured with open access cannot be restricted, so the start answers `422` and says to leave `network` out.
+
+To survive a lost response, send a `requestId` of 1 to 128 letters, digits, `_` or `-` with the restore: `GET /v1/checkpoints/{id}/restores/{requestId}` finds the machine it made, and sending the same `requestId` again answers `409` instead of making a second one.
 
 To return the same machine to a checkpoint instead, `POST /v1/machines/{id}/rollback` replaces its running state with its newest checkpoint, or the one `checkpointId` names, and starts it again. It keeps the machine's id, name, network policy and credentials, discards the work done since, and is refused while the machine has live branches.
 
 ### Move a local machine to the cloud
 
-`smol machine move --name NAME` moves a running local machine to the cloud, processes and all: it pauses the machine, uploads the saved execution as a checkpoint and resumes it as a cloud machine. Commands that name the machine then reach the cloud copy, and the paused one stays here as `local/NAME` until `smol machine resume` runs it again or `smol machine rm` removes it. `--keep-local` leaves the local machine running and sends a copy as of now, and `--as` names the cloud machine. The cloud copy never gets an allow list the local machine did not have. When a move without `--keep-local` fails, the local machine stays paused with its execution saved, and `smol machine resume --name NAME` continues it here.
+`smol machine move --name NAME` moves a running local machine to the cloud, processes and all: it pauses the machine, uploads the saved execution as a checkpoint and resumes it as a cloud machine. Commands that name the machine then reach the cloud copy, and the paused one stays here as `local/NAME` until `smol machine resume` runs it again or `smol machine rm` removes it. `--keep-local` leaves the local machine running and sends a copy as of now, and `--as` names the cloud machine. The cloud copy gets open outbound access when the local machine has it, and a blocked network when it does not; `--net` and `--no-net` choose instead, though `--net` cannot give a network to a machine created without one. When a move without `--keep-local` fails, the local machine stays paused with its execution saved, and `smol machine resume --name NAME` continues it here.
 
-From `smol` v1.41.2 a machine created without networking, or with an allow list, moves too; an older release is refused with `source reference must name a registry image, not a path or local source on the node`.
+From `smol` v1.46.0 a move also prints a link that opens the moved machine's terminal in the browser. A terminal open in the local machine keeps its program running through the move, and the next plain shell opened there picks it up.
+
+From `smol` v1.41.2 a machine created without networking moves too; an older release is refused with `source reference must name a registry image, not a path or local source on the node`.
 
 A move has these limits:
 
+- A move does not carry over a limit on outbound access: an allow list, `--block-private`, a denied range, or published ports without `--net`. From `smol` v1.45.7 such a machine is refused, and left unchanged, unless you pass `--net` for open access or `--no-net` for none.
 - When the machine publishes a port, the move waits for that port to accept connections in the cloud copy. If nothing listens within 10 minutes, it deletes the cloud copy; without `--keep-local` the local machine stays paused. Start the service before you move, or move a machine without published ports.
 - A move is refused when the cloud node lacks a CPU instruction set the local guest was given.
 

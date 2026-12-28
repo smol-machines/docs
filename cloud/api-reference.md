@@ -52,7 +52,7 @@ Machine creation accepts an OCI image or a `.smolmachine` registry reference as 
 
 `command` replaces the source's own entrypoint and command as what the machine runs when it starts. It takes an argument list, or, as an exec's `command` does, one string run with `sh -lc`; a blank string is refused.
 
-When `resources` is omitted, a machine currently defaults to 4 vCPUs and 8192 MB of memory. When `network` is omitted, outbound access defaults to **open**, so set `network.mode` explicitly (`blocked` or `allowCidrs`) when egress policy matters. Note a `blocked` machine also cannot pull its image, which runs in-guest, unless the image is already cached on its node. Larger machines cost more, so pass `resources` explicitly (for example `{"cpus": 1, "memoryMb": 256}`) rather than relying on the default. Disk per machine is capped by the plan, which `effectiveMaxDiskGb` shows; 16 TiB is the most any request can ask for. Check the OpenAPI document for the current request limits.
+When `resources` is omitted, a machine currently defaults to 4 vCPUs and 8192 MB of memory. When `network` is omitted, outbound access defaults to **open**, so set `network.mode` explicitly (`blocked` or `allowCidrs`) when egress policy matters. Note a `blocked` machine also cannot pull its image, which runs in-guest, unless the image is already cached on its node. Larger machines cost more, so pass `resources` explicitly (for example `{"cpus": 1, "memoryMb": 256}`) rather than relying on the default. The largest disk one machine may ask for is `effectiveMaxDiskGb` in `GET /v1/account`. Disk is charged for what the machine writes, not for the size asked for. Check the OpenAPI document for the current request limits.
 
 `resources.diskDurability` is `full` (the default), where a guest `fsync` waits for the node's disk, or `deferred`, which is faster for fsync-heavy work and can lose recent writes if the node crashes; a branch keeps its source's.
 
@@ -95,7 +95,7 @@ POST /v1/machines/{id}/jobs/{job_id}/cancel
 ```
 
 `POST` takes `command`, with optional `cwd`, `env`, `user` and `timeoutSeconds`, and returns `202`
-at once; it wakes a stopped machine, and a running job keeps the machine from auto-stopping, except
+at once; it wakes a stopped or paused machine, and a running job keeps the machine from auto-stopping, except
 before the account's first payment, when a machine [stops 3 hours after you last use it](/docs/cloud/lifecycle-storage-networking#automatic-cleanup)
 whatever job it runs. A job's
 `state` is `running`, `exited` with its `exitCode`, or `lost` when the machine stopped or restarted
@@ -137,7 +137,7 @@ GET /v1/machines/{id}/exec/interactive   (WebSocket upgrade)
 | `ws_ticket` | A one-time ticket from `POST /v1/auth/ws-ticket`, for clients that cannot set an `Authorization` header on a WebSocket, such as browsers. Servers should send the bearer header instead. |
 | `access_token` | Your API key in the URL, still accepted for the same clients. Prefer `ws_ticket`, which keeps the key out of the URL. |
 
-The key needs the `machine:exec` scope. A stopped machine is started before the terminal opens.
+The key needs the `machine:exec` scope. A stopped or paused machine is started before the terminal opens.
 
 A ticket stands in for the key that minted it. `POST /v1/auth/ws-ticket` with the key in the `Authorization` header answers `{"ticket": "wst_...", "expiresInSeconds": 30}`; the ticket opens one socket within those 30 seconds, with that key's scopes and the account its `Smol-Tenant` header named. A used, unknown or expired ticket answers `401` with the code `bad_ticket`, and an upgrade that sends both a ticket and an `Authorization` header answers `400`. Mint the ticket on your server and hand it to the page, and the key never reaches the browser.
 
@@ -263,6 +263,7 @@ The Cloud API also provides endpoints for:
 - Resizing a machine's vCPUs, memory or disk, `POST /v1/machines/{id}/resize` with any of `cpus`, `memoryMb` and `diskGb`: in place on a started machine, and at the next start or resume on a stopped or paused one. Memory and disk only grow; any other state answers `409`
 - Resetting the idle clock without running anything, `POST /v1/machines/{id}/keepalive`
 - Changing labels in any state, `PATCH /v1/machines/{id}/labels`, and finding machines by them with `GET /v1/machines?label=key=value`
+- Reaching a published TCP port over a WebSocket, `GET /v1/machines/{id}/tunnel/{port}`, as [Ingress and published ports](/docs/cloud/lifecycle-storage-networking#ingress-and-published-ports) describes
 - Minting a short-lived token that opens only one machine's connect bridge, `POST /v1/machines/{id}/connect-token`
 - Replacing a machine's published ports, live while it runs, `PUT /v1/machines/{id}/ports` with `{"ports": [{"port": 8080}]}`
 - Replacing a machine's outbound network policy, `PUT /v1/machines/{id}/network` with the create's `network` object: live from one allow list to another on a started machine, otherwise at the next start
@@ -368,7 +369,8 @@ still subject to the per-tenant rate limit, so a burst can return `429`.
 
 Metering semantics to build billing on:
 
-- Uptime, base, and disk accrue in near real time. CPU and memory accrue through a metering rollup that samples every few minutes, so a mid-life `/usage` read is a lower bound on the eventual cost — not the settled number.
+- `periodCost` on `GET /v1/account` is the whole bill. A machine's own cost leaves out what is charged on the account: outbound data, storage above the plan's allowance, and, as `baseMicros`, the part of the [minimum for each running hour](/pricing) that CPU and memory did not reach.
+- Uptime and disk accrue in near real time. CPU and memory accrue through a metering rollup that samples every few minutes, so a mid-life `/usage` read is a lower bound on the eventual cost, not the settled number.
 - Stop and delete take a synchronous final metering sample, so usage is fully settled the moment a machine ends.
 - `DELETE /v1/machines/{id}?includeUsage=true` returns `200` with the settled usage and cost in the response body — the recommended pattern for short-lived machines (create, run a job, delete, bill from the DELETE response). Without the flag, DELETE returns `204` as before.
 - `GET /v1/machines/{id}/usage` keeps answering for 30 days after a machine is deleted, for the current billing period only: a machine deleted in an earlier month reads 0.
@@ -510,7 +512,7 @@ three to the plan's limits at once; a card on file does not. Its refusals read:
 
 ```text
 concurrency limit reached: an account that has not made a payment yet can run 1 machine at once; add credit at https://smolmachines.com/console/usage to run up to your plan's limit
-machine size exceeds what an account that has not made a payment yet can run, up to 2 vCPU, 5 GB memory and 50 GB disk per machine (requested 4 vCPU, 8 GB); add credit at https://smolmachines.com/console/usage to use your plan's full limit
+machine size exceeds what an account that has not made a payment yet can run, up to ... per machine (requested 4 vCPU, 8 GB); add credit at https://smolmachines.com/console/usage to use your plan's full limit
 ```
 
 Until that payment its machines also [stop 3 hours after you last use them](/docs/cloud/lifecycle-storage-networking#automatic-cleanup).
@@ -528,7 +530,7 @@ a stopped machine still holds its slot.
 
 ## Errors and request IDs
 
-Use the HTTP status code first. An `exec` whose command failed still answers `200`; read `exitCode`. Error bodies are RFC 9457 `application/problem+json`: a stable `code`, a `detail` sentence, and `retryable`, which is true for `408`, `429`, `502`, `503` and `504`; those also carry `Retry-After` in seconds. An exec whose machine stopped under it returns `503` with code `machine_interrupted`: the command may have partly run, and a retry runs it again. Two other refusals are worth retrying after a wait: a branch answers `409` "branches of this source made no progress ...; retry" while it waits behind its siblings, and a start answers `422` "no ready <arch> node" while no node of that architecture is up. So do a command that starts a stopped machine and a create with `"start": true`, which then deletes the machine it made; a create without `start` places nothing and never answers it. A start refused this way, explicit or automatic, leaves the machine `stopped`, not `error`, and so does one refused with `402`, `409` or `503`. Any other failed start leaves it in `error`, and a start from there is accepted. For guest exit codes and SDK error patterns, see [Error handling](/docs/guides/error-handling).
+Use the HTTP status code first. An `exec` whose command failed still answers `200`; read `exitCode`. Error bodies are RFC 9457 `application/problem+json`: a stable `code`, a `detail` sentence, and `retryable`, which is true for `408`, `429`, `502`, `503` and `504`; those also carry `Retry-After` in seconds. An exec whose machine stopped under it returns `503` with code `machine_interrupted`: the command may have partly run, and a retry runs it again. A command that cannot start answers `422` on `/execs`, with code `command_not_found`, `command_not_executable` or `exec_user_not_found`; `/exec` does so only for `exec_user_not_found`, and answers `200` with `exitCode` 255 for the other two. Two other refusals are worth retrying after a wait: a branch answers `409` "branches of this source made no progress ...; retry" while it waits behind its siblings, and a start answers `422` "no ready <arch> node" while no node of that architecture is up. So do a command that starts a stopped machine and a create with `"start": true`, which then deletes the machine it made; a create without `start` places nothing and never answers it. A start refused this way, explicit or automatic, leaves the machine `stopped`, not `error`, and so does one refused with `402`, `409` or `503`. Any other failed start leaves it in `error`, and a start from there is accepted. For guest exit codes and SDK error patterns, see [Error handling](/docs/guides/error-handling).
 
 [Error handling](/docs/guides/error-handling#rest-api-errors) says what each status means.
 
@@ -536,7 +538,7 @@ Every response includes `x-request-id`. A safe client-provided ID is echoed; oth
 
 ## Checkpoints and branches
 
-Checkpoints capture any running machine, guest RAM and processes included, into durable storage: `POST /v1/machines/{id}/checkpoints` captures one, `GET /v1/machines/{id}/checkpoints` lists them, `POST /v1/checkpoints/{id}/restore` creates a stopped machine from one (start it to resume it); the body takes `name` and optionally `labels`, `env`, `autoStopSeconds`, `idleAction` and `ports`, the machine runs with the network its checkpoint was captured with, as [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) describes, and `DELETE /v1/checkpoints/{id}` (`machine:delete`) deletes one, answering `409` while a machine still references it. A checkpoint whose contents do not match its checksum is refused with `422` ("the checkpoint is corrupt"), which a retry cannot help, so capture or upload it again. Starting a restored machine checks this, and so does `POST /v1/checkpoints/{id}/complete` for an upload of up to 32 MiB. See [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) for the lifecycle and the CLI equivalents.
+Checkpoints capture any running machine, guest RAM and processes included, into durable storage: `POST /v1/machines/{id}/checkpoints` captures one, `GET /v1/machines/{id}/checkpoints` lists them, `POST /v1/checkpoints/{id}/restore` creates a stopped machine from one (start it to resume it); the body takes `name` and optionally `labels`, `env`, `network`, `autoStopSeconds`, `idleAction`, `ttlSeconds`, `ports`, `cacheDisk`, `credentials` and `requestId`, and without `network` the machine runs with the one its checkpoint was captured with, as [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) describes, and `DELETE /v1/checkpoints/{id}` (`machine:delete`) deletes one, answering `409` while a machine still references it. A checkpoint whose contents do not match its checksum is refused with `422` ("the checkpoint is corrupt"), which a retry cannot help, so capture or upload it again. Starting a restored machine checks this, and so does `POST /v1/checkpoints/{id}/complete` for an upload of up to 32 MiB. See [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) for the lifecycle and the CLI equivalents.
 
 A machine is branchable when it is created with `"branchable": true` or started with `POST /v1/machines/{id}/start?branchable=true`. `POST /v1/machines/{id}/branches` (`machine:create`) creates a running copy-on-write child of it:
 
