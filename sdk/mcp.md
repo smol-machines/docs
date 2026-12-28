@@ -4,7 +4,7 @@ title: MCP Server
 
 # MCP Server
 
-`smolmachines-mcp` is an MCP server that gives an agent tools to create machines, run commands in them, branch and checkpoint them, move files in and out, and change a machine's credentials, network and ports. This page lists every tool in `smolmachines-mcp` 1.43.0, with its parameters, what it returns and the limits it enforces.
+`smolmachines-mcp` is an MCP server that gives an agent tools to create machines, run commands in them, branch and checkpoint them, move files in and out, and change a machine's credentials, network and ports. This page lists every tool in `smolmachines-mcp` 1.46.0, with its parameters, what it returns and the limits it enforces.
 
 ## Run the server
 
@@ -64,6 +64,7 @@ Creates and starts a machine from an OCI image, optionally copies a host directo
 | `cpus` | integer, 1 to 64 | `2` | vCPUs |
 | `memoryMb` | integer, at least 256 | `2048` | Memory in MiB |
 | `network` | boolean | `true` | Outbound networking |
+| `networkBackend` | `tsi` or `virtio-net` | chosen by the engine | Local only: how the machine reaches the network. The engine picks `tsi`, or `virtio-net` when `allowHosts` or `credentials` need it. Choose `virtio-net` for a real `eth0` with open access |
 | `allowHosts` | string array | none | Limit outbound traffic to these hosts, for example `api.anthropic.com` |
 | `env` | object of strings | none | Variables for every command `smol_exec` runs. Keys must be POSIX variable names |
 | `credentials` | string array | none | Names of [offered credentials](#credentials) to attach |
