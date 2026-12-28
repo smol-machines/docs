@@ -104,6 +104,26 @@ smol cloud deploy library/python:3.12 --name agent --fs project:/work
 Every computer and machine that opens a filesystem can write to it at the same time.
 Add `:ro` to `--fs`, or `--read-only` to `mount`, to only read.
 
+| Command | What it does |
+|---|---|
+| `smol fs flush PATH` | Send every edit in a mount now |
+| `smol fs reload PATH` | Send your edits, then bring in what the others have sent |
+| `smol fs status PATH` | Show the state of a mount |
+| `smol fs prefetch PATH` | Download files into the local cache, so they open offline too until the cache needs their space |
+| `smol fs unmount PATH` | Send every edit and close the mount |
+| `smol fs rm project:/file` | Delete a file, or a folder with `--yes` |
+| `smol fs rm project --yes` | Delete the filesystem and everything in it |
+
+Stop the machines that use a filesystem and unmount it on your computers before you delete it.
+The delete is refused while a running machine has it mounted, or while something holds a
+`--single-writer` one for writing, unless `--force`. A computer that has an ordinary one open
+does not stop the delete, and edits not sent yet are lost.
+
+On Windows, `mount` needs ProjFS turned on and a folder on a local
+NTFS disk. A filesystem made with `smol` 1.45.7 or earlier lets
+[one writer in at a time](/docs/cloud/lifecycle-storage-networking#one-writer-at-a-time), and
+`smol fs ls` shows which kind each one is.
+
 See [Share files between machines and computers](/docs/cloud/lifecycle-storage-networking#share-files-between-machines-and-computers).
 
 ### `smol cloud`

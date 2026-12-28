@@ -116,8 +116,11 @@ smol fs get project ./copy        # or copy them here
 Every machine and computer that has the filesystem open can write to it, at the same
 time. What one writes appears in the others a few seconds later, with nothing to run.
 If two of them change the same file before seeing each other's change, both versions
-are kept: one under the file's name, and the other next to it as
-`NAME.conflict-ID`.
+are kept: one under the file's name, and the other next to it with the extension
+last, so `notes.txt` gives a `notes.conflict-1a2b3c.txt`.
+
+To skip the wait, `smol fs flush ~/project` sends your edits now, and
+`smol fs reload ~/project` also brings in what the others have sent.
 
 Writing does not need a connection. A computer that goes offline keeps working, and
 its changes appear in the others when it is back.
