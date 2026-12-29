@@ -252,7 +252,8 @@ Create a filesystem that every machine and computer can write to with
 one of them writes at a time, and starting a second machine that writes to it answers
 `409` and names the machine that has it. Set `readonly` to `true` to only read.
 Deleting a filesystem that a running machine uses answers `409`. A machine with a
-filesystem cannot use an egress allow list, be branched or be paused. See
+filesystem can be paused, and its files and running programs carry on when it resumes.
+It cannot use an egress allow list, be branched or be checkpointed. See
 [Share files between machines and computers](/docs/cloud/lifecycle-storage-networking#share-files-between-machines-and-computers).
 
 ### Operational endpoints
@@ -542,7 +543,7 @@ Every response includes `x-request-id`. A safe client-provided ID is echoed; oth
 
 ## Checkpoints and branches
 
-Checkpoints capture any running machine, guest RAM and processes included, into durable storage: `POST /v1/machines/{id}/checkpoints` captures one, `GET /v1/machines/{id}/checkpoints` lists them, `POST /v1/checkpoints/{id}/restore` creates a stopped machine from one (start it to resume it); the body takes `name` and optionally `labels`, `env`, `network`, `autoStopSeconds`, `idleAction`, `ttlSeconds`, `ports`, `cacheDisk`, `credentials` and `requestId`, and without `network` the machine runs with the one its checkpoint was captured with, as [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) describes, and `DELETE /v1/checkpoints/{id}` (`machine:delete`) deletes one, answering `409` while a machine still references it. A checkpoint whose contents do not match its checksum is refused with `422` ("the checkpoint is corrupt"), which a retry cannot help, so capture or upload it again. Starting a restored machine checks this, and so does `POST /v1/checkpoints/{id}/complete` for an upload of up to 32 MiB. See [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) for the lifecycle and the CLI equivalents.
+Checkpoints capture a running machine, guest RAM and processes included, into durable storage. A machine with a filesystem or bucket mounted cannot be captured and answers `409`. `POST /v1/machines/{id}/checkpoints` captures one, `GET /v1/machines/{id}/checkpoints` lists them, `POST /v1/checkpoints/{id}/restore` creates a stopped machine from one (start it to resume it); the body takes `name` and optionally `labels`, `env`, `network`, `autoStopSeconds`, `idleAction`, `ttlSeconds`, `ports`, `cacheDisk`, `credentials` and `requestId`, and without `network` the machine runs with the one its checkpoint was captured with, as [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) describes, and `DELETE /v1/checkpoints/{id}` (`machine:delete`) deletes one, answering `409` while a machine still references it. A checkpoint whose contents do not match its checksum is refused with `422` ("the checkpoint is corrupt"), which a retry cannot help, so capture or upload it again. Starting a restored machine checks this, and so does `POST /v1/checkpoints/{id}/complete` for an upload of up to 32 MiB. See [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) for the lifecycle and the CLI equivalents.
 
 A machine is branchable when it is created with `"branchable": true` or started with `POST /v1/machines/{id}/start?branchable=true`. `POST /v1/machines/{id}/branches` (`machine:create`) creates a running copy-on-write child of it:
 

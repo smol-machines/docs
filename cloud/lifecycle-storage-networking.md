@@ -166,7 +166,8 @@ smol fs take ~/project
 ### Machines that use a filesystem
 
 A machine with a filesystem has open network access: it cannot use an allow list,
-and it cannot be branched or paused. Deleting the machine keeps the filesystem.
+and it cannot be branched or checkpointed. It can be paused, and its files and running
+programs carry on when it resumes. Deleting the machine keeps the filesystem.
 Create and delete filesystems, and see how much each one stores, under **Storage** in
 the console.
 
@@ -399,7 +400,7 @@ Seeing that means the deployment is behind, not that the flag is wrong.
 
 ## Branches and checkpoints
 
-Checkpoints are how you save a cloud machine and get back to a known-good state. A checkpoint captures a running machine, guest RAM and processes included, into durable cloud storage, and can be pulled down as a `.smolcheckpoint` artifact. Any running machine can be captured; only branching needs a machine created branchable.
+Checkpoints are how you save a cloud machine and get back to a known-good state. A checkpoint captures a running machine, guest RAM and processes included, into durable cloud storage, and can be pulled down as a `.smolcheckpoint` artifact. Any running machine without a filesystem or bucket mounted can be captured; only branching needs a machine created branchable.
 
 ```bash
 smol cloud checkpoint create myapp
