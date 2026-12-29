@@ -122,12 +122,16 @@ only people with access can open pull requests there.
 
 ## What you pay for
 
-The time your job takes, per minute and billed per second, from its first step to its last. Everything smol ci uses to
-make it fast is included: the machine sizes it picks, the copies a test step fans out to, warm starts and spare runners.
-A job that finishes in a third of the time costs a third as much at the same rate.
+You pay for the machines that run your jobs, at the same rates as any other machine in your account: the machine a job
+runs on, from its start until the job is over, and every copy a test step fans out to.
 
-- `smol` is billed at the standard rate.
-- `smol-fast` is billed at a higher rate for the extra machines it runs.
-- `smol-cheap` is billed at a lower rate: slower than `smol`, never slower than a GitHub-hosted runner.
+The machines smol ci keeps ready between jobs are not charged, and neither is their storage: warm machines, spare runners
+and the base they start from.
+
+The labels have no rates of their own. They change how many machines a job uses:
+
+- `smol` fans out where that clearly pays off.
+- `smol-fast` usually costs more, because it runs more machines.
+- `smol-cheap` usually costs less, because it fans out only where that costs little more than running serially.
 
 Rates are on the [pricing page](/pricing).
