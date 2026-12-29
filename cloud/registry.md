@@ -132,6 +132,6 @@ GET    /v1/registry/credentials
 DELETE /v1/registry/credentials/{registry}
 ```
 
-`docker.io` covers references with no host. The password is sent to the node for each start only and is never returned; the list shows the username. Without a credential the pull fails inside the guest with `401`.
+`docker.io` covers references with no host. The password is sent to the node for each start only and is never returned; the list shows the username. When the registry refuses the pull, starting the machine answers `422`, and so does a create with `"start": true`. Docker Hub, `ghcr.io` and `quay.io` answer a repository that does not exist the way they answer a private one, so check the image name before you store a credential.
 
 This artifact workflow does not move a running local VM into cloud; `smol machine move` does, within the limits [Move a local machine to the cloud](/docs/cloud/lifecycle-storage-networking#move-a-local-machine-to-the-cloud) lists.

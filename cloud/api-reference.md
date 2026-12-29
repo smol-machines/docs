@@ -100,8 +100,12 @@ before the account's first payment, when a machine [stops 3 hours after you last
 whatever job it runs. A job's
 `state` is `running`, `exited` with its `exitCode`, or `lost` when the machine stopped or restarted
 while it ran. Read output with `?stream=stdout` or `stderr` from an `offset`, asking again from
-`nextOffset` until `eof`. Cancel sends `SIGTERM`, and a cancelled or timed-out job records exit
-code `143`. The image needs `sh`.
+`nextOffset` until `eof`. The image needs `sh`.
+
+Cancel and the timeout send `SIGTERM` to the command and the processes it started. The job records
+exit code `143`, or the command's own code if it handles the signal. A process that ignores
+`SIGTERM`, or that moved to its own process group inside the job, keeps running. On a machine
+restored from a checkpoint or branched from another, only the command itself gets the signal.
 
 Both reads take `?wait=<seconds>` to long-poll instead of polling: a job read holds until the job
 stops running, and an output read until there is output past `offset` or the job ends, for at most
@@ -484,8 +488,8 @@ running or pausing machines across the organization tree, not stopped or
 frozen ones. The plan object beside them carries the plan's own
 `maxConcurrentMachines`, `maxCpus`, `maxMemoryMb` and `maxDiskGb`. On the free
 plan an account that has made no payment yet is held to one running machine of
-2 vCPU and 5 GB, which `effectiveMaxConcurrentMachines`, `effectiveMaxCpus` and
-`effectiveMaxMemoryMb` show:
+2 vCPU, 5 GB of memory and a 200 GB disk, which `effectiveMaxConcurrentMachines`,
+`effectiveMaxCpus`, `effectiveMaxMemoryMb` and `effectiveMaxDiskGb` show:
 
 ```bash
 curl -fsSL https://api.smolmachines.com/v1/account \
@@ -507,12 +511,12 @@ concurrency limit reached: your Standard plan allows 20 machines running at once
 ```
 
 An account on the free plan that has made no payment yet runs one machine of
-up to 2 vCPU and 5 GB, and its refusals say so. Its first payment lifts all
-three to the plan's limits at once; a card on file does not. Its refusals read:
+up to 2 vCPU, 5 GB of memory and a 200 GB disk, and its refusals say so. Its first
+payment lifts all four to the plan's limits at once; a card on file does not. Its refusals read:
 
 ```text
 concurrency limit reached: an account that has not made a payment yet can run 1 machine at once; add credit at https://smolmachines.com/console/usage to run up to your plan's limit
-machine size exceeds what an account that has not made a payment yet can run, up to ... per machine (requested 4 vCPU, 8 GB); add credit at https://smolmachines.com/console/usage to use your plan's full limit
+machine size exceeds what an account that has not made a payment yet can run, up to 2 vCPU, 5 GB memory and 200 GB disk per machine (requested 4 vCPU, 8 GB); add credit at https://smolmachines.com/console/usage to use your plan's full limit
 ```
 
 Until that payment its machines also [stop 3 hours after you last use them](/docs/cloud/lifecycle-storage-networking#automatic-cleanup).

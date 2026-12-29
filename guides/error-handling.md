@@ -138,9 +138,9 @@ Typical meanings:
 - `400`: the body was not JSON, or a well-formed body broke a rule the schema cannot express
 - `401` or `403`: missing, invalid, or insufficient credentials
 - `402`: a billing restriction on the account: no card on file yet, an exhausted balance, or a budget or monthly outbound data limit reached. See [usage and account](/docs/cloud/api-reference#usage-and-account)
-- `404`: machine or other resource does not exist, or is not yours
+- `404`: machine or other resource does not exist, or is not yours; or, on a start, the registry reported that the image's tag does not exist
 - `409`: lifecycle conflict or duplicate name; code `exec_exited` means the command had ended before the input you sent to it, so stop sending. `machine_not_running` means the machine is stopped, or its VM stopped on its own: start it, then resend. `machine_paused` means it is paused: resume it, or resend an exec, which resumes it
-- `422`: the body parsed but did not satisfy the schema, or the request was refused by a quota, or a command could not start, below. A quota refusal names the plan and the ceiling it hit, so the body is worth surfacing to whoever triggered the call. See [plan limits](/docs/cloud/api-reference#plan-limits)
+- `422`: the body parsed but did not satisfy the schema, or the request was refused by a quota, or a command could not start, below, or a start could not pull the image, because it is private or its repository does not exist (many registries answer both alike). A quota refusal names the plan and the ceiling it hit, so the body is worth surfacing to whoever triggered the call. See [plan limits](/docs/cloud/api-reference#plan-limits)
 - `429`: rate limited; wait `Retry-After` seconds, then resend. The request never ran
 - `503` with code `machine_interrupted`: the machine stopped or became unreachable while an exec ran. Wait `Retry-After`; resend only a command that is safe to run twice
 - `503` with code `machine_paused`: smol cloud paused the machine briefly and resumes it itself. The command never ran; wait `Retry-After`, then resend
