@@ -115,8 +115,8 @@ text here.
 - **Read the `Access` line rather than assuming a scope.** A key that cannot do the task fails
   late and confusingly; the scope list costs one command.
 - **A real route without a credential is a 401, and an unknown path is a 404** with a problem
-  body naming the OpenAPI URL, with or without a key. Of the real routes, only `/health` answers
-  without a key.
+  body naming the OpenAPI URL, with or without a key. `/health` and `/v1/pricing` answer without a
+  key, and `/openapi.json` redirects to the spec without one.
 
 ## Platform arms
 
@@ -134,6 +134,16 @@ text here.
 - **Linux and Windows**, as above.
 
 ## Corrections
+
+### 2026-12-29, smol v1.38.1
+
+Checked against the live API without a key; the procedure was not re-run.
+
+- A real route called without a key still answers `401` with code `unauthorized`. Its `detail` now
+  says that no key was sent and names `https://smolmachines.com/auth.md`, and the CLI prints it.
+- `https://api.smolmachines.com/openapi.json` answers `307` to
+  `https://smolmachines.com/openapi.json`. It was a `404`.
+- `GET /v1/pricing` answers without a key, so `/health` is not the only route that does.
 
 ### 2026-11-09, smol v1.32.4
 
@@ -216,7 +226,7 @@ fi
 echo "verified_cli=$VERIFIED_CLI"
 
 # --- the API, before any credential is presented ------------------------------
-# /health is the only unauthenticated route: it separates "the API is down" from
+# /health answers without a key: it separates "the API is down" from
 # "your key is wrong", which no status code on a 401-everything API can do.
 health=$(curl -fsS --max-time 20 "$API/health" 2>/dev/null)
 if [ -n "$health" ]; then
@@ -373,10 +383,10 @@ fails as if no credential were present:
 
 ```
 smol cloud ls
-Error: list machines: not authenticated (401 Unauthorized): Unauthorized. Run `smol auth login` to re-authenticate.
+Error: list machines: not authenticated (401 Unauthorized): no API key was sent. See https://smolmachines.com/auth.md for how to get one, then send it as `Authorization: Bearer <key>`. Run `smol auth login` to re-authenticate.
 ```
 
-which names a command that does not fix it. See the next item.
+The page it names is the right one; the command does not fix it. See the next item.
 
 ### `smol auth login` is not the account login its own hint advertises
 
@@ -397,10 +407,11 @@ reports `account_readable=via_cli` in that state and says so rather than reporti
 
 `GET /v1/nope` returns 404, with or without a key, and a problem body whose `detail` is `no such
 endpoint; the API is described at https://smolmachines.com/openapi.json`. `GET /v1/machines`
-without a key returns 401 with `detail` `Unauthorized`. So a 401 says the route exists and the
+without a key returns 401 with a `detail` that starts `no API key was sent`, and with a key the API
+does not know, `unknown API key`. So a 401 says the route exists and the
 credential is missing or wrong, and a 404 says the path is not a route.
 
-### `/health` is the only unauthenticated route, and it is the best preflight available
+### `/health` answers without a key, and it is the best preflight available
 
 ```
 curl -fsS https://api.smolmachines.com/health
@@ -410,19 +421,18 @@ curl -fsS https://api.smolmachines.com/health
  "nodesTotal":4,"nodesReady":4,"groupsTotal":0,"poolsTotal":0,"uptimeSecs":92947}
 ```
 
-Every other path probed without a key is a 404 with a problem body, including `/v1/health`,
-`/openapi.json` and `/`, or a 401 on a real route such as `/v1/machines`. Because `/health` answers without a credential, it is what lets a preflight say "the API
+An unknown path such as `/v1/health` or `/` is a 404 with a problem body, and a real route such as
+`/v1/machines` is a 401. Because `/health` answers without a credential, it is what lets a preflight say "the API
 is reachable and your key is wrong" instead of "something returned 401".
 
 Two cautions on reading it. **An advertised capability is not a working one**: the list above is
 what the cluster reports, not what has been exercised. And `uptimeSecs` is the cluster's, so a
 low value means a recent deployment, which is a reason to re-verify rather than trust a stamp.
 
-### The generated OpenAPI is on the website host, not the API host
+### The generated OpenAPI is on the website host, and the API host redirects to it
 
-`https://smolmachines.com/openapi.json` returns 200 and reports `smolfleet API 0.1.0` (140 paths on 2026-12-02). `https://api.smolmachines.com/openapi.json` returns 404. A reader who has
-just been told the base URL is `api.smolmachines.com` will try it there and conclude the spec is
-gone.
+`https://smolmachines.com/openapi.json` returns 200. `https://api.smolmachines.com/openapi.json`
+answers `307` to that address, with or without a key, so `curl` needs `-L` to follow it.
 
 ### Scopes are visible and worth reading first
 

@@ -100,8 +100,12 @@ before the account's first payment, when a machine [stops 3 hours after you last
 whatever job it runs. A job's
 `state` is `running`, `exited` with its `exitCode`, or `lost` when the machine stopped or restarted
 while it ran. Read output with `?stream=stdout` or `stderr` from an `offset`, asking again from
-`nextOffset` until `eof`. Cancel sends `SIGTERM`, and a cancelled or timed-out job records exit
-code `143`. The image needs `sh`.
+`nextOffset` until `eof`. The image needs `sh`.
+
+Cancel and the timeout send `SIGTERM` to the command and the processes it started. The job records
+exit code `143`, or the command's own code if it handles the signal. A process that ignores
+`SIGTERM`, or that moved to its own process group inside the job, keeps running. On a machine
+restored from a checkpoint or branched from another, only the command itself gets the signal.
 
 Both reads take `?wait=<seconds>` to long-poll instead of polling: a job read holds until the job
 stops running, and an output read until there is output past `offset` or the job ends, for at most
@@ -248,7 +252,8 @@ Create a filesystem that every machine and computer can write to with
 one of them writes at a time, and starting a second machine that writes to it answers
 `409` and names the machine that has it. Set `readonly` to `true` to only read.
 Deleting a filesystem that a running machine uses answers `409`. A machine with a
-filesystem cannot use an egress allow list, be branched or be paused. See
+filesystem can be paused, and its files and running programs carry on when it resumes.
+It cannot use an egress allow list, be branched or be checkpointed. See
 [Share files between machines and computers](/docs/cloud/lifecycle-storage-networking#share-files-between-machines-and-computers).
 
 ### Operational endpoints
@@ -484,8 +489,8 @@ running or pausing machines across the organization tree, not stopped or
 frozen ones. The plan object beside them carries the plan's own
 `maxConcurrentMachines`, `maxCpus`, `maxMemoryMb` and `maxDiskGb`. On the free
 plan an account that has made no payment yet is held to one running machine of
-2 vCPU and 5 GB, which `effectiveMaxConcurrentMachines`, `effectiveMaxCpus` and
-`effectiveMaxMemoryMb` show:
+2 vCPU, 5 GB of memory and a 200 GB disk, which `effectiveMaxConcurrentMachines`,
+`effectiveMaxCpus`, `effectiveMaxMemoryMb` and `effectiveMaxDiskGb` show:
 
 ```bash
 curl -fsSL https://api.smolmachines.com/v1/account \
@@ -507,12 +512,12 @@ concurrency limit reached: your Standard plan allows 20 machines running at once
 ```
 
 An account on the free plan that has made no payment yet runs one machine of
-up to 2 vCPU and 5 GB, and its refusals say so. Its first payment lifts all
-three to the plan's limits at once; a card on file does not. Its refusals read:
+up to 2 vCPU, 5 GB of memory and a 200 GB disk, and its refusals say so. Its first
+payment lifts all four to the plan's limits at once; a card on file does not. Its refusals read:
 
 ```text
 concurrency limit reached: an account that has not made a payment yet can run 1 machine at once; add credit at https://smolmachines.com/console/usage to run up to your plan's limit
-machine size exceeds what an account that has not made a payment yet can run, up to ... per machine (requested 4 vCPU, 8 GB); add credit at https://smolmachines.com/console/usage to use your plan's full limit
+machine size exceeds what an account that has not made a payment yet can run, up to 2 vCPU, 5 GB memory and 200 GB disk per machine (requested 4 vCPU, 8 GB); add credit at https://smolmachines.com/console/usage to use your plan's full limit
 ```
 
 Until that payment its machines also [stop 3 hours after you last use them](/docs/cloud/lifecycle-storage-networking#automatic-cleanup).
@@ -538,7 +543,7 @@ Every response includes `x-request-id`. A safe client-provided ID is echoed; oth
 
 ## Checkpoints and branches
 
-Checkpoints capture any running machine, guest RAM and processes included, into durable storage: `POST /v1/machines/{id}/checkpoints` captures one, `GET /v1/machines/{id}/checkpoints` lists them, `POST /v1/checkpoints/{id}/restore` creates a stopped machine from one (start it to resume it); the body takes `name` and optionally `labels`, `env`, `network`, `autoStopSeconds`, `idleAction`, `ttlSeconds`, `ports`, `cacheDisk`, `credentials` and `requestId`, and without `network` the machine runs with the one its checkpoint was captured with, as [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) describes, and `DELETE /v1/checkpoints/{id}` (`machine:delete`) deletes one, answering `409` while a machine still references it. A checkpoint whose contents do not match its checksum is refused with `422` ("the checkpoint is corrupt"), which a retry cannot help, so capture or upload it again. Starting a restored machine checks this, and so does `POST /v1/checkpoints/{id}/complete` for an upload of up to 32 MiB. See [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) for the lifecycle and the CLI equivalents.
+Checkpoints capture a running machine, guest RAM and processes included, into durable storage. A machine with a filesystem or bucket mounted cannot be captured and answers `409`. `POST /v1/machines/{id}/checkpoints` captures one, `GET /v1/machines/{id}/checkpoints` lists them, `POST /v1/checkpoints/{id}/restore` creates a stopped machine from one (start it to resume it); the body takes `name` and optionally `labels`, `env`, `network`, `autoStopSeconds`, `idleAction`, `ttlSeconds`, `ports`, `cacheDisk`, `credentials` and `requestId`, and without `network` the machine runs with the one its checkpoint was captured with, as [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) describes, and `DELETE /v1/checkpoints/{id}` (`machine:delete`) deletes one, answering `409` while a machine still references it. A checkpoint whose contents do not match its checksum is refused with `422` ("the checkpoint is corrupt"), which a retry cannot help, so capture or upload it again. Starting a restored machine checks this, and so does `POST /v1/checkpoints/{id}/complete` for an upload of up to 32 MiB. See [Branches and checkpoints](/docs/cloud/lifecycle-storage-networking#branches-and-checkpoints) for the lifecycle and the CLI equivalents.
 
 A machine is branchable when it is created with `"branchable": true` or started with `POST /v1/machines/{id}/start?branchable=true`. `POST /v1/machines/{id}/branches` (`machine:create`) creates a running copy-on-write child of it:
 
