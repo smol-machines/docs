@@ -41,7 +41,7 @@ Cloud clients do not need a local hypervisor. A local machine and a cloud machin
 
 ## smol SDK and CLI
 
-The public `smol` project provides SDKs for TypeScript, Python, Go and Rust, plus the `smol` orchestration CLI. Its `Machine` API can embed smolvm for local use or connect to smol cloud. [Integrations](/docs/integrations) lists the tools that already run on it.
+The public `smol` project provides SDKs for TypeScript, Python, Go and Rust, plus the `smol` orchestration CLI. Its `Machine` API can embed smolvm for local use or connect to smol cloud. [Integrations](/docs/integrations) lists the tools that already run on smol machines.
 
 You do not need the SDK. Installing `smolvm` is enough for local CLI use, and the Cloud API can be called directly.
 
