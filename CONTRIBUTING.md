@@ -244,6 +244,12 @@ request and a maintainer will place them.
 - Prefer the concrete over the abstract. A real command with real flags beats a
   paragraph about what the command could do.
 - Write for someone who has not read the surrounding pages.
+- One idea per paragraph, at most about 70 words. Put the point first and the
+  exceptions after it.
+- Three or more parallel cases become a list with a **bold** lead term, or a small
+  table when each case has the same parts.
+- Bold is for those lead terms and for a limit a reader would regret missing. No
+  underline, which reads as a link, and no italics for emphasis.
 
 ## Before you open a pull request
 
