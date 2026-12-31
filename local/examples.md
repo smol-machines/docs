@@ -17,20 +17,6 @@ The VM and its filesystem changes are removed when the command exits. `--net` he
 workload: the run starts from a shared seed of the image, as
 [Ephemeral machines](/docs/local/machine-lifecycle-cli-reference#ephemeral-machines) explains.
 
-## Interactive Alpine shell
-
-```bash
-smolvm machine run --net -it --image alpine -- /bin/sh
-```
-
-Inside the VM:
-
-```sh
-apk add git
-git --version
-exit
-```
-
 ## Restrict network egress
 
 An allow list selects the `virtio-net` backend, so this machine has an `eth0` and a routable
@@ -107,15 +93,6 @@ smolvm machine run --image ./myapp.tar -- ./app
 ```
 
 smolvm boots the image as a VM. It does not build Dockerfiles.
-
-## Pack a preinstalled runtime
-
-```bash
-smolvm pack create --image python:3.12-alpine -o ./python312
-./python312 run -- python3 --version
-```
-
-See [Pack and .smolmachine CLI](/docs/local/pack-and-smolmachine-cli) for stopped-machine packing and persistent machines created from artifacts.
 
 ## Stream a long-running command
 

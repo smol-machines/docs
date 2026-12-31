@@ -486,10 +486,7 @@ the ones that apply to you now as `effectiveMaxMachines`, `effectiveMaxCpus`,
 with `runningMachines` counted the way that limit counts them: starting,
 running or pausing machines across the organization tree, not stopped or
 frozen ones. The plan object beside them carries the plan's own
-`maxConcurrentMachines`, `maxCpus`, `maxMemoryMb` and `maxDiskGb`. On the free
-plan an account that has made no payment yet is held to one running machine of
-2 vCPU, 5 GB of memory and a 200 GB disk, which `effectiveMaxConcurrentMachines`,
-`effectiveMaxCpus`, `effectiveMaxMemoryMb` and `effectiveMaxDiskGb` show:
+`maxConcurrentMachines`, `maxCpus`, `maxMemoryMb` and `maxDiskGb`.
 
 ```bash
 curl -fsSL https://api.smolmachines.com/v1/account \
@@ -511,7 +508,7 @@ concurrency limit reached: your Standard plan allows 20 machines running at once
 ```
 
 An account on the free plan that has made no payment yet runs one machine of
-up to 2 vCPU, 5 GB of memory and a 200 GB disk, and its refusals say so. Its first
+up to 2 vCPU, 5 GB of memory and a 200 GB disk, which the `effective` fields above show. Its first
 payment lifts all four to the plan's limits at once; a card on file does not. Its refusals read:
 
 ```text
@@ -526,17 +523,15 @@ and vCPUs per machine until its first payment or subscription is a week old;
 email hello@smolmachines.com to lift them sooner.
 
 ::: tip
-A count refusal usually means machines were left behind rather than that the
-ceiling is genuinely too low. Ephemeral work should delete its machine when it
-finishes, and `autoStopSeconds` stops an idle machine but does not delete it —
-a stopped machine still holds its slot.
+A count refusal usually means machines were left behind. Delete a machine when
+its work finishes: `autoStopSeconds` stops an idle machine but does not delete it.
 :::
 
 ## Errors and request IDs
 
-Use the HTTP status code first. An `exec` whose command failed still answers `200`; read `exitCode`. Error bodies are RFC 9457 `application/problem+json`: a stable `code`, a `detail` sentence, and `retryable`, which is true for `408`, `429`, `502`, `503` and `504`; those also carry `Retry-After` in seconds. An exec whose machine stopped under it returns `503` with code `machine_interrupted`: the command may have partly run, and a retry runs it again. A command that cannot start answers `422` on `/execs`, with code `command_not_found`, `command_not_executable` or `exec_user_not_found`; `/exec` does so only for `exec_user_not_found`, and answers `200` with `exitCode` 255 for the other two. Two other refusals are worth retrying after a wait: a branch answers `409` "branches of this source made no progress ...; retry" while it waits behind its siblings, and a start answers `422` "no ready <arch> node" while no node of that architecture is up. So do a command that starts a stopped machine and a create with `"start": true`, which then deletes the machine it made; a create without `start` places nothing and never answers it. A start refused this way, explicit or automatic, leaves the machine `stopped`, not `error`, and so does one refused with `402`, `409` or `503`. Any other failed start leaves it in `error`, and a start from there is accepted. For guest exit codes and SDK error patterns, see [Error handling](/docs/guides/error-handling).
+Use the HTTP status code first. An `exec` whose command failed still answers `200`; read `exitCode`. Error bodies are RFC 9457 `application/problem+json`: a stable `code`, a `detail` sentence, and `retryable`, which is true for `408`, `429`, `502`, `503` and `504`; those also carry `Retry-After` in seconds. An exec whose machine stopped under it returns `503` with code `machine_interrupted`: the command may have partly run, and a retry runs it again. A command that cannot start answers `422` on `/execs`, with code `command_not_found`, `command_not_executable` or `exec_user_not_found`; `/exec` does so only for `exec_user_not_found`, and answers `200` with `exitCode` 255 for the other two. Two other refusals are worth retrying after a wait: a branch answers `409` "branches of this source made no progress ...; retry" while it waits behind its siblings, and a start answers `422` "no ready <arch> node" while no node of that architecture is up. So do a command that starts a stopped machine and a create with `"start": true`, which then deletes the machine it made; a create without `start` places nothing and never answers it. A start refused this way, explicit or automatic, leaves the machine `stopped`, not `error`, and so does one refused with `402`, `409` or `503`. Any other failed start leaves it in `error`, and a start from there is accepted.
 
-[Error handling](/docs/guides/error-handling#rest-api-errors) says what each status means.
+[Error handling](/docs/guides/error-handling#rest-api-errors) says what each status means, and covers guest exit codes and SDK error patterns.
 
 Every response includes `x-request-id`. A safe client-provided ID is echoed; otherwise the service generates one. Record it with the status and response body when reporting a failed request.
 

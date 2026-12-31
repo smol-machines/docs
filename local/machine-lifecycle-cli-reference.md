@@ -60,11 +60,6 @@ a workload from learning where something lives.
 
 ## Persistent machines
 
-`machine create` no longer needs networking for an uncached registry image: the host fetches it on
-the machine's behalf whenever the machine's own network cannot reach the registry, including a
-machine whose allow list does not name it, so `SMOLVM_IMAGE_SEEDS=0` does not stop it. From
-v1.39.1 an ephemeral run that no seed serves does the same.
-
 A persistent machine separates creation from execution:
 
 ```bash
@@ -77,6 +72,8 @@ smolvm machine exec --name dev -- python3 --version
 ```
 
 Package installs, file writes, and configuration changes made through `machine exec` survive stop/start cycles. `machine stop` preserves disk state. `machine delete` removes the named machine.
+
+`machine create` needs no networking for the image: the host fetches it whenever the machine's own network cannot reach the registry, including when its allow list does not name the registry.
 
 `machine delete` asks for confirmation first, and when there is no terminal to ask, as in a script or an agent's shell, it fails with `needs confirmation but stdin is not a terminal; pass --force to delete it`. Pass `--force` to skip the question, or `--cascade` to delete the machines branched from it as well.
 

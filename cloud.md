@@ -99,29 +99,12 @@ Poll the machine until `ready` is `true` before connecting to an application:
 ```bash
 ready=false
 for _ in $(seq 1 60); do
-  record=$(curl --fail --silent \
-    "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID" \
-    -H "Authorization: Bearer $SMOL_CLOUD_TOKEN") || {
-      sleep 1
-      continue
-    }
-
-  if jq -e '.ready == true' >/dev/null <<<"$record"; then
+  if curl --fail --silent "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID" \
+    -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" |
+    jq -e '.ready == true' >/dev/null; then
     ready=true
     break
   fi
-
-  if jq -e '(has("ready") | not) and .state == "started"' \
-    >/dev/null <<<"$record" &&
-    curl --fail --silent -X POST \
-      "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/exec" \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" \
-      -H "Content-Type: application/json" \
-      -d '{"command":["true"]}' >/dev/null; then
-    ready=true
-    break
-  fi
-
   sleep 1
 done
 
@@ -131,7 +114,7 @@ done
 }
 ```
 
-For older records without `ready`, the loop waits for `started` and runs a lightweight command to verify the guest agent. Poll the application endpoint separately before sending traffic to a service.
+Without a published port, `ready` means the guest agent answers. With one, it means the first published port accepts connections, so probe the application's own health endpoint before sending it traffic.
 
 ## 6. Stop or delete the machine
 

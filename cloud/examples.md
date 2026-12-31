@@ -4,7 +4,7 @@ title: Cloud Examples
 
 # Cloud Examples
 
-These examples use the Cloud REST API directly.
+These examples use the Cloud REST API directly. For the steps in order, start with the [Cloud Quick Start](/docs/cloud).
 
 ## Setup
 
@@ -111,44 +111,7 @@ curl --fail-with-body -X POST \
   }'
 ```
 
-Use `background` for detached execution when the endpoint supports it.
-
-Wait for readiness:
-
-```bash
-ready=false
-for _ in $(seq 1 60); do
-  record=$(curl --fail --silent \
-    "$SMOL_CLOUD_URL/v1/machines/$WEB_MACHINE_ID" \
-    -H "Authorization: Bearer $SMOL_CLOUD_TOKEN") || {
-      sleep 1
-      continue
-    }
-
-  if jq -e '.ready == true' >/dev/null <<<"$record"; then
-    ready=true
-    break
-  fi
-
-  if jq -e '(has("ready") | not) and .state == "started"' \
-    >/dev/null <<<"$record" &&
-    curl --fail --silent \
-      "$SMOL_CLOUD_URL/v1/machines/$WEB_MACHINE_ID/connect/8000" \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" >/dev/null; then
-    ready=true
-    break
-  fi
-
-  sleep 1
-done
-
-[ "$ready" = true ] || {
-  echo "machine did not become ready within 60 seconds" >&2
-  exit 1
-}
-```
-
-For older records without `ready`, the loop waits for `started` and probes the application through the authenticated connect route.
+Wait until `ready` is `true`, with [the loop in the quick start](/docs/cloud#5-wait-for-readiness-when-needed) and `$WEB_MACHINE_ID` in place of `$MACHINE_ID`.
 
 Connect through the authenticated bridge:
 
@@ -158,7 +121,7 @@ curl --fail \
   -H "Authorization: Bearer $SMOL_CLOUD_TOKEN"
 ```
 
-Confirm published-port fields and the connect route in the API Explorer before using this example in production.
+To give the port a URL instead, see [Ingress and published ports](/docs/cloud/lifecycle-storage-networking#ingress-and-published-ports).
 
 ## Use a restricted egress policy
 
@@ -202,15 +165,7 @@ curl --fail --silent \
 
 ## Stop and clean up
 
-Stop a machine while keeping its data:
-
-```bash
-curl --fail-with-body -X POST \
-  "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/stop" \
-  -H "Authorization: Bearer $SMOL_CLOUD_TOKEN"
-```
-
-Delete example machines when finished:
+Delete the example machines when finished. To keep a machine's data, [stop it](/docs/cloud#6-stop-or-delete-the-machine) instead:
 
 ```bash
 curl --fail-with-body -X DELETE \
