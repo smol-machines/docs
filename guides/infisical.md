@@ -18,7 +18,7 @@ The local steps were tested on macOS with smolvm v1.37.1 and Infisical CLI 0.44.
 
 The CLI connects to Infisical's US cloud by default. For another instance, set the address as [Infisical's CLI quickstart](https://infisical.com/docs/cli/usage) shows.
 
-## Log in and check the secret
+## 1. Log in and check the secret
 
 ```bash
 export INFISICAL_TOKEN="$(infisical login --method=universal-auth --silent --plain)"
@@ -30,7 +30,7 @@ The last line prints `GITHUB_TOKEN is set`, without the value. Unsetting `GITHUB
 
 Check before you start a machine, because a missing value does not stop one from starting. The login token stays valid for as long as the identity allows, 30 days by default, so run `unset INFISICAL_TOKEN` when you finish.
 
-## Run one command
+## 2. Run one command
 
 ```bash
 infisical run --env=dev --silent -- env -u INFISICAL_TOKEN \
@@ -58,7 +58,7 @@ The first line of output is `inside: SMOL_PLACEHOLDER_GITHUB_...`. GitHub receiv
 
 Keep the `-n` check. `infisical secrets get` exits 0 and prints nothing for a name that does not exist, and smolvm then sends an empty credential.
 
-## Use a persistent machine
+## 3. Use a persistent machine
 
 Creating the machine needs no value. Start it without one, then hand it the value with `machine credentials refresh`:
 
@@ -74,7 +74,7 @@ smolvm machine exec --name demo -- sh -c \
 
 Started this way, the machine's host process has none of the Infisical secrets in its environment. Requests get a `502` until the refresh, so run it after every `machine start`. `machine exec` does not need Infisical. Starting the machine under `infisical run` works too, but leaves every secret of the environment in the host process until the machine stops.
 
-## Rotate the secret
+## 4. Rotate the secret
 
 After the value changes in Infisical, run the same `machine credentials refresh` command again. The machine uses the new value from its next request, without a restart. If the environment no longer has the name, the refresh fails and the machine keeps the old value.
 
@@ -93,7 +93,7 @@ jq -n '{envVar: "GITHUB_TOKEN", hosts: ["api.github.com"], value: env.GITHUB_TOK
     -H 'Content-Type: application/json' --data-binary @-
 ```
 
-After the [log in](#log-in-and-check-the-secret) step, the job runs it with the secret in its environment:
+After the [log in](#1-log-in-and-check-the-secret) step, the job runs it with the secret in its environment:
 
 ```bash
 infisical run --env=dev --silent -- bash store.sh

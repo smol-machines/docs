@@ -6,7 +6,7 @@ title: SDK Quick Start
 
 The smol SDK provides one `Machine` API for local microVMs and smol cloud. Select the target explicitly so environment credentials cannot change where the machine runs.
 
-## Install
+## 1. Install the SDK
 
 The package is named `smolmachines` on npm and PyPI, and the crate is `smolmachines` on
 crates.io. This page covers Node and Python, and Go [below](#go); Rust has its own page,
@@ -34,7 +34,7 @@ Python code imports the `smol` module:
 from smol import Machine
 ```
 
-## Create a local machine
+## 2. Create a local machine
 
 The SDK bundles the local engine. `Machine.create()` starts it in the application process; there is no daemon or separate `smolvm` installation.
 
@@ -121,7 +121,9 @@ fmt.Print(r.Stdout)
 
 To run it on smol cloud, give the config an `Image`, pass `&smol.ConnectOptions{Target: smol.TargetCloud}` as the last argument to `Create`, and call `m.Exec` instead of `m.Run`, which is local only. Set `SMOLMACHINES_NO_DOWNLOAD=1` to fail instead of downloading the runtime on a host that may not reach the network at run time.
 
-## Complete examples
+## Next steps
+
+Complete examples:
 
 - [TypeScript local machine](https://github.com/smol-machines/smol/blob/v1.46.4/sdk/node/examples/basic.ts)
 - [TypeScript cloud machine](https://github.com/smol-machines/smol/blob/v1.46.4/sdk/node/examples/cloud.ts)

@@ -198,6 +198,11 @@ Keep commands copy-pasteable: no leading `$`, no shell prompt. Put a command in 
 Use `##` and `###` only. The corpus has no `####`; if a page needs one, it
 probably wants splitting.
 
+Number the headings of a page the reader follows in order, such as a quick
+start: `## 1. Create a machine`, starting each with a verb. Prerequisites go
+first under `## Before you start` and links go last under `## Next steps`, both
+without a number. Leave headings unnumbered where the reader picks one section.
+
 Every heading gets an automatic anchor, so link within a page with
 `[Machine storage](#machine-storage)`. The slug is the heading lowercased, with
 everything that is not a letter, number, space or hyphen removed, and spaces

@@ -208,11 +208,11 @@ Both let one account run machines for others. Projects live inside one account: 
 
 This is the shape for a service that runs machines for its customers: your backend holds one key that reaches everything, each customer gets a project, and each customer's key reaches only that project.
 
-### 1. Your backend's key
+### 1. Create your backend's key
 
 As an owner or admin, create a key in [API Keys](/console/keys) that is not limited and holds `project:write`, `machine:read`, `machine:create` and `machine:delete`, plus whatever else your backend does. Export it as `SMOL_CLOUD_TOKEN` on your server.
 
-### 2. A project and a machine per customer
+### 2. Create a project and a machine per customer
 
 ```bash
 ACME_PROJECT=$(curl --fail-with-body -sS -X POST "$SMOL_CLOUD_URL/v1/projects" \
@@ -246,7 +246,7 @@ GLOBEX_MACHINE=$(curl --fail-with-body -sS -X POST "$SMOL_CLOUD_URL/v1/machines"
   }' | jq -r .id)
 ```
 
-### 3. The customer's key
+### 3. Create the customer's key
 
 A person signed in as an owner or admin creates it, as [Limit a key to projects](#limit-a-key-to-projects) describes: in [API Keys](/console/keys), with reach limited to the `acme` project and the scopes the customer needs, here `machine:read`, `machine:exec` and `machine:files`. Your backend's key can [create it too](#create-a-limited-key-with-an-api-key) if it holds those scopes. Hand the key to the customer, who exports it:
 
@@ -254,7 +254,7 @@ A person signed in as an owner or admin creates it, as [Limit a key to projects]
 export CUSTOMER_KEY="smk_customer_key_here"
 ```
 
-### 4. The customer works inside its machine
+### 4. Work in the machine with the customer's key
 
 The customer's key sees one project and its machines:
 
@@ -275,7 +275,7 @@ curl --fail-with-body -X POST "$SMOL_CLOUD_URL/v1/machines/$ACME_MACHINE/exec" \
   -d '{"command": ["sh", "-lc", "echo hello from acme"]}'
 ```
 
-### 5. Another customer's machine does not exist for it
+### 5. Check that other customers' machines are out of reach
 
 ```bash
 curl -sS -o /dev/null -w '%{http_code}\n' "$SMOL_CLOUD_URL/v1/machines/$GLOBEX_MACHINE" \

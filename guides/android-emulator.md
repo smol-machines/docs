@@ -8,7 +8,7 @@ Run Google's Android emulator headless inside a smol machine, driven by `adb` fr
 
 This page is verified on x86_64 Linux hosts with nested KVM, on smolvm v1.33.0, with emulator 37.2.13 and the API 34 x86_64 system image (Android 14). It uses software rendering and no GPU.
 
-## What you need
+## Before you start
 
 An x86_64 Linux host with nested KVM, and read and write access to `/dev/kvm`:
 
@@ -23,7 +23,7 @@ This cannot run on Macs. Google publishes the emulator for Linux on x64 only, an
 
 The packages below are Google's, under the Android Software Development Kit License. Installing them means accepting that license yourself.
 
-## Create the machine
+## 1. Create the machine
 
 ```bash
 smolvm machine create --name android --nested --net --net-backend virtio-net \
@@ -58,7 +58,7 @@ hwbinder
 vndbinder
 ```
 
-## Install the emulator
+## 2. Install the emulator
 
 Inside the machine, install the libraries the emulator loads, then download the three packages and check each one against the SHA-1 in Google's SDK repository listing:
 
@@ -100,7 +100,7 @@ KVM (version 12) is installed and usable.
 accel
 ```
 
-## Define the device
+## 3. Define the device
 
 Write the device's two files to the machine's ext4 storage disk at `/workspace`. These are all the emulator reads for it, so neither Java nor `sdkmanager` is needed:
 
@@ -125,7 +125,7 @@ INI
 '
 ```
 
-## Boot it
+## 4. Boot the device
 
 Start the emulator detached, with its log on the storage disk:
 
@@ -164,7 +164,7 @@ emulator-5554	device
 x86_64
 ```
 
-## Keep it running
+## 5. Keep it running
 
 Poll the device over `adb` for five minutes and count the failures:
 
@@ -188,7 +188,7 @@ device
 
 The `adb` server here runs inside the machine and talks to the emulator beside it. `adb` to a physical phone over the network is a different path, and this page does not cover it.
 
-## Stop and clean up
+## 6. Stop and clean up
 
 The SDK and the device survive `smolvm machine stop` and `smolvm machine start`. Stop the emulator first with the `adb emu kill` below, and after a restart boot it with the same command. The second boot took 103 seconds.
 

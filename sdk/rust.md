@@ -10,7 +10,7 @@ publish a port, and no jobs, port links or `keepMachineId`. For cloud routes it 
 the cloud client as `smolmachines::smol_cloud`. On the local target the crate drives a `smolvm`
 engine as a child process, fetching one on its own if the host has none.
 
-## Install
+## 1. Install the crate
 
 The crate is named `smolmachines`.
 
@@ -37,7 +37,7 @@ v1.38.1, so is Windows x64 with Windows Hypervisor Platform, after the first-run
 WSL](/docs/introduction/concepts/supported-platforms#windows-and-wsl) names. The cloud target
 works anywhere the crate builds.
 
-## Create a local machine
+## 2. Create a local machine
 
 ```rust
 use smolmachines::Machine;

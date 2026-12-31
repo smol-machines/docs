@@ -89,7 +89,7 @@ confidential:
   on the port instead opens it to the whole network with no login. For regulated data, the right deployment is often the one that never
   gets a public address at all. Talk to your IT team about which tools belong where.
 
-## Where to go next
+## Next steps
 
 - [Run Python](/docs/guides/python) and [Run Node.js](/docs/guides/nodejs):
   more on the local CLI.

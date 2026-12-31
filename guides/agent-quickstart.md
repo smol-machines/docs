@@ -8,7 +8,7 @@ Install the local runtime, prepare one machine, run four independent branches,
 and restore its disk and RAM from a checkpoint. No cloud account or existing
 project is required.
 
-## Install and check the host
+## 1. Install and check the host
 
 This Bash recipe targets Linux x86_64 with accessible `/dev/kvm`, or macOS on
 Apple Silicon. It does not run on native Windows, which has no POSIX shell for
@@ -29,7 +29,7 @@ If the installer updated your PATH, open a new terminal first. On Linux,
 host administrator to enable KVM access; do not silently switch to a paid
 cloud target. Installed `--help` is authoritative for available flags.
 
-## Prepare, branch, verify, and restore
+## 2. Prepare, branch, verify, and restore
 
 Run this entire block in Bash. It creates its own input files and keeps the
 checkpoint in a new directory under your current working directory. The exit
@@ -132,7 +132,7 @@ other Linux checkpoint restores on a Mac. Do not assume GPU state, external conn
 mounts are portable. See
 [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots).
 
-## Use it from code or in the cloud
+## Next steps
 
 Use the [SDK Quick Start](/docs/sdk) for Node or Python. Explicitly select local
 or cloud execution; cloud requires an account and API key and incurs usage
