@@ -62,7 +62,7 @@ Create, start, wait for the workload container to answer with a value, exec, exe
 failing command and assert its non-zero `exitCode` came back on a 200, stream, round-trip a file,
 stop, delete, and assert the machine is gone:
 
-```
+```text
 created_state=ok (created)
 started_state=ok (running)
 workload_ready_after_s=0
@@ -745,7 +745,7 @@ mounts over.**
 
 Reproduced on Ubuntu 24.04 aarch64 on 2026-09-07, PUT immediately after `POST /start`:
 
-```
+```text
 PUT  files/tmp%2Fr1.txt   ->  200 {"path":"/tmp/r1.txt","size":6}
 GET  files/tmp%2Fr1.txt   ->  500 failed to canonicalize target /tmp/r1.txt: No such file or directory
 GET  again after 30 s     ->  500 failed to read /tmp/r1.txt in the workload container: ...
@@ -842,7 +842,7 @@ requires CLI stdin`, with or without the flag.
 Every `serve start` binds `127.0.0.1:10081` for the branch-pool rollout routes, whatever `--listen`
 says, so a second server on the same host exits at once:
 
-```
+```text
 Error: config operation failed: bind guest rollout ingress: 127.0.0.1:10081: Address already in use (os error 48)
 ```
 

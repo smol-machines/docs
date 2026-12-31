@@ -55,7 +55,7 @@ listen there. With no port published, `ready` becomes `true` normally.
 scripts/verify-lifecycle.sh
 ```
 
-```
+```text
 guest_exec=ok (MACHINE_UP)
 failing_exec_exit_code=ok (42)
 file_upload=ok (204)
@@ -79,7 +79,7 @@ scripts/cleanup.sh
 scripts/cleanup.sh --reap     # also removes anything left carrying the name prefix
 ```
 
-```
+```text
 deleted=mach-... uptime_s=157 micros=1810
 settled_micros=1810
 api_prefix_machines_left=0
@@ -502,7 +502,7 @@ otherwise.
 
 ### A failing guest command returns HTTP 200
 
-```
+```text
 POST /v1/machines/{id}/exec  {"command":"sh -c \"echo OUT; echo ERR >&2; exit 42\""}
 HTTP=200
 {"stdout":"OUT\n","stderr":"ERR\n","exitCode":42,"durationMs":19,...}
@@ -519,7 +519,7 @@ a client.
 
 `source` is required and is a tagged object. A top-level `image` is rejected:
 
-```
+```text
 {"name":"m","image":"library/alpine:3.20","cpus":1,"memoryMb":512}
 -> Failed to deserialize the JSON body into the target type: missing field `source`
    hint: "source" is an object tagged by "type": {"type":"image","reference":"alpine:3.20"}
@@ -548,7 +548,7 @@ auto-start. Do not poll for `ready` on a machine nothing has started.
 
 This corrects an earlier reading. The route is:
 
-```
+```text
 PUT /v1/machines/{id}/files/workspace/app.txt   --data-binary @local.txt   -> 204
 GET /v1/machines/{id}/files/workspace/app.txt                             -> 200 + content
 ```
@@ -558,7 +558,7 @@ No leading slash, and the path is relative to the guest root, so `workspace/app.
 
 The query form is what fails:
 
-```
+```text
 PUT /v1/machines/{id}/files?path=/workspace/app.txt   -> 404, empty body
 GET /v1/machines/{id}/files?path=/workspace/app.txt   -> 404, empty body
 ```
@@ -607,7 +607,7 @@ but the record is rolled back, so do not chase that id.
 `DELETE /v1/machines/{id}?includeUsage=true` returns 200 with settled usage. A mid-life read is a
 documented lower bound. One observed pass:
 
-```
+```text
 uptime_s=157  micros=1810
 ```
 

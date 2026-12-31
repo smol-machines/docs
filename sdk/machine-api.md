@@ -14,7 +14,7 @@ TypeScript methods are asynchronous. Python's default `Machine` is synchronous; 
 
 Creates, starts, and returns a machine.
 
-```ts
+```typescript
 const machine = await Machine.create(config?, connection?);
 ```
 
@@ -28,7 +28,7 @@ Cloud creation requires `MachineConfig.image` and waits for readiness before ret
 
 Attaches to an existing machine without creating one.
 
-```ts
+```typescript
 const machine = await Machine.connect(id, connection?);
 ```
 
@@ -56,7 +56,7 @@ State and readiness are separate. On cloud, `"started"` means only that the VM p
 
 TypeScript readiness options:
 
-```ts
+```typescript
 await machine.waitUntilReady({
   timeoutMs: 120_000,
   intervalMs: 1_000,
@@ -71,7 +71,7 @@ Commands are argv arrays, not shell strings.
 
 Executes a command directly in the machine. Supported on local and cloud.
 
-```ts
+```typescript
 const result = await machine.exec(["sh", "-lc", "echo $MODE"], {
   env: { MODE: "test" },
   workdir: "/workspace",
@@ -98,7 +98,7 @@ result = machine.exec(
 
 Pulls an OCI image if needed and runs a command in it. Local only.
 
-```ts
+```typescript
 const result = await machine.run(
   "python:3.12-alpine",
   ["python", "-c", "print(40 + 2)"],
@@ -118,7 +118,7 @@ For cloud, set `MachineConfig.image` during creation and use `exec()`.
 
 `execStream()` / `exec_stream()` yields stdout, stderr, exit, and error events as they arrive. It is supported on the local target and on cloud machines. A client that is not using an SDK can read the Cloud REST API's Server-Sent Events response directly.
 
-```ts
+```typescript
 for await (const event of machine.execStream(["sh", "-lc", "make test"])) {
   if (event.kind === "stdout" || event.kind === "stderr") {
     process.stdout.write(event.data);
@@ -136,7 +136,7 @@ for event in machine.exec_stream(["sh", "-lc", "make test"]):
 
 Cloud only. `startJob(command, options?)` (`start_job` in Python) runs a command detached and returns a `Job` at once; its output and exit code stay in the machine, so the caller can disconnect and come back. A cloud `exec` survives a dropped connection or a control plane restart while your process keeps running: the SDK reads its output again from where it left off, retrying for up to 10 minutes. A job also survives your process exiting, so prefer it for work you will come back to. The machine does not auto-stop while a job runs.
 
-```ts
+```typescript
 const job = await machine.startJob(["sh", "-c", "make test"], { timeout: 3600 });
 const done = await job.wait();
 const stdout = await job.readAll("stdout");
@@ -168,7 +168,7 @@ Cloud responses can truncate captured text output. Check the truncation fields a
 
 Supported on local and cloud:
 
-```ts
+```typescript
 await machine.writeFile("/workspace/config.json", '{"enabled":true}');
 const data = await machine.readFile("/workspace/config.json");
 ```
@@ -203,7 +203,7 @@ Local only:
 
 Builds HTTP and WebSocket connection details for a published guest port without making a request. On a local machine it resolves to the current `127.0.0.1` host port with no headers; on cloud it uses the authenticated connect route and carries the auth header:
 
-```ts
+```typescript
 const { httpUrl, wsUrl, headers } = machine.endpoint(8080, "/healthz");
 ```
 
@@ -214,7 +214,7 @@ print(endpoint.http_url, endpoint.ws_url, endpoint.headers)
 
 ### HTTP convenience methods
 
-```ts
+```typescript
 const response = await machine.fetch(8080, "/healthz");
 ```
 
@@ -258,7 +258,7 @@ Three more are cloud only: `info()` returns the machine's full cloud record, `lo
 
 Use `try` / `finally` in TypeScript:
 
-```ts
+```typescript
 const machine = await Machine.create(undefined, { target: "local" });
 try {
   await machine.exec(["echo", "work"]);
@@ -281,7 +281,7 @@ with Machine.create(conn=ConnectOptions(target="local")) as machine:
 The SDK exposes `branch()` on both targets. Create the source machine as branchable, `branchable: true` in TypeScript and
 `branchable=True` in Python, then clone its live state:
 
-```ts
+```typescript
 const clone = await source.branch("clone-1");
 ```
 
@@ -291,7 +291,7 @@ clone = source.branch("clone-1")
 
 Pass optional port mappings when a clone needs pinned host ports. Locally the clone gets the host port you name; on smol cloud the guest port is kept and the host port is chosen for you.
 
-```ts
+```typescript
 const clone = await source.branch("clone-1", [{ host: 18080, guest: 8080 }]);
 ```
 
@@ -321,7 +321,7 @@ set at create time and come back on the summary, which is how a caller finds its
 again. In Go, `Labels` at create applies to local machines only: label a cloud machine with
 `SetLabels`, and from v1.46.4 `List` returns its labels and filters by them. To list local machines:
 
-```ts
+```typescript
 const all = await Machine.list({ target: "local" });
 ```
 
@@ -390,7 +390,7 @@ Change them on an existing machine with `setCredentials(credentials)` (`set_cred
 
 Local host-directory mount:
 
-```ts
+```typescript
 {
   source: "/absolute/host/path",
   target: "/workspace",
@@ -419,7 +419,7 @@ Set `readOnly` / `read_only` explicitly for every mount. Use read-only mounts fo
 
 Cloud only, from smolmachines 1.45.13: a [filesystem](/docs/cloud/lifecycle-storage-networking#share-files-between-machines-and-computers) of your account, opened at a path in the machine.
 
-```ts
+```typescript
 import { Filesystem, Machine } from "smolmachines";
 
 const cloud = { target: "cloud" } as const;
@@ -447,7 +447,7 @@ In Go: `smol.CreateFilesystem`, `smol.ListFilesystems`, `smol.DeleteFilesystem` 
 
 ### `PortSpec`
 
-```ts
+```typescript
 { host: 8080, guest: 8080 }
 ```
 

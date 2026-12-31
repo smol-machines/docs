@@ -93,7 +93,7 @@ Storage is filesystems: a folder of files you can use from any computer and from
 cloud machines (`smol fs` or `smol filesystem`). A machine's own disk is kept with
 the machine and needs no setup.
 
-```sh
+```bash
 smol fs put ./project project            # copy a folder up
 smol fs ls project:/                     # list files
 smol fs get project ./copy               # copy it back down

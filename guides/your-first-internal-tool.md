@@ -4,7 +4,7 @@ title: Your First Internal Tool
 
 # Your First Internal Tool
 
-This guide is for the person replacing a spreadsheet with a small web tool —
+This guide is for the person replacing a spreadsheet with a small web tool,
 whether you write the code yourself or an AI assistant writes it for you. No
 containers, no servers, no CI. Two commands take you from an empty folder to a
 working tool on your own machine; putting it online is a separate step.
@@ -18,12 +18,12 @@ smol new tracker
 cd tracker
 ```
 
-This creates a small, working tracker app — a shared list with add and done
-buttons — plus two files worth knowing about:
+This creates a small, working tracker app, a shared list with add and done
+buttons, plus two files worth knowing about:
 
-- `app.py` — the whole app, one file on purpose. Edit it freely, or point your
+- `app.py`: the whole app, one file on purpose. Edit it freely, or point your
   AI assistant at it and describe the tool you actually need.
-- [`Smolfile`](/docs/introduction/concepts/smolfile): how it runs: the base image, CPU and memory, and which port it
+- [`Smolfile`](/docs/introduction/concepts/smolfile): how it runs, with the base image, CPU and memory, and which port it
   serves on. It lives next to the code, so *how this deploys* is visible and
   reviewable like everything else.
 
@@ -65,7 +65,7 @@ worried about accidentally publishing something internal:
 **The deployed app is private by default.** Nobody can open that URL without
 signing in, and making it public is a separate, deliberate action that is
 recorded in your account's audit trail. The default outcome of deploying is a
-tool only you can reach — never an accidentally public one.
+tool only you can reach, never an accidentally public one.
 
 To let a teammate in without a smolmachines account, issue a share link from
 the console or CLI; it grants access to exactly this one app and can be
@@ -91,7 +91,7 @@ confidential:
 
 ## Where to go next
 
-- [Run Python](/docs/guides/python) and [Run Node.js](/docs/guides/nodejs) —
+- [Run Python](/docs/guides/python) and [Run Node.js](/docs/guides/nodejs):
   more on the local CLI.
-- [Cloud lifecycle, storage, networking](/docs/cloud/lifecycle-storage-networking)
-  — what happens to your app's data across restarts.
+- [Cloud lifecycle, storage, networking](/docs/cloud/lifecycle-storage-networking):
+  what happens to your app's data across restarts.

@@ -7,7 +7,7 @@ title: Agent Sandboxes and CI
 Give each agent task or CI job its own microVM. Choose the lifecycle based on what must survive after the command finishes.
 
 For a complete example with no existing project, follow the
-[agent quickstart](/docs/guides/agent-quickstart): it prepares a machine,
+[Agent Quickstart](/docs/guides/agent-quickstart): it prepares a machine,
 checks four branches for isolation, saves a checkpoint, restores it, and cleans up.
 
 ## Choose a lifecycle

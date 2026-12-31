@@ -148,7 +148,7 @@ The `smol` CLI and the SDKs use the engine of their own release, not the `smolvm
 ::: warning Hosted cloud does not provide GPU machines
 Everything on this page runs on your own host, never in smol cloud. The embedded SDK target has Vulkan and CUDA API remoting, not the virtual NVIDIA device.
 The cloud create API has no GPU resource fields, and the SDK does not send
-`resources.gpu`, `resources.gpuVramMib`, or `resources.cuda` to that backend —
-setting them for a cloud machine has no effect. Run smolvm on your own GPU host
+`resources.gpu`, `resources.gpuVramMib`, or `resources.cuda` to that backend,
+so setting them for a cloud machine has no effect. Run smolvm on your own GPU host
 instead.
 :::

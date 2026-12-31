@@ -33,7 +33,7 @@ is the 2026-09-10 run.
 scripts/provoke-http.sh
 ```
 
-```
+```text
 unknown_key_401=ok (401)
 nonexistent_path_404=ok (404)
 missing_scope_403=ok (403)
@@ -51,7 +51,7 @@ scripts/provoke-exec.sh
 scripts/cleanup.sh --reap
 ```
 
-```
+```text
 duplicate_name_409=ok (409)
 nonzero_exit_status=ok (200)   nonzero_exit_code=ok (42)
 timeout_status=ok (200)        timeout_exit_code=ok (124)
@@ -98,7 +98,7 @@ reliable:
   forever.
 - A **semantic rule** on a well-formed body can be `400`:
 
-```
+```text
 POST /v1/machines  {"network":{"mode":"allowCidrs","cidrs":[]}}
 allowCidrs network mode requires at least one CIDR or host
 http=400
@@ -393,7 +393,7 @@ Reproduced on smolfleet API 0.1.0 on 2026-09-10 unless an item says otherwise.
 The status is 200 for a command that succeeded, one that exited 42, one that timed out and one
 whose interpreter was missing:
 
-```
+```text
 {"command":["sh","-c","echo out; echo err >&2; exit 42"]}   -> 200, exitCode 42
 {"command":["sh","-c","sleep 30"],"timeoutSeconds":3}       -> 200, exitCode 124
 {"command":["python3","-c","print(1)"]}                     -> 200, exitCode 255
@@ -411,7 +411,7 @@ around it catches transport errors only.
 
 Since 2026-10, every error is `application/problem+json`:
 
-```
+```text
 {"code":"unknown_key","detail":"unknown API key","retryable":false,"status":401,"title":"Unauthorized","type":"about:blank"}
 ```
 
@@ -444,7 +444,7 @@ Three distinct causes, one status:
 
 And the reverse, a well-formed body failing a semantic rule with a **400**:
 
-```
+```text
 {"network":{"mode":"allowCidrs","cidrs":[]}}
 allowCidrs network mode requires at least one CIDR or host
 http=400
@@ -460,7 +460,7 @@ body.
 
 ### The 403 body names the exact missing scope
 
-```
+```text
 {"code":"forbidden","detail":"missing scope: admin","retryable":false,"status":403,...}
 ```
 

@@ -31,7 +31,7 @@ export SSL_CERT_FILE="$(./.venv/bin/python -m certifi)"
 PY=./.venv/bin/python scripts/preflight.sh
 ```
 
-```
+```text
 python=3.13.9
 module_smol=importable
 sdk_version=1.14.3
@@ -49,7 +49,7 @@ cannot open a connection is not ready and every later error would name the wrong
 SMOL_CLOUD_TOKEN=... ./.venv/bin/python scripts/verify_sdk.py
 ```
 
-```
+```text
 string_command_accepted_without_validation=ok (True)
 machine_id=mach-...
 ready_after_create=ok (True)
@@ -339,7 +339,7 @@ Reproduced on smolmachines 1.14.3 with CPython 3.13.9 on macOS arm64, 2026-09-10
 
 ### The distribution is `smolmachines`, the module is `smol`
 
-```
+```text
 pip install smolmachines        # succeeds
 python -c "import smolmachines" # ModuleNotFoundError: No module named 'smolmachines'
 python -c "import smol"         # works, smol.__version__ == 1.14.3
@@ -349,7 +349,7 @@ Nothing in the install output says so.
 
 ### A fresh python.org interpreter cannot reach the API
 
-```
+```text
 SmolError: cloud request failed: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed:
 unable to get local issuer certificate (_ssl.c:1032)
 ```
@@ -364,7 +364,7 @@ export SSL_CERT_FILE="$(python -m certifi)"
 
 After which the same call reaches the API and returns a normal error:
 
-```
+```text
 SmolError: cloud GET /v1/machines/mach-does-not-exist → 404: machine not found
 [request id: 30b220d3-...]
 ```

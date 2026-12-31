@@ -56,7 +56,7 @@ and its one child is that build, also tagged `v1-linux-amd64`. The catalog gains
 scripts/verify-registry.sh "tenants/<tenant>/smolskill-pack:v1"
 ```
 
-```
+```text
 runs_from_artifact=ok (3.20.10)
 guest_arch=ok (x86_64)
 result=registry_ok
@@ -529,7 +529,7 @@ otherwise.
 `smol pack` has create, push, pull, inspect. `smol registry` has ls, catalog, tags, login,
 logout. Neither deletes. A manifest delete sent with the API key as the bearer is refused:
 
-```
+```text
 DELETE https://registry.smolmachines.com/v2/tenants/<tenant>/<name>/manifests/sha256:...
 {"code":"UNSUPPORTED","message":"the operation is unsupported"}
 http=401
@@ -581,7 +581,7 @@ where the real problem is usage. Compare
 
 From an arm64 Mac against the amd64 artifact, on v1.14.3:
 
-```
+```text
 invalid manifest: no linux/arm64 build available for this machine;
 the registry has: linux/amd64
 ```
@@ -598,7 +598,7 @@ as below. The API's `smolmachine` source and `verify-registry.sh` take the form 
 
 ### Tags come in two families
 
-```
+```text
 smol registry tags registry.smolmachines.com/library/alpine
 3.20
 3.20-linux-amd64
@@ -628,7 +628,7 @@ inferred from the host that is making the call.
 
 ### Capture the manifest digest at push time
 
-```
+```text
 Manifest: sha256:758bc14a6e65d4437a387d2cd2eced960c852966aa6361f6553fdd9a6a4e3026
 ```
 

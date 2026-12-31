@@ -111,7 +111,7 @@ curl --fail-with-body -X POST \
   }'
 ```
 
-Wait until `ready` is `true`, with [the loop in the quick start](/docs/cloud#5-wait-for-readiness-when-needed) and `$WEB_MACHINE_ID` in place of `$MACHINE_ID`.
+Wait until `ready` is `true`, with [the loop in the Cloud Quick Start](/docs/cloud#5-wait-for-readiness-when-needed) and `$WEB_MACHINE_ID` in place of `$MACHINE_ID`.
 
 Connect through the authenticated bridge:
 

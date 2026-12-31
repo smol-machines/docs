@@ -99,7 +99,7 @@ machine.
 
 Add files, then give it to a machine at a path:
 
-```sh
+```bash
 smol fs put ./project project
 smol cloud deploy library/python:3.12 --name agent --fs project:/work
 ```
@@ -107,7 +107,7 @@ smol cloud deploy library/python:3.12 --name agent --fs project:/work
 The files are at `/work` before the machine's command starts. Use the same files on
 your laptop, on macOS, Linux or Windows:
 
-```sh
+```bash
 smol fs mount project ~/project   # open it as a folder
 smol fs ls project:/              # or list the files
 smol fs get project ./copy        # or copy them here
@@ -127,7 +127,7 @@ its changes appear in the others when it is back.
 
 To only read, add `:ro` on a machine or `--read-only` on a computer:
 
-```sh
+```bash
 smol cloud deploy library/python:3.12 --name viewer --fs project:/work:ro
 smol fs mount project ~/project --read-only
 ```
@@ -158,7 +158,7 @@ machine that has it. When a machine starts, a laptop that has the filesystem ope
 hands over to it. To write from the laptop again, stop the machine and take the
 folder back:
 
-```sh
+```bash
 smol machine stop --cloud --name agent
 smol fs take ~/project
 ```
@@ -230,7 +230,7 @@ A cache disk is published in immutable versions. Version 0 is an empty filesyste
 Publishing that machine's cache disk once it has stopped adds the next version, which later
 machines start from:
 
-```ts
+```typescript
 import { CacheDisk, Machine } from "smolmachines";
 
 await CacheDisk.create({ name: "deps" }, { target: "cloud" });

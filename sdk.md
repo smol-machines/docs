@@ -44,7 +44,7 @@ Python's `Machine` API is synchronous. Using it as a context manager deletes the
 
 ::: code-group
 
-```ts [TypeScript]
+```typescript [TypeScript]
 import { Machine } from "smolmachines";
 
 const machine = await Machine.create(
@@ -101,6 +101,8 @@ The Go module is `github.com/smol-machines/smol/sdk/go` and needs Go 1.25 or new
 ```bash
 go get github.com/smol-machines/smol/sdk/go
 ```
+
+Then create a machine and run a command in it:
 
 ```go
 import smol "github.com/smol-machines/smol/sdk/go"

@@ -6,11 +6,13 @@ title: "GPU CUDA: Run CUDA Workloads Against a Host GPU"
 
 Runs CUDA compute workloads inside a smolvm microVM against a real host NVIDIA GPU, using smolvm's --cuda API remoting. Use when a workload in a machine needs a GPU; when nvidia-smi or /dev/nvidia* is missing inside a --cuda guest; when a CUDA program in a machine exits zero but seems not to touch the device; when the shim will not load in an Alpine image; or when checking whether CUDA is available on a given platform, including Windows. Do not use it for Vulkan graphics (--gpu), which is a separate feature, in docs/gpu.md, and do not expect it on a Mac, which has no CUDA driver.
 
-> **This packet is for smolvm before v1.47.0**, whose `--cuda` is API remoting. From v1.47.0 `--cuda`
-> gives the machine a virtual NVIDIA device instead, on Linux x86_64 only, and this packet's scripts and
-> checks do not apply: follow [GPU](/docs/introduction/concepts/gpu#cuda). To run this packet, install
-> the last release it was verified on:
-> `curl -sSL https://smolmachines.com/install.sh | bash -s -- --version 1.39.4`.
+::: warning This packet is for smolvm before v1.47.0
+Its `--cuda` is API remoting. From v1.47.0 `--cuda`
+gives the machine a virtual NVIDIA device instead, on Linux x86_64 only, and this packet's scripts and
+checks do not apply: follow [GPU](/docs/introduction/concepts/gpu#cuda). To run this packet, install
+the last release it was verified on:
+`curl -sSL https://smolmachines.com/install.sh | bash -s -- --version 1.39.4`.
+:::
 
 Verified on **smolvm v1.39.4** against an **NVIDIA A10** (driver 580.105.08, Linux x86_64, Ubuntu
 22.04), 2026-12-05, as on v1.38.3 there, 2026-12-04, and on **v1.39.0** against an **NVIDIA
@@ -19,16 +21,16 @@ data to and from it.
 This version's scripts ran on the A10 on v1.39.4 on 2026-12-05 and on v1.38.3 on 2026-12-04, and its preflight and cleanup
 scripts on Linux aarch64 on v1.39.0 on 2026-12-04.
 
-> **The GPU path was last run end to end on Linux x86_64 on v1.39.4**, on an A10, 2026-12-05: the
-> preflight, the probe against two glibc images, the guest's absences and the cleanup, twice. **Windows
-> was re-run on v1.39.0** against an RTX 4050: the probe, the two absences and a vector add over
-> 16777216 elements twice; at `--mem 8192` the probe passed 2 of 2 there, as on v1.38.3, where
-> v1.38.2 hung in 2 of 3, so the Windows line still uses 6144; see `references/windows.md`. The macOS
-> arm64 and Linux aarch64 hosts have no NVIDIA hardware, so what runs there is the no-GPU answer:
-> the preflight reports `gpu_present=no` without starting anything, on v1.39.0 on both, and
-> `--cuda` reaches a CPU emulation device, which the probe names rather than passing, on v1.39.0 on
-> macOS and on v1.18.2 on Linux aarch64, where the v1.38.2 probe's 8192 MiB guest did not boot.
-> "What was not run" lists every remaining step.
+**The GPU path was last run end to end on Linux x86_64 on v1.39.4**, on an A10, 2026-12-05: the
+preflight, the probe against two glibc images, the guest's absences and the cleanup, twice. **Windows
+was re-run on v1.39.0** against an RTX 4050: the probe, the two absences and a vector add over
+16777216 elements twice; at `--mem 8192` the probe passed 2 of 2 there, as on v1.38.3, where
+v1.38.2 hung in 2 of 3, so the Windows line still uses 6144; see `references/windows.md`. The macOS
+arm64 and Linux aarch64 hosts have no NVIDIA hardware, so what runs there is the no-GPU answer:
+the preflight reports `gpu_present=no` without starting anything, on v1.39.0 on both, and
+`--cuda` reaches a CPU emulation device, which the probe names rather than passing, on v1.39.0 on
+macOS and on v1.18.2 on Linux aarch64, where the v1.38.2 probe's 8192 MiB guest did not boot.
+"What was not run" lists every remaining step.
 
 ## How this works, and why the checks are shaped this way
 
@@ -67,7 +69,7 @@ scripts/run-cuda-probe.sh <other glibc image>
 It mounts `scripts/` into the guest and runs `cuda-probe.py` under `--cuda`, then asserts two
 values from the output:
 
-```
+```text
 device_named=ok
 data_roundtrip=ok
 device_kind=gpu
@@ -76,7 +78,7 @@ result=cuda_ok
 
 On the A10 on v1.14.6, `cuda-probe.py`'s own output was:
 
-```
+```text
 load_shim -> ok /opt/smolvm-cuda/libcuda.so.1
 cuInit -> 0
 cuDeviceGetCount -> 0 count = 1
@@ -668,7 +670,7 @@ sg kvm -c 'smolvm machine run --mem 2048 --net --image alpine -- echo OK'
 Observed on Ubuntu 24.04 aarch64 on 2026-09-07, running `machine run --cuda` on a host with no
 NVIDIA hardware:
 
-```
+```text
 Starting ephemeral machine (vm-5d98e4be)...
 Error: agent operation failed: start machine: agent operation failed: wait for ready:
 agent did not become ready within 30 seconds

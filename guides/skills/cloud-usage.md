@@ -23,7 +23,7 @@ as cents overstates a bill by 10000 times, which is the single most likely mista
 scripts/preflight.sh
 ```
 
-```
+```text
 account_route=200
 tenant_usage_route=200
 billing_meters_route=403
@@ -36,7 +36,7 @@ result=ready
 scripts/report.sh
 ```
 
-```
+```text
 plan=Standard
 uptime_seconds=600
 machines_this_period=1  (cumulative, NOT a live count)
@@ -62,7 +62,7 @@ gate on. `totalMicros` is what was consumed.
 scripts/machine-bill.sh mach-...
 ```
 
-```
+```text
 uptime_seconds=600
 baseMicros=0
 cpuMicros=833
@@ -410,7 +410,7 @@ typo reads as an idle month.
 
 ### Tenant usage needs `usage:read` in a sub-organization
 
-```
+```text
 GET /v1/usage           -> missing scope: usage:read            http=403
 GET /v1/billing/meters  -> missing scope: admin                 http=403
 ```

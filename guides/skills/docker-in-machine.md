@@ -29,7 +29,7 @@ have to be re-applied on every start. `assets/docker-bind-mounts.smolfile` is th
 and `scripts/start-dockerd.sh` re-applies the mounts and starts the daemon. Reproduced on both hosts on v1.14.2, v1.18.2 and v1.22.2,
 on macOS on v1.16.1, and with that file on v1.29.0:
 
-```
+```text
 Init already completed, skipping 5 command(s)
 NO_BIND_MOUNTS_AFTER_RESTART
 DOCKERD_DOWN
@@ -74,7 +74,7 @@ bind-mount file, where nothing starts the daemon, it re-applies both bind mounts
 pid file and starts `dockerd` with the `overlay2` driver, printing `starting dockerd on the bind
 mounts`. On v1.29.0 with the volumes:
 
-```
+```text
  Server Version: 29.9.0
  Storage Driver: overlayfs
  Docker Root Dir: /var/lib/docker
@@ -88,7 +88,7 @@ result=dockerd_up
 scripts/verify-docker.sh
 ```
 
-```
+```text
 storage_driver=ok (overlayfs)
 docker_root_device=ok (/dev/vda)
 pull=docker.io/library/alpine:latest
@@ -723,7 +723,7 @@ separate `start-dockerd.sh` rather than a Smolfile alone.
 back on the rootfs overlay. Observed on macOS arm64 and Linux aarch64, immediately after one stop
 and start:
 
-```
+```text
 Init already completed, skipping 5 command(s)
 NO_BIND_MOUNTS_AFTER_RESTART
 DOCKERD_DOWN

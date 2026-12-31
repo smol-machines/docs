@@ -35,7 +35,7 @@ to create a file there, and tries to fetch a URL proves all three properties in 
 three lines it prints are the evidence. An agent with an empty directory and no fixture stopped and
 asked the user instead of building one.
 
-```
+```text
 - [ ] 1. preflight.sh, and read result= and device_budget_ok=
 - [ ] 2. bake.sh          (offline route only; network on, nothing untrusted mounted)
 - [ ] 3. run.sh           (the untrusted command; records the VM pid)
@@ -107,7 +107,7 @@ scripts/run.sh --allow-host example.com --repo ./repo --out ./out -- <command>
 scripts/verify.sh --expect-file result.txt --expect 42
 ```
 
-```
+```text
 inside_workspace=ok (readonly)
 inside_out=ok (writable)
 inside_network=ok (blocked)
@@ -1156,7 +1156,7 @@ a scripted run. `scripts/cleanup.sh` waits before asserting.
 
 ### A network-off run that dies on the manifest means the bake was skipped
 
-```
+```text
 Error: fetching manifest docker.io/library/python:3.12-alpine: ... network is unreachable
 Hint: networking is disabled. Add --net to enable image pulls
 ```
@@ -1182,7 +1182,7 @@ aarch64 on 2026-09-08 by reading `machine ls --json` while a bake was in flight.
 **On a host that cannot boot a VM that large, the bake can never succeed and the error names
 neither the helper nor its memory:**
 
-```
+```text
 Error: config operation failed: init-layer bake:
   `smolvm machine start --name init-bake-f60a20a837dc1a34-68696` failed (exit status: 1):
   Error: agent operation failed: start machine: agent operation failed: wait for ready:

@@ -59,7 +59,7 @@ It creates the machine **with an explicit long-lived workload command**, records
 cleanup, starts it, waits for the workload container to answer with a value, and then reports what
 actually happened rather than that nothing errored:
 
-```
+```text
 init_ran=yes
 machine_running=yes
 workload_ready_after_s=0
@@ -815,7 +815,7 @@ every host path in `volumes` still exists. `create` refuses a path that is missi
 with `mount source not found: ./src`; a later `start` does not check the path again, and in the run
 below every later `start` failed with:
 
-```
+```text
 Error: agent operation failed: start machine: agent operation failed: wait for ready:
 agent did not become ready within 30 seconds
 ```
@@ -848,7 +848,7 @@ regression until the two were compared side by side.
 Before v1.23.7 `smolvm machine --help` described `shell` as "Open an interactive shell in a machine
 (starts it if stopped)"; from v1.23.7 it says "in a running machine". It does not start one:
 
-```
+```text
 $ smolvm machine stop --name dev
 $ smolvm machine shell --name dev
 Error: agent operation failed: connect: machine 'dev' is not running.
@@ -884,7 +884,7 @@ restarting:
 Read from inside the guest, the mechanism is an overlay whose upper layer lives on the machine's
 ext4 disk:
 
-```
+```text
 none on / type overlay (... upperdir=/storage/overlays/persistent-<name>/upper ...)
 /dev/vda on /workspace type ext4 (rw,noatime)
 /dev/vda on /storage   type ext4 (rw,noatime)

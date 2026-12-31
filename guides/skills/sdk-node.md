@@ -24,7 +24,7 @@ npm install smolmachines
 scripts/preflight.sh
 ```
 
-```
+```text
 node=v25.9.0
 package_smolmachines=resolvable
 sdk_version=1.14.3
@@ -42,7 +42,7 @@ store, so there is no certificate step.
 SMOL_CLOUD_TOKEN=... node scripts/verify-sdk.mjs
 ```
 
-```
+```text
 machine_id=mach-...
 exec_stdout=ok ("SDK_OK\n")
 failed_exec_resolves=ok (false)

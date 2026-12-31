@@ -29,7 +29,7 @@ settings on GitHub (the console links to them).
 
 ## Labels
 
-| label | what it does |
+| Label | What it does |
 |---|---|
 | `smol` | balanced: fans out and stays warm where that clearly pays off (the default) |
 | `smol-fast` | as fast as smol ci can make the job: fans out as wide as helps, no cost cap, warm machines ready |

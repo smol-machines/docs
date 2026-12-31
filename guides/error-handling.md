@@ -97,7 +97,7 @@ The SDKs retry on their own, up to three times and waiting as the server asks, w
 
 They never resend an exec or a create, which could run twice. `MACHINE_INTERRUPTED` means the machine stopped or became unreachable while a command ran: the command may have partly run, and running it again starts it from the beginning. Retry it yourself only when that is safe:
 
-```ts
+```typescript
 try {
   await machine.exec(["./migrate.sh"]);
 } catch (error) {

@@ -66,7 +66,6 @@ A run never deletes its machine, and there is no idle or lifetime limit. Delete 
 from pydantic_ai.workspaces import WorkspaceRef
 from pydantic_ai_harness.smol_sandbox import SmolSandbox
 
-
 async def delete_vm(ref: WorkspaceRef) -> None:
     await SmolSandbox().destroy(ref)
 ```

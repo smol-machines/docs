@@ -53,7 +53,7 @@ On smol cloud, `cloud-auth` first: every other cloud packet assumes the credenti
 
 For local work, `install` plays the same role, and `teardown` is the cleanup every other local packet borrows.
 
-To watch the runtime work before reading a procedure, run the [agent quickstart](/docs/guides/agent-quickstart) first: it installs smolvm and exercises branching and checkpoints end to end in one runnable block. The packets cover the same ground as procedures, with a preflight that checks the host first and a cleanup that proves it afterwards.
+To watch the runtime work before reading a procedure, run the [Agent Quickstart](/docs/guides/agent-quickstart) first: it installs smolvm and exercises branching and checkpoints end to end in one runnable block. The packets cover the same ground as procedures, with a preflight that checks the host first and a cleanup that proves it afterwards.
 
 ### What has no packet yet, and why
 

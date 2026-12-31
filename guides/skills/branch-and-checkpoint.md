@@ -27,7 +27,7 @@ checkpoint after the children are gone.
 
 ## Procedure
 
-```
+```text
 - [ ] 1. preflight.sh               read result= and store_space_ok=
 - [ ] 2. create-source.sh           a machine with state in RAM and on disk
 - [ ] 3. checkpoint.sh / schedule.sh   captures, with retention
@@ -99,7 +99,7 @@ of the same machine runs exits 3 with `result=skipped`. `schedule.sh` is for a s
 watching; a schedule that outlives it is `checkpoint.sh` under a system timer,
 `references/scheduling.md`.
 
-```
+```text
 run=1 rc=0 took_s=2 ... kept=1 store_size= 59M result=captured
 run=2 rc=0 took_s=5 ... kept=2 store_size= 76M result=captured
 run=3 rc=0 took_s=2 ... kept=2 store_size= 95M result=captured
@@ -161,7 +161,7 @@ the source is parked there, then branches. Every child and that checkpoint then 
 state: a random value the source wrote to RAM before parking came back identical in both children
 and in a restore of the checkpoint.
 
-```
+```text
 source_parked_after_s=1
 checkpoint=.../smolskill-bp-branchpoint-<time>.smolcheckpoint
 child=smolskill-w-0
@@ -1100,7 +1100,7 @@ Each entry was hit on v1.18.2 on 2026-09-24 unless it says otherwise.
 
 `machine branch` against a machine started without it, on either host:
 
-```
+```text
 Error: agent operation failed: fork: machine 'smolskill-sfx' was not started as branchable, so it
 has no copy-on-write memory to branch from. Restart it with `smolvm machine start --name
 smolskill-sfx --branchable`; branchability is decided at start time and cannot be turned on for an
@@ -1109,7 +1109,7 @@ already-running machine.
 
 That message is clear. The macOS one for `checkpoint` and `pause` before v1.20.0 is not:
 
-```
+```text
 Error: agent operation failed: checkpoint machine: libkrun save failed: ERR EIO capture VM: VM
 snapshot/restore failed: retain COW guest-memory generation: guest RAM has no file-backed regions
 ```
@@ -1123,7 +1123,7 @@ with `--branchable`.
 v1.20.2, v1.21.1, v1.22.0 and v1.22.2, where v1.19.0 and v1.19.3 still refused. **A stored capture
 needs it through v1.23.7.** There `--store` against a machine started without it fails with:
 
-```
+```text
 Error: agent operation failed: checkpoint machine: libkrun save failed: ERR ENOTSUP VM
 snapshot/restore failed: retain COW guest-memory generation: deferred durable save requires
 file-backed guest RAM
@@ -1139,7 +1139,7 @@ name fails with `output must end in .checkpoint`, while `.smolcheckpoint` is sti
 `machine create --help` still names it. The scripts use `.smolcheckpoint` so they run on older
 releases too. On v1.18.2:
 
-```
+```text
 Error: config operation failed: checkpoint machine: output must end in .smolcheckpoint
 ```
 
@@ -1169,7 +1169,7 @@ releases, and the workload runs the program after `--` with an empty `SMOLVM_BRA
 `/root/child.txt` in that test read `CHILD=`. A batch branch from the restored machine then waits
 its full `--ready-timeout`, 10 minutes by default, and fails with
 
-```
+```text
 A batch branch checkpoints the source at a point its workload declares by running
 `smolvm-branch-ready` after setup ... either add the call, raise --ready-timeout, or take single
 `--name` branches, which checkpoint the source wherever it is.
@@ -1202,7 +1202,7 @@ search it.
 
 ### A paused machine refuses `stop` and `start`, and a failed resume can be retried
 
-```
+```text
 Error: agent operation failed: stop: machine has saved execution; use resume or delete
 Error: agent operation failed: start: machine has saved execution; use resume
 ```
@@ -1216,7 +1216,7 @@ the counter the workload keeps in RAM read 14 against 8 before the pause, then k
 A machine restored and started while the disk was full came up with its overlay failing. Its
 delete, later, with space available:
 
-```
+```text
 Error: agent operation failed: stop agent: guest did not confirm filesystem synchronization; left
 the VM alive for retry: agent operation failed: shutdown ack: freeze /oldroot/mnt/overlay: I/O error
 (os error 5)

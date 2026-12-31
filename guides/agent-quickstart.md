@@ -134,9 +134,9 @@ mounts are portable. See
 
 ## Use it from code or in the cloud
 
-Use the [SDK quickstart](/docs/sdk) for Node or Python. Explicitly select local
+Use the [SDK Quick Start](/docs/sdk) for Node or Python. Explicitly select local
 or cloud execution; cloud requires an account and API key and incurs usage
-charges. Follow the [cloud quickstart](/docs/cloud) for hosted machines rather
+charges. Follow the [Cloud Quick Start](/docs/cloud) for hosted machines rather
 than assuming every local CLI flag is a cloud API field.
 
 Agents can discover the documentation through [/llms.txt](/llms.txt) and

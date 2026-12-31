@@ -87,7 +87,7 @@ sidecar, so a single file prints none.
 scripts/verify-pack.sh
 ```
 
-```
+```text
 image_pack_is_a_vm=ok (Linux)
 image_pack_second_run=ok (SECOND_RUN_OK)
 pack_cache_entries=2
@@ -139,7 +139,7 @@ as it runs, and an artifact is a filesystem somebody else prepared.
 
 ## What an artifact is, and what it carries
 
-```
+```text
 Mode:       container
 Image:      python:3.12-alpine
 Platform:   linux/arm64
@@ -1006,7 +1006,7 @@ script that looks for `pimg.smolmachine` finds nothing there; v1.38.2 ran both a
 Through v1.37.7 it wrote `pimg` and `pimg.smolmachine`, and PowerShell refused to execute the
 extensionless stub:
 
-```
+```text
 ERROR: Cannot run a document in the middle of a pipeline: C:\...\pimg.
 ```
 
@@ -1016,7 +1016,7 @@ name plus `.smolmachine`. Observed on v1.14.6 and v1.34.0; `references/windows.m
 
 ### The stub takes a subcommand, and a bare `--` is rejected
 
-```
+```text
 $ ./from-vm -- sh -c 'echo hi'
 tip: subcommand 'sh' exists; to use it, remove the '--' before it
 ```
@@ -1026,7 +1026,7 @@ packaged entrypoint. The tip does not mention `run`, which is the part that cost
 
 ### `pack run` takes `--sidecar`, not a positional path
 
-```
+```text
 $ smolvm pack run ./x.smolmachine -- cmd
 executable file `./x.smolmachine` not found in $PATH
 ```
@@ -1039,7 +1039,7 @@ The path was consumed as the command to run. Nothing in the message points at `-
 `memory_mib: 8192` in `src/pack_export.rs` (`:345` at v1.14.6, `:384` at v1.16.1), with no flag
 and no variable, and on a host that could not give it that much the export failed as
 
-```
+```text
 agent did not become ready within 30 seconds
 ```
 
@@ -1110,7 +1110,7 @@ not at create.
 Everything below is the **v1.14.6** behaviour, kept because a host on an older release still meets
 it. Packing a branched machine was refused, by design, and the message named both remedies:
 
-```
+```text
 machine 'child' is a fork clone of 'src'; its copy-on-write disks cannot be exported
 directly. Export the golden instead, or recreate the state in a non-clone machine and
 export that.
@@ -1127,7 +1127,7 @@ is nothing to verify afterwards.
 Verified on macOS arm64 on v1.16.1, 2026-09-15: `machine checkpoint` against a machine started
 without it fails with
 
-```
+```text
 Error: agent operation failed: checkpoint machine: libkrun save failed: ERR EIO capture VM:
 VM snapshot/restore failed: retain COW guest-memory generation: guest RAM has no file-backed
 regions
@@ -1148,7 +1148,7 @@ and v1.20.0, v1.20.2, v1.21.1, v1.22.0 and v1.22.2 each wrote one, for example
 v1.20.0. **Before v1.24.0 a stored checkpoint still needs the flag**: `--store` against the same
 kind of machine on v1.22.2 fails with
 
-```
+```text
 Error: agent operation failed: checkpoint machine: libkrun save failed: ERR ENOTSUP VM
 snapshot/restore failed: retain COW guest-memory generation: deferred durable save requires
 file-backed guest RAM
@@ -1175,7 +1175,7 @@ and its error for any other name is `output must end in .checkpoint`; v1.22.2 ac
 `SMOLVM_DATA_DIR` relocates the whole data root **including where the agent rootfs is looked up**,
 and the installer does not write it there. The first boot under an isolated root fails with:
 
-```
+```text
 agent rootfs not found: <data root>/.local/share/smolvm/agent-rootfs
 ```
 
@@ -1194,7 +1194,7 @@ not there and the binary is older than v1.29.0, and `copied_at_start` on v1.29.0
 
 The bare form does not run on v1.14.6:
 
-```
+```text
 $ smolvm machine prune
 Usage: smolvm machine prune --name <NAME>
 ```
@@ -1206,7 +1206,7 @@ line that says `smolvm machine prune` bare is wrong on this release.
 
 **And the machine form starts the machine to do its work**, observed on Linux aarch64:
 
-```
+```text
 Starting machine...
 Removing unreferenced layers...
 No unreferenced layers to remove.

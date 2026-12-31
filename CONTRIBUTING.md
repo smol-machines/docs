@@ -179,7 +179,8 @@ table.
 
 ### Code fences
 
-Always tag a fence with a language. Twelve are highlighted:
+Always tag a fence with a language, by its full name: `bash`, `typescript` and
+`javascript`, not `sh`, `ts` or `js`. Twelve are highlighted:
 
 ```
 bash  javascript  typescript  json  toml  python  rust  text  shell  markdown  yaml  http
@@ -189,7 +190,8 @@ Anything outside that list, `go` included, **renders as unstyled plain text**. I
 editor, so it is easy to miss. Use `text` deliberately when no listed language
 fits, and open an issue if a language is worth adding.
 
-Keep commands copy-pasteable: no leading `$`, no shell prompt.
+Keep commands copy-pasteable: no leading `$`, no shell prompt. Put a command in a
+`bash` fence and the output it prints in a `text` fence after it.
 
 ### Headings and links
 

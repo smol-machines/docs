@@ -48,7 +48,7 @@ HTTP steps needs the environment variable regardless.
 scripts/verify-auth.sh
 ```
 
-```
+```text
 account_status=ok (active)
 tenant_id=ok (present)
 http_machine_list=ok (list of 0)
@@ -353,7 +353,7 @@ It prints `Not logged in.` and a remediation hint, and returns 0. `smol cloud ls
 same state. So a preflight shaped `smol auth status && run_the_job` walks straight into an
 unauthenticated run.
 
-```
+```bash
 smol auth status >/dev/null 2>&1; echo $?    # 0, logged out
 smol cloud ls    >/dev/null 2>&1; echo $?    # 1, same state
 ```
@@ -368,7 +368,7 @@ CLI did. Redirect to a file and read `$?` from the command itself.
 
 ### `smol config show` lists keys that are not set, by name
 
-```
+```text
 cloud.endpoint = (not set)
 cloud.api_key  = (not set)
 ```
@@ -381,7 +381,7 @@ exists on a host that has none. `preflight.sh` greps for the line and then exclu
 The CLI does not read `SMOL_API_KEY`. With it set and nothing else configured, every cloud verb
 fails as if no credential were present:
 
-```
+```text
 smol cloud ls
 Error: list machines: not authenticated (401 Unauthorized): no API key was sent. See https://smolmachines.com/auth.md for how to get one, then send it as `Authorization: Bearer <key>`. Run `smol auth login` to re-authenticate.
 ```
@@ -413,7 +413,7 @@ credential is missing or wrong, and a 404 says the path is not a route.
 
 ### `/health` answers without a key, and it is the best preflight available
 
-```
+```text
 curl -fsS https://api.smolmachines.com/health
 {"clusterId":"...","version":"0.1.0","apiVersion":2,
  "capabilities":["machine.branch","machine.branch_batch","machine.branch_source_continues",
@@ -436,7 +436,7 @@ answers `307` to that address, with or without a key, so `curl` needs `-L` to fo
 
 ### Scopes are visible and worth reading first
 
-```
+```text
 Access     machine:create, machine:read, machine:exec, machine:files, machine:delete, volume:create, volume:read, volume:delete, usage:read
 ```
 

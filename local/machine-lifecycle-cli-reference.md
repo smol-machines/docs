@@ -174,8 +174,11 @@ smolvm machine logs --name dev --follow
 
 `machine stats` samples a running machine's CPU, memory and pressure stalls; `--json` gives the raw figures:
 
+```bash
+smolvm machine stats --name dev
+```
+
 ```text
-$ smolvm machine stats --name dev
 Machine 'dev': running
   cpu: 0.4% of 400% (4 CPUs)
   memory: 0.10 GiB of 7.77 GiB used (1%), 7.67 GiB available
@@ -793,11 +796,19 @@ So adding an egress allow list to a machine changes more than its egress. The ma
 `eth0` with a real address, and `ping` starts working, which is the opposite of what the default
 backend does above:
 
-```console
-$ smolvm machine run --net --image alpine -- ip -4 -o addr show scope global
-2: dummy0    inet 203.0.113.1/24 brd 203.0.113.255 scope global dummy0
+```bash
+smolvm machine run --net --image alpine -- ip -4 -o addr show scope global
+```
 
-$ smolvm machine run --net --allow-host example.com --image alpine -- ip -4 -o addr show scope global
+```text
+2: dummy0    inet 203.0.113.1/24 brd 203.0.113.255 scope global dummy0
+```
+
+```bash
+smolvm machine run --net --allow-host example.com --image alpine -- ip -4 -o addr show scope global
+```
+
+```text
 3: eth0    inet 100.96.0.2/30 scope global eth0
 ```
 
@@ -875,8 +886,11 @@ emulating a network card. Outbound connections work and DNS works. Published por
 machine that publishes one is moved to `virtio-net` instead, which is the next section. But on
 `tsi` there is no virtual interface for the guest to show you:
 
-```console
-$ smolvm machine exec --name web -- ip link show
+```bash
+smolvm machine exec --name web -- ip link show
+```
+
+```text
 1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 ...
 2: dummy0: <BROADCAST,UP,LOWER_UP> mtu 1500 ...
 ```
@@ -887,19 +901,25 @@ own, and `ip route` shows only a placeholder route. None of that means networkin
 **`ping` does not work on this backend, and its failure is misleading.** ICMP is not TCP or UDP,
 so `tsi` does not carry it:
 
-```console
-$ smolvm machine exec --name web -- ping -c1 8.8.8.8
+```bash
+smolvm machine exec --name web -- ping -c1 8.8.8.8
+```
+
+```text
 ping: sendto: Network unreachable
 ```
 
 The machine reached the internet perfectly well a moment later:
 
-```console
-$ smolvm machine exec --name web -- wget -qO- https://example.com
+```bash
+smolvm machine exec --name web -- wget -qO- https://example.com
+```
+
+```text
 <!doctype html><html lang="en">...
 ```
 
-So check connectivity with something that speaks TCP — `wget`, `curl`, or your own client — and
+So check connectivity with something that speaks TCP (`wget`, `curl`, or your own client) and
 treat a missing interface and a failing `ping` as expected rather than as symptoms.
 
 ### When you need a real interface
@@ -907,19 +927,28 @@ treat a missing interface and a failing `ping` as expected rather than as sympto
 Pass `--net-backend virtio-net` and the guest gets an ordinary network card, its own address, and
 ICMP:
 
-```console
-$ smolvm machine create --name web --image alpine --net --net-backend virtio-net
-$ smolvm machine start --name web
-$ smolvm machine exec --name web -- ip link show
+```bash
+smolvm machine create --name web --image alpine --net --net-backend virtio-net
+smolvm machine start --name web
+smolvm machine exec --name web -- ip link show
+```
+
+```text
 1: lo: <LOOPBACK,UP,LOWER_UP> ...
 2: dummy0: <BROADCAST,NOARP> ...
 3: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 ...
-$ smolvm machine exec --name web -- ping -c1 8.8.8.8
+```
+
+```bash
+smolvm machine exec --name web -- ping -c1 8.8.8.8
+```
+
+```text
 1 packets transmitted, 1 packets received, 0% packet loss
 ```
 
 Choose `virtio-net` when the workload inspects its own interfaces, needs ICMP, or runs software
-that expects a routable address — a VPN client, a container runtime, or a network test suite.
+that expects a routable address, such as a VPN client, a container runtime, or a network test suite.
 Otherwise the default is the one to keep: it needs no interface configuration in the guest and
 carries the traffic most workloads actually make.
 

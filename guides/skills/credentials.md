@@ -20,7 +20,7 @@ where the value comes from, what the guest sees, what happens to each request, a
 
 ## Procedure
 
-```
+```text
 - [ ] 1. preflight.sh             the flag, the network backend, the host variable
 - [ ] 2. create-credentialed.sh   a machine bound to one host
 - [ ] 3. verify-containment.sh    the value stays out; the interceptor is on the path
@@ -38,7 +38,7 @@ scripts/preflight.sh --var API_TOKEN --host api.example.com
 Every script here reads the value from its own environment, so keep it exported in the shell that
 runs `create-credentialed.sh` and `verify-containment.sh` as well as this one.
 
-```
+```text
 has_credential_flag=yes
 default_backend=virtio-net
 tsi_stream_intercept=yes
@@ -61,7 +61,7 @@ start`, and that is the value the machine uses until its next start.
 scripts/create-credentialed.sh --var API_TOKEN --host api.example.com
 ```
 
-```
+```text
 workload_ready_after_s=1
 guest_sees=placeholder
 binding=api-token host=api.example.com
@@ -82,7 +82,7 @@ length of the search, so a workload that can replace `grep` could read it.
 scripts/verify-containment.sh --var API_TOKEN --host api.example.com --other-host example.org
 ```
 
-```
+```text
 guest_variable=ok (placeholder)
 value_in_guest=ok (0)
 value_in_record=ok (0)
@@ -836,7 +836,7 @@ answered normally.
 
 Measured on v1.22.2:
 
-```
+```text
 credential "t" host "*.example.com" must be an exact lowercase DNS name (no wildcard, scheme, port or IP)
 credential "t" host "93.184.215.14" must be an exact lowercase DNS name (no wildcard, scheme, port or IP)
 credential "t" host "example.com" is not reachable under the machine's network allow_hosts

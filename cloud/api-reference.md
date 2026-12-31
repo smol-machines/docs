@@ -157,7 +157,7 @@ Once connected, frames mean:
 
 This maps directly onto [xterm.js](https://xtermjs.org/):
 
-```js
+```javascript
 import { Terminal } from '@xterm/xterm';
 
 const term = new Terminal();
@@ -189,7 +189,7 @@ term.onResize(({ cols, rows }) => ws.send(JSON.stringify({ type: 'resize', cols,
 
 From a server, the same session with Node's `ws` package:
 
-```js
+```javascript
 import WebSocket from 'ws';
 
 const ws = new WebSocket(
@@ -377,7 +377,7 @@ Metering semantics to build billing on:
 - `periodCost` on `GET /v1/account` is the whole bill. A machine's own cost leaves out what is charged on the account: outbound data, storage above the plan's allowance, and, as `baseMicros`, the part of the [minimum for each running hour](/pricing) that CPU and memory did not reach.
 - Uptime and disk accrue in near real time. CPU and memory accrue through a metering rollup that samples every few minutes, so a mid-life `/usage` read is a lower bound on the eventual cost, not the settled number.
 - Stop and delete take a synchronous final metering sample, so usage is fully settled the moment a machine ends.
-- `DELETE /v1/machines/{id}?includeUsage=true` returns `200` with the settled usage and cost in the response body — the recommended pattern for short-lived machines (create, run a job, delete, bill from the DELETE response). Without the flag, DELETE returns `204` as before.
+- `DELETE /v1/machines/{id}?includeUsage=true` returns `200` with the settled usage and cost in the response body. Use it for short-lived machines: create, run a job, delete, and bill from the DELETE response. Without the flag, DELETE returns `204` as before.
 - `GET /v1/machines/{id}/usage` keeps answering for 30 days after a machine is deleted, for the current billing period only: a machine deleted in an earlier month reads 0.
 
 When the prepaid balance runs out, running work continues for 48 hours, with an email at the start and before the end. Then running machines are stopped, and requests that start or create work are refused with `402` (`payment_required`, detail "balance exhausted"). Reads, stop and delete still work. On the Standard plan, stored data is [deleted after seven days out of credit](/docs/cloud/lifecycle-storage-networking#when-credit-runs-out). A plan with a monthly budget, or the egress budget, refuses the same way when reached. `PATCH /v1/account` from a signed-in session, with `lowBalanceThresholdMicros`, sets the low-balance email (`0` turns it off), and auto-recharge, set from [billing](/console/billing), charges the card on file a chosen amount when the balance falls to a threshold.
@@ -462,7 +462,7 @@ Shared accounts, their members and invitations, and sub-organizations have route
 
 ## Readiness and lifecycle
 
-Do not treat `state: "started"` as application readiness. Poll `GET /v1/machines/{id}` until `ready` is `true` before executing dependent work or connecting to a published service. `ready` flips once the machine answers a probe — its published port accepts connections, or, for machines with no published port, its guest agent responds — normally within a few seconds of start; `readyAt` records when. Exec does not require readiness: it auto-starts a stopped machine and waits for the agent itself.
+Do not treat `state: "started"` as application readiness. Poll `GET /v1/machines/{id}` until `ready` is `true` before executing dependent work or connecting to a published service. `ready` flips once the machine answers a probe: its published port accepts connections, or, for machines with no published port, its guest agent responds. That normally takes a few seconds from start, and `readyAt` records when. Exec does not require readiness: it auto-starts a stopped machine and waits for the agent itself.
 
 Starting a machine blocks until the boot completes, which normally takes a few seconds. Pass `?detach=true` to return `202 Accepted` immediately and boot in the background, then poll `GET /v1/machines/{id}` until the state is `started`, `error` or back to `stopped`. A start that found no node of the machine's architecture ready, or none with room, leaves it `stopped` rather than `error`, and the same start works once a node can take it. Under a burst this keeps a client's own request timeout from cancelling a start that is still queued.
 

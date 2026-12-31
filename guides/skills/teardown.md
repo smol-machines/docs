@@ -723,7 +723,7 @@ confounded baseline that briefly made `Ctrl-C` look clean.
 process is not dumpable, so `/proc/<pid>/exe` is root-owned and `readlink` returns
 `Permission denied` to the user who started it:
 
-```
+```text
 $ ls -l /proc/51706/exe
 ls: cannot read symbolic link '/proc/51706/exe': Permission denied
 ```
@@ -770,7 +770,7 @@ Cancelled`, exited 0 and **left the machine in place**, while the surrounding sc
 believing it cleaned up. **On v1.17.0 and later** (#1333) the same call with stdin not a terminal
 exits 1:
 
-```
+```text
 Error: agent operation failed: delete: machine 'smolskill-del' needs confirmation but stdin is not
 a terminal; pass --force to delete it, or --cascade to remove it together with any machines
 branched from it
@@ -848,7 +848,7 @@ count it. `machine create --from` takes `--restore-cache-entries` and `--restore
 A machine restored and started while the host disk was full came up with its guest overlay
 failing. With space back, its delete:
 
-```
+```text
 Error: agent operation failed: stop agent: guest did not confirm filesystem synchronization; left
 the VM alive for retry: agent operation failed: shutdown ack: freeze /oldroot/mnt/overlay: I/O error
 (os error 5)
