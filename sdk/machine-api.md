@@ -383,7 +383,7 @@ Change them on an existing machine with `setCredentials(credentials)` (`set_cred
 | `allowCidrs` | `allow_cidrs` | Both | Enable networking restricted to these IP ranges |
 | `gpu` | `gpu` | Local Vulkan | Enable virtio-gpu/Venus; default `false` |
 | `gpuVramMib` | `gpu_vram_mib` | Local Vulkan | VRAM allocation; omitted values use the engine default |
-| `cuda` | `cuda` | Local CUDA remoting | Enable CUDA API remoting; default `false` |
+| `cuda` | `cuda` | Local CUDA remoting | Enable [CUDA API remoting](/docs/introduction/concepts/gpu#older-releases-and-the-sdks); default `false` |
 
 ### `MountSpec`
 

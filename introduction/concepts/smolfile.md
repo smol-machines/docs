@@ -54,8 +54,8 @@ These fields describe the machine and its workload. All are optional.
 | `net` | boolean | Enable outbound networking. Networking is off by default. |
 | `gpu` | boolean | Enable Vulkan GPU acceleration through virtio-gpu. |
 | `gpu_vram` | integer | GPU shared-memory size in MiB. Ignored unless `gpu = true`. |
-| `cuda` | boolean | Enable CUDA-over-vsock on supported Linux and Windows hosts with an NVIDIA driver. |
-| `auto_graph` | boolean | Ask compatible CUDA frameworks to capture safe graph regions. Implies `cuda`. |
+| `cuda` | boolean | Ask for [CUDA](/docs/introduction/concepts/gpu#cuda) on an NVIDIA GPU. From smolvm v1.47.0 the command must pass `--cuda` too. |
+| `auto_graph` | boolean | Ask compatible CUDA frameworks to capture safe graph regions. Implies `cuda`, so from smolvm v1.47.0 the command must pass `--cuda` too. |
 | `rosetta` | boolean | Enable Rosetta 2 translation for x86_64 binaries on Apple Silicon macOS. |
 | `docker_socket` | boolean | Expose the guest Docker socket to the host as a Unix socket. |
 | `net_backend` | string | Networking backend: `"tsi"`, `"virtio-net"` or `"host"`. |
@@ -294,7 +294,7 @@ A duration here, and in `max_backoff` below, is a string of whole seconds, minut
 
 ## Branching
 
-`[branch]` configures a copy-on-write branch source and CUDA clone capacity. The older `[fork]` section name is still accepted.
+`[branch]` configures a copy-on-write branch source. `pool_size` and `cuda_vram_limit_mib` apply only before smolvm v1.47.0. From v1.47.0 a CUDA machine cannot be branched. The older `[fork]` section name is still accepted.
 
 | Field | Type | Description |
 | --- | --- | --- |

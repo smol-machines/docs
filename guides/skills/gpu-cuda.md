@@ -6,6 +6,12 @@ title: "GPU CUDA: run CUDA workloads against a host GPU"
 
 Runs CUDA compute workloads inside a smolvm microVM against a real host NVIDIA GPU, using smolvm's --cuda API remoting. Use when a workload in a machine needs a GPU; when nvidia-smi or /dev/nvidia* is missing inside a --cuda guest; when a CUDA program in a machine exits zero but seems not to touch the device; when the shim will not load in an Alpine image; or when checking whether CUDA is available on a given platform, including Windows. Do not use it for Vulkan graphics (--gpu), which is a separate feature, in docs/gpu.md, and do not expect it on a Mac, which has no CUDA driver.
 
+> **This packet is for smolvm before v1.47.0**, whose `--cuda` is API remoting. From v1.47.0 `--cuda`
+> gives the machine a virtual NVIDIA device instead, on Linux x86_64 only, and this packet's scripts and
+> checks do not apply: follow [GPU](/docs/introduction/concepts/gpu#cuda). To run this packet, install
+> the last release it was verified on:
+> `curl -sSL https://smolmachines.com/install.sh | bash -s -- --version 1.39.4`.
+
 Verified on **smolvm v1.39.4** against an **NVIDIA A10** (driver 580.105.08, Linux x86_64, Ubuntu
 22.04), 2026-12-05, as on v1.38.3 there, 2026-12-04, and on **v1.39.0** against an **NVIDIA
 GeForce RTX 4050** (driver 32.0.15.6626, Windows x86_64), 2026-12-04. Done means a program in the VM opens the device, creates a context, and moves

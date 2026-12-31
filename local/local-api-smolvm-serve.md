@@ -124,7 +124,7 @@ The HTTP API covers common lifecycle, execution, file, image, volume, export, an
 
 A branch request waits for the source up to 60 seconds plus 20 seconds per GiB of its memory, at most 540 seconds, then answers a retryable `503`. With `"keepMachineId": true` the child keeps the source's `/etc/machine-id`, for tools that key a cache by it; its hostname is still its own name.
 
-A start takes `branchable`, `branchPoolSize` and `cudaVramLimitMib` in its JSON body or its query string; when both carry one, the query string wins.
+A start takes `branchable`, `branchPoolSize` and `cudaVramLimitMib` in its JSON body or its query string; when both carry one, the query string wins. The last two are for CUDA machines, which this API refuses with `400` from v1.47.0: start one with [`machine run --cuda`](/docs/introduction/concepts/gpu#cuda).
 
 From v1.37.5, a start whose machine boots but whose image workload fails to launch still answers with `state` `running`, and adds `workloadError` with the reason, such as ``start workload: executable file `/app/server` not found: No such file or directory``. The machine takes `exec`, but its server is not running, so a caller that needs the workload checks that field. A start on a machine that is running returns without launching anything, so stop the machine before starting it again to retry. The server's Prometheus endpoint, `GET /metrics`, counts these starts as `smolvm_workload_launch_failures_total`.
 
