@@ -4,7 +4,17 @@ title: "Pack: Ship a Prepared Machine as One File"
 
 # Pack: Ship a Prepared Machine as One File
 
-Turns an image, or a machine already provisioned, into a single self-contained artifact that runs on another compatible host. Use when shipping a prepared environment as one file, when a packed artifact runs but the state installed into it is missing, when pack create fails because the VM it boots to pull or export could not start, when an older release refuses to export a branched machine, or when deciding whether to pack from an image or from a machine. Do not use it to keep a machine you re-enter, which is the dev-env packet, or to run untrusted code, which is the throwaway-machine packet.
+Turns an image, or a machine already provisioned, into a single self-contained artifact that runs on another compatible host.
+
+Use it when:
+
+- shipping a prepared environment as one file;
+- a packed artifact runs but the state installed into it is missing;
+- pack create fails because the VM it boots to pull or export could not start;
+- an older release refuses to export a branched machine;
+- deciding whether to pack from an image or from a machine.
+
+Do not use it to keep a machine you re-enter, which is the dev-env packet, or to run untrusted code, which is the throwaway-machine packet.
 
 For macOS first-import performance, storage seed behavior and a file-heavy
 reproduction, see [macOS storage seeds](https://github.com/smol-machines/smolvm/blob/main/docs/pack/references/macos-storage-seeds.md).
@@ -27,13 +37,20 @@ scripts/preflight.sh
 
 The lines to read are `exporter_memory_ok` and `image_vm_memory_ok`: both pack paths boot a helper VM before they
 write anything. `pack create --image` pulls in a VM fixed at 4 vCPUs and 8192 MiB on every release here.
+
 `pack create --from-vm` boots an export helper fixed at 8192 MiB through v1.16.1, whose failure was a bare `agent did
 not become ready within 30 seconds`; from v1.16.2 it asks for 4096 MiB (on Linux half the available memory when that
 is less, never under 1024), `SMOLVM_EXPORT_HELPER_MEMORY_MIB=<MiB>` sets it, and a failed start says `The export helper
-asked for N MiB of memory` and names the variable. `exporter_memory_mib` is the figure this binary will ask for, except
-under a cgroup memory limit on Linux, where smolvm asks for less. From v1.16.1 the helper reuses the machine's cached
+asked for N MiB of memory` and names the variable.
+
+`exporter_memory_mib` is the figure this binary will ask for, except
+under a cgroup memory limit on Linux, where smolvm asks for less.
+
+From v1.16.1 the helper reuses the machine's cached
 image layers (`Reusing the machine's cached image layers...`); on macOS arm64 on v1.16.1, 2026-09-15, that export took
-1.2 s with `exporter_memory_ok=no`. Both lines warn and do not gate: see "What the memory lines do and do not promise".
+1.2 s with `exporter_memory_ok=no`.
+
+Both lines warn and do not gate: see "What the memory lines do and do not promise".
 
 **2. Pack from an image**, when you want a runnable artifact of a stock image.
 
@@ -61,7 +78,9 @@ perfectly and contains nothing, and nothing downstream will tell you.
 **Packing a machine that already exists**, the user's own rather than one `pack-machine.sh` made:
 the script refuses any name without the `smolskill-` prefix, so run its sequence by hand. **Stop
 the machine first**: `--from-vm` packs a stopped machine's snapshot and refuses a running one. A
-`machine start` afterwards is how the machine comes back. A machine provisioned by hand is verified
+`machine start` afterwards is how the machine comes back.
+
+A machine provisioned by hand is verified
 with a file of the user's own: `--marker-path` names it and `--marker` its expected last line.
 
 ```bash
@@ -134,6 +153,7 @@ Measured on macOS arm64 on v1.18.2 with a throwaway key in a throwaway agent, an
 own `run --ssh-agent` again on v1.22.2: both forms listed that key's fingerprint from inside the
 guest, a `run` without the flag had `SSH_AUTH_SOCK` unset, and with the host variable empty the flag stops before booting with
 `--ssh-agent: SSH_AUTH_SOCK is not set. Start an SSH agent with: eval $(ssh-agent) && ssh-add`.
+
 **Forward the agent only to an artifact you trust**: the guest can ask for signatures for as long
 as it runs, and an artifact is a filesystem somebody else prepared.
 
@@ -155,7 +175,9 @@ image pull VM's, which is fixed at 8192 MiB.
 A machine pack carries the root filesystem and the workload settings. It does not carry
 `/workspace`, which lives on the storage disk, unless `pack create --from-vm --include-workspace`
 is passed, nor host mounts, remote volumes or credential bindings (`pack create` warns about the
-last two). From v1.29.0 ([#1693](https://github.com/smol-machines/smolvm/pull/1693)) it carries
+last two).
+
+From v1.29.0 ([#1693](https://github.com/smol-machines/smolvm/pull/1693)) it carries
 the source machine's CPU and memory caps, unless `--cpus` or `--mem` on `pack create`, or the
 Smolfile, override them; before v1.29.0 it did not.
 
@@ -165,9 +187,13 @@ A helper VM's memory is a **cap, not a reservation**, so a host reporting less a
 can still pack. Measured on v1.14.6, when the export helper was fixed at 8192 MiB: the export
 succeeded on a Mac whose preflight reported `free_memory_mib=4990`, and on v1.16.1 an export
 completed in 1.2 s with `exporter_memory_ok=no`. On a small Linux host the fixed figure was the
-binding constraint and the export failed with the unnamed ready timeout. So the preflight **warns
+binding constraint and the export failed with the unnamed ready timeout.
+
+So the preflight **warns
 and does not block**, and `result=ready` with `exporter_memory_ok=no` or `image_vm_memory_ok=no`
-means "this may work, and if it does not, here is why". From v1.16.2 the export helper's failure
+means "this may work, and if it does not, here is why".
+
+From v1.16.2 the export helper's failure
 names its figure, and a lower `SMOLVM_EXPORT_HELPER_MEMORY_MIB` is the fix; the image pull VM has
 no such setting.
 
@@ -179,7 +205,9 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   scripts refuse it before the CLI does.
 - **"One file" needs `--single-file`, and the default is two.** By default `pack create` writes the
   stub plus a `.smolmachine` sidecar and the CLI says `Note: Keep the .smolmachine file alongside
-  the binary`; the stub on its own prints smolvm's usage and exits. `--single-file` writes one
+  the binary`; the stub on its own prints smolvm's usage and exits.
+
+  `--single-file` writes one
   executable with no sidecar, and its own help warns it `may have issues with macOS notarization`.
 - **The stub takes a subcommand, and a bare `--` is rejected** with a tip that does not mention
   `run`. The working form is `./from-vm run -- sh -c '...'`.
@@ -200,22 +228,31 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
 - **A checkpoint restore packs and carries its rootfs**, and the restore path is
   `machine create --from`. There is no `machine restore` subcommand. **On macOS before v1.20.0
   taking the checkpoint needs `--branchable`**, and the error, `guest RAM has no file-backed
-  regions`, names neither the flag nor the precondition. From v1.20.0 a checkpoint file does not
+  regions`, names neither the flag nor the precondition.
+
+  From v1.20.0 a checkpoint file does not
   need it, and from v1.24.0 a `--store` capture does not either; only a branch does.
   `references/traps.md` has the releases. Linux
-  aarch64 took one without it on v1.18.2. A machine created from a pack can be checkpointed from
+  aarch64 took one without it on v1.18.2.
+
+  A machine created from a pack can be checkpointed from
   v1.18.0, and `create --from` restores the newest generation a checkpoint carries; `--at ~N` picks an earlier
   one, which `branch-and-checkpoint` covers.
 - **`machine create --from` takes every option `--image` takes, and a Smolfile (`-s`).** The pack's
   CPUs, memory, command, environment, working directory, user, network and GPU are defaults: a
   flag replaces them, `-e` merges by name, and a command after `--` replaces the packed entrypoint and
-  command together. From v1.38.3 the pack's CUDA is only a request (#2538): the guest reaches the
+  command together.
+
+  From v1.38.3 the pack's CUDA is only a request (#2538): the guest reaches the
   host's CUDA only when the command that runs it passes `--cuda` (`references/traps.md`,
   Corrections). From v1.47.0 a pack cannot use CUDA: `pack run` refuses one that asks for it, and
-  `machine create` refuses `--cuda`. A secret the pack names has to be bound with `--secret-*` of the same name. A live
+  `machine create` refuses `--cuda`. A secret the pack names has to be bound with `--secret-*` of the same name.
+
+  A live
   checkpoint fixes its CPUs, memory, disks, devices, mounts, guest ports, DNS and workload, and a flag
   asking for something else fails naming it (`cpus cannot be set when restoring a live checkpoint`);
   its egress policy, host ports, labels, environment, stop, health and restart settings can be set.
+
   The same rules apply to the serve API and to the SDKs' `.smolmachine` images. Before v1.34 several
   flags were dropped on `--from` without an error.
 - **A pack reached through `--image` turns on neither network nor GPU.** From v1.45.3, when a registry
@@ -234,7 +271,9 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   treat anything else you put in the source as published.
 - **Packing does not narrow what the artifact may do.** The recorded entrypoint, command,
   environment and network setting come from the source, so a machine created with `--net`
-  produces an artifact that expects a network. Decide that on the source, not afterwards. CPUs and
+  produces an artifact that expects a network. Decide that on the source, not afterwards.
+
+  CPUs and
   memory are `pack create --cpus` and `--mem`, else the Smolfile, else, for a `--from-vm` pack from
   v1.29.0, the source machine's, else 4 and 8192 MiB.
 - **The scripts pack only a machine they created**, named under the `smolskill-` prefix and
@@ -243,7 +282,9 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
   hand is never exported and never deleted.
 - **`pack run` takes the forked boot path.** From v1.20.2 Ctrl-C or a kill of the CLI takes its VM
   with it: on macOS arm64 on v1.22.2 both processes of a packed `run` were gone 2 s after `SIGINT`
-  and after `SIGKILL`. Before v1.20.2 a cancelled run left a VM the CLI could not see, and
+  and after `SIGKILL`.
+
+  Before v1.20.2 a cancelled run left a VM the CLI could not see, and
   `cleanup.sh` is the way to stop one there; its process scan catches both VM shapes.
 - **Nothing here escalates privilege**, edits smolvm configuration or touches `~/.smolvm`.
 
@@ -255,16 +296,24 @@ Full detail with the evidence in `references/traps.md`. The ones that cost the m
 - **Linux aarch64**: verified on v1.38.2 and v1.14.6, and partly on v1.39.0. Not run on v1.18.2 or v1.22.2: `pack create --image`
   failed with `agent did not become ready within 30 seconds`, with or without `--mem 1024`,
   because the pull helper does not take `--mem`, and the golden machine's start failed the same
-  way. That host could not boot guests above 2048 MiB in time, which the `install` packet's traps
-  record. The preflight on v1.18.2 said `exporter_memory_ok=yes` there with 10386 MiB free: free
+  way.
+
+  That host could not boot guests above 2048 MiB in time, which the `install` packet's traps
+  record.
+
+  The preflight on v1.18.2 said `exporter_memory_ok=yes` there with 10386 MiB free: free
   memory was not what failed, so read the memory lines as hints about the helper VMs only.
 - **Linux x86_64**: the scripts verified on v1.39.4 and v1.34.0, twice each, on an NVIDIA A10 cloud host, and
   the branched and restored cases on v1.39.4, twice.
 - **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
   Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.3 the same day and v1.38.2 on 2026-12-02: both paths pack and run, through the stub's
   `run --`, `pack run --sidecar` and `machine create --from`, with the marker read back out of a
-  `--from-vm` artifact, and `--single-file` too. From v1.18.2 to v1.22.2 every artifact failed
-  extracting its first layer with `os error 123`. From v1.38.0 `--output <name>` writes
+  `--from-vm` artifact, and `--single-file` too.
+
+  From v1.18.2 to v1.22.2 every artifact failed
+  extracting its first layer with `os error 123`.
+
+  From v1.38.0 `--output <name>` writes
   `<name>.exe` and `<name>.exe.smolmachine`; before it the stub had no extension unless the output
   was named `<name>.exe`.
 
@@ -275,7 +324,9 @@ artifact architectures. The `linux/amd64` side rests on the x86_64 run.
 
 - **Cross-platform rehydration**, except for one pair. An arm64 stub built on macOS was carried
   to x86_64 Windows on 2026-09-11 and **the OS loader refuses it before any smolvm code runs**:
-  the stub runs only on the platform it was built on. `smolvm pack run --sidecar` refuses a
+  the stub runs only on the platform it was built on.
+
+  `smolvm pack run --sidecar` refuses a
   sidecar built on another platform, with `this artifact was built for ... but the current
   platform is ...`. Nothing here ran a sidecar on another host of the same architecture.
 - **`pack push`, `pack pull` and `pack inspect` against a registry.** Nothing here touched a
@@ -1051,7 +1102,9 @@ instead when that is less, and never under 1024 MiB; macOS and Windows ask for 4
 disk, and a helper that cannot start ends with `The export helper asked for N MiB of memory and a
 G GiB disk. If this host cannot seat that, set SMOLVM_EXPORT_HELPER_MEMORY_MIB=<MiB> and/or
 SMOLVM_EXPORT_HELPER_STORAGE_GIB=<GiB> and retry.` (`src/pack_export.rs:289-335` and `:514-522`
-at v1.22.2). A bare machine, one with no image, is flattened by a separate helper fixed at 2 vCPUs
+at v1.22.2).
+
+A bare machine, one with no image, is flattened by a separate helper fixed at 2 vCPUs
 and 2048 MiB.
 
 **`pack create --image` is the path with a fixed 8192 MiB VM** on every release here: it pulls
@@ -1085,7 +1138,9 @@ The shape that makes it impossible is the one these scripts use: write a marker 
 printing, it signs the stub on macOS (`Signing binary with hypervisor entitlements...`) and then
 appends the runtime libraries to it, compressed, with a 32-byte footer: `libkrun` and `libkrunfw`,
 plus the GPU rendering libraries when the install has them (`libvirglrenderer`, `libMoltenVK` and
-`libepoxy` on macOS; `libvirglrenderer`, `libepoxy` and `virgl_render_server` on Linux). That
+`libepoxy` on macOS; `libvirglrenderer`, `libepoxy` and `virgl_render_server` on Linux).
+
+That
 appended block is what the report leaves out. Measured on v1.14.6:
 
 | host | reported | on disk | understated by |
@@ -1096,7 +1151,9 @@ appended block is what the report leaves out. Measured on v1.14.6:
 On macOS arm64 on v1.22.2 the gap was 10657 KB. `Assets:` is the compressed payload, and the
 sidecar file adds only its manifest and a 64-byte footer, so that figure is accurate to a few KB.
 With `--single-file` the libraries go inside the one file before the sizes are printed, and only
-the macOS signature is added afterwards. **Do not size a disk budget or an upload from the reported
+the macOS signature is added afterwards.
+
+**Do not size a disk budget or an upload from the reported
 total.**
 
 ### A branched machine packs on v1.16.1, and was refused on v1.14.6
@@ -1135,17 +1192,23 @@ regions
 
 which names neither the flag nor the precondition. Started with
 `machine start --name <n> --branchable`, the same command wrote 46 MiB in 2.554s with a 0.292s
-source pause. Branchability is decided at start and cannot be turned on afterwards. **The same on
+source pause. Branchability is decided at start and cannot be turned on afterwards.
+
+**The same on
 v1.18.2 on macOS, 2026-09-24**, with the same message. On Linux aarch64 v1.18.2 took the checkpoint
 of a machine started without the flag: `Checkpointed ... (55 MiB written, 1.781s total, 1.242s
-source pause)`. From v1.24.0 neither host needs the flag to checkpoint or pause a machine; only
+source pause)`.
+
+From v1.24.0 neither host needs the flag to checkpoint or pause a machine; only
 branching does.
 
 **v1.20.0 lifted it on macOS for a checkpoint file**, measured on 2026-10-03 with a 1024 MiB alpine
 machine started without the flag on each release: v1.19.0 and v1.19.3 failed with the message above,
 and v1.20.0, v1.20.2, v1.21.1, v1.22.0 and v1.22.2 each wrote one, for example
 `Checkpointed 'nb' to ./c.smolcheckpoint (54 MiB written, 0.911s total, 0.300s source pause)` on
-v1.20.0. **Before v1.24.0 a stored checkpoint still needs the flag**: `--store` against the same
+v1.20.0.
+
+**Before v1.24.0 a stored checkpoint still needs the flag**: `--store` against the same
 kind of machine on v1.22.2 fails with
 
 ```text
@@ -1221,5 +1284,7 @@ So it is worth running while the machine still exists and before deleting it, wh
   defaults a flag replaces. From v1.38.3 (#2538) a pack made from a `--cuda` machine only asks for
   CUDA: `machine create --from`, `pack run` and the stub open the host's CUDA bridge only on
   `--cuda` (or `SMOLVM_CUDA=1` for `pack run` and the stub), and the stub run without it prints
-  `note: this pack asks for CUDA; pass --cuda to give it the host's GPU`. The line under Traps now
+  `note: this pack asks for CUDA; pass --cuda to give it the host's GPU`.
+
+  The line under Traps now
   says so.

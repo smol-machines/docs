@@ -4,7 +4,16 @@ title: "Docker in Machine: Run a Docker Daemon Inside a Machine"
 
 # Docker in Machine: Run a Docker Daemon Inside a Machine
 
-Runs a Docker daemon inside a smolvm machine and shows it working there, which is what tools that call Docker themselves need, such as a test suite that starts containers, an image build, or a coding agent that launches containers. Use when dockerd will not start inside a machine; when Docker worked on the first boot and broke after a stop and start; when deciding where Docker's data directory has to live; or when checking whether this is possible on a given platform at all. Do not use it to run OCI images, which smolvm boots natively without Docker, and do not attempt it on Windows, where the bundled guest kernel cannot support it.
+Runs a Docker daemon inside a smolvm machine and shows it working there, which is what tools that call Docker themselves need, such as a test suite that starts containers, an image build, or a coding agent that launches containers.
+
+Use it when:
+
+- dockerd will not start inside a machine;
+- Docker worked on the first boot and broke after a stop and start;
+- deciding where Docker's data directory has to live;
+- checking whether this is possible on a given platform at all.
+
+Do not use it to run OCI images, which smolvm boots natively without Docker, and do not attempt it on Windows, where the bundled guest kernel cannot support it.
 
 Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05. Done means `docker info` succeeds inside the guest, a nested container runs, and
 Docker's data sits on the ext4 storage disk rather than the rootfs overlay.
@@ -14,6 +23,7 @@ neither bridge networking nor POSIX message queues, so `dockerd` could not creat
 network. From v1.38.2 to v1.39.0 the bridge is there and `dockerd` starts, and every container
 still fails mounting `/dev/mqueue`; libkrunfw #63 adds the missing option, and no release carries
 it yet (v1.39.0 pins the commit before it).
+
 `references/windows.md` has the evidence and the direct kernel probe.
 
 ## Docker's data has to be on the machine's disk on every start
@@ -108,7 +118,9 @@ sits on the rootfs overlay, and the failure that follows is confusing and much l
 deliverable: leave it running and give them its name. Their own code gets in with
 `smolvm machine cp <file> smolskill-docker:/workspace/<file>` or a `-v` mount on create, and runs
 with `smolvm machine exec --name smolskill-docker -- ...`; with no `docker` client on the host, code
-that calls Docker runs inside the machine against this daemon. What this packet shows is the
+that calls Docker runs inside the machine against this daemon.
+
+What this packet shows is the
 daemon: `docker info`, a nested container and host networking.
 
 ```bash
@@ -147,8 +159,7 @@ verified**: neither host used here has a `docker` client.
   authority.** A process on the host that can open that socket can start containers inside the
   machine, mount paths the machine can see and read anything they hold. Leave it off unless a host
   tool actually needs it, which is why nothing in this packet's own checks depends on it.
-- **A Docker daemon inside the machine is root inside the machine, and that is the point.** The VM
-  boundary is what makes it acceptable: treat root in the guest as untrusted, as the
+- **A Docker daemon inside the machine is root inside the machine.** The VM boundary makes that acceptable: treat root in the guest as untrusted, as the
   [security model](https://github.com/smol-machines/smolvm/blob/main/docs/security-model.md) says, and every forwarded mount, port and network
   permission becomes part of what the nested containers can reach.
 - **`--network=host` inside the guest is the guest's network, not yours.** It is verified here
@@ -167,14 +178,20 @@ verified**: neither host used here has a `docker` client.
 - **Linux aarch64**: v1.18.2 and once on v1.22.2, with the Smolfile's memory at 1024 MiB: the Lima
   host could not boot larger guests inside the fixed 30 s readiness window, and the `install`
   packet's traps have the numbers. On a small or busy host, lower `memory` before suspecting
-  Docker; 1024 MiB was enough for `dockerd` and a nested alpine container. On v1.38.2 the Smolfile
+  Docker; 1024 MiB was enough for `dockerd` and a nested alpine container.
+
+  On v1.38.2 the Smolfile
   as shipped passed every check, before and after a stop and start.
 - **Linux x86_64**: verified on v1.39.4 and v1.34.0, twice each, on an NVIDIA A10 cloud host, with the Smolfile as
   shipped.
 - **Windows x86_64**: **does not run on v1.39.0**, re-run twice on 2026-12-04 with the same
-  results as on v1.38.3 the same day and v1.38.2. On 2026-12-02 (Windows 11 Home build 10.0.26300 UBR 9974) the packet's
+  results as on v1.38.3 the same day and v1.38.2.
+
+  On 2026-12-02 (Windows 11 Home build 10.0.26300 UBR 9974) the packet's
   Smolfile brought `dockerd` up with its bridge network, and `docker run` failed on `error
-  mounting "mqueue"`; the kernel probe gave `bridge=0` and `No such device` for `mqueue`. On v1.22.2 both were missing. `references/windows.md` has both runs.
+  mounting "mqueue"`; the kernel probe gave `bridge=0` and `No such device` for `mqueue`.
+
+  On v1.22.2 both were missing. `references/windows.md` has both runs.
 
 ## What was not run
 
@@ -768,7 +785,9 @@ needed as well.
 The first run of an image prints the pull's progress alongside the container's own output, and the
 two arrive in a different order on different hosts: on Linux aarch64 the marker was the last line,
 on macOS arm64 it was not. A check that takes the last line passes on one host and fails on the
-other. `scripts/verify-docker.sh` pulls first, separately, so the run's output stands alone
+other.
+
+`scripts/verify-docker.sh` pulls first, separately, so the run's output stands alone
 without discarding the stderr that would explain a real failure.
 
 ### `machine delete` asks for confirmation

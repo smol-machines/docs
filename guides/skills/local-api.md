@@ -4,7 +4,17 @@ title: "Local API: Drive smolvm over HTTP"
 
 # Local API: Drive smolvm over HTTP
 
-Drives smolvm programmatically over its local HTTP API (smolvm serve) instead of the CLI: create machines, exec and stream commands, move files in and out, and tear them down. Use when building a client, harness, agent tool or MCP backend over smolvm; when a create call is accepted but the machine behaves as if a field was ignored; when a file uploaded over the API has disappeared; when an exec that failed still returned HTTP 200; or when choosing between the Unix socket and loopback TCP. Do not use it as a substitute for the CLI in a shell script, and do not bind a plain listener beyond loopback: a server started without mutual TLS has no authentication of any kind.
+Drives smolvm programmatically over its local HTTP API (smolvm serve) instead of the CLI: create machines, exec and stream commands, move files in and out, and tear them down.
+
+Use it when:
+
+- building a client, harness, agent tool or MCP backend over smolvm;
+- a create call is accepted but the machine behaves as if a field was ignored;
+- a file uploaded over the API has disappeared;
+- an exec that failed still returned HTTP 200;
+- choosing between the Unix socket and loopback TCP.
+
+Do not use it as a substitute for the CLI in a shell script, and do not bind a plain listener beyond loopback: a server started without mutual TLS has no authentication of any kind.
 
 Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05. Done means a machine went through
 its whole lifecycle over HTTP and `GET /api/v1/machines/<name>` answers `NOT_FOUND` at the end.
@@ -118,7 +128,9 @@ Full detail in `references/traps.md` and `references/api-fields.md`.
 
 - **Upload after the container is up, never before.** On Linux aarch64 on v1.14.6 and v1.18.2 the
   PUT returned `200 {"path":"/tmp/r1.txt","size":6}` for a file that was never readable; `/tmp` is
-  a path the container mounts over. It did not reproduce on v1.16.1 or v1.22.2, nor ever on macOS.
+  a path the container mounts over.
+
+  It did not reproduce on v1.16.1 or v1.22.2, nor ever on macOS.
   Order the upload after a successful `exec`; a run that happens to work proves nothing.
 - **Unknown fields are refused from v1.22.2, and were silently dropped before it.** Before v1.22.2
   a `memory` for `memoryMb` got no diagnostic at all and the machine took the default.
@@ -130,7 +142,9 @@ Full detail in `references/traps.md` and `references/api-fields.md`.
   says `1.14.2`, and still `0.5.2` on v1.22.2. Take the version from `/health`.
 - **The default listen path differs per platform, and `--help` shows only one of them.** The help
   prints `[default: unix:///tmp/smolvm.sock]`, and its own example line says
-  `unix:///$XDG_RUNTIME_DIR/smolvm.sock`. Observed on v1.16.1: the socket appeared at
+  `unix:///$XDG_RUNTIME_DIR/smolvm.sock`.
+
+  Observed on v1.16.1: the socket appeared at
   `/tmp/smolvm.sock` on macOS arm64 and at `/run/user/501/smolvm.sock` on Lima aarch64. Read the
   path the server reports rather than assuming either.
 
@@ -151,14 +165,18 @@ Assert on a value the workload holds in memory, not on the state field. Measured
 both hosts, and on macOS again on v1.22.2, with a workload that writes an incrementing counter every second: it read 9 before the
 pause, the machine stayed paused for 10 s, and 3 s after the resume it read 13 on macOS and 12 on
 Linux, so the process continued from where it stopped, did not restart at 1, and did not run while
-paused. Over the CLI a paused machine refuses `stop` and `start`; the `teardown` packet has those
+paused.
+
+Over the CLI a paused machine refuses `stop` and `start`; the `teardown` packet has those
 messages, and `branch-and-checkpoint` covers pause alongside checkpoints.
 
 ## Security defaults, and why they are the defaults
 
 - **The Unix socket is the default because it is the only access control a plain server has.** A
   server started without the mutual TLS variables has no TLS, certificate, token or auth of any
-  kind, and the routes it exposes create machines, exec arbitrary commands and read and write files. The socket's file permissions are a real boundary;
+  kind, and the routes it exposes create machines, exec arbitrary commands and read and write files.
+
+  The socket's file permissions are a real boundary;
   a loopback port is a boundary only in the sense that every process on the host is inside it.
 - **Loopback TCP is for when you need a URL**, in a container network namespace or for a client
   that cannot do Unix sockets. Treat the port as equivalent to a shell on the host, and do not
@@ -174,11 +192,14 @@ messages, and `branch-and-checkpoint` covers pause alongside checkpoints.
 - **macOS arm64**: v1.39.0, v1.38.3, v1.38.2, v1.34.0 and v1.29.0 over both, v1.27.3 over the Unix socket, and v1.22.2 over both.
 - **Linux aarch64**: v1.18.2 over the Unix socket, 2026-09-24, `result=lifecycle_ok` with all
   eleven checks. The single v1.22.2 run failed only at `machines_empty`, the check that then
-  required an empty machine list, on `image-seed-*` helpers an interrupted run had left listed. On
+  required an empty machine list, on `image-seed-*` helpers an interrupted run had left listed.
+
+  On
   v1.23.0 the current script passed over the Unix socket, run once, and on v1.38.2 over both.
 - **Linux x86_64**: verified on v1.39.4 and v1.34.0, twice each, on an NVIDIA A10 cloud host, over both transports.
 - **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
   Windows 11 Home build 10.0.26300 UBR 9974, as on v1.38.3 the same day and v1.38.2 on 2026-12-02, where the whole lifecycle passed over loopback TCP. A `unix://` listen is refused there.
+
   Error bodies arrive as on Unix; in PowerShell 5.1 read `$_.ErrorDetails.Message`, or use
   `curl.exe`. Routes live under `/api/v1/`; a bodiless POST to `start` is accepted from v1.21.0.
   After a `resume` there, `stop` and `DELETE` answer 409 until an `exec` has run.
@@ -738,7 +759,9 @@ the container mounts its own `/tmp` over the image's, which masks whatever was s
 Both directions pick a namespace per request. `handle_file_write` and
 `handle_streaming_file_read` each switch on `nsfile::GuestNs::for_workload()`
 (`crates/smolvm-agent/src/main.rs` at v1.14.2), writing and reading inside the workload container
-when one is running and in the agent's namespace otherwise. The source's own comment claims the
+when one is running and in the agent's namespace otherwise.
+
+The source's own comment claims the
 pre-container write is safe, "seeding it before the container starts is exactly how the file
 becomes visible once it does". **That holds for overlay paths and not for paths the container
 mounts over.**
@@ -783,8 +806,7 @@ the server**, or they keep running after it. `scripts/cleanup.sh` does them in t
 ### `serve start` also reclaims stale VM directories
 
 On startup it printed `Reclaimed 2 dangling VM data dir(es)`, which is what clears the small
-leftover directories a crashed or force-killed run leaves in the cache. Worth knowing before
-reporting those as a leak.
+leftover directories a crashed or force-killed run leaves in the cache. Check for that line before reporting those as a leak.
 
 ### The default listen address is derived, not hard-coded
 
@@ -809,18 +831,26 @@ path before accepting connections. Run the server and its API clients as the sam
 not loopback (`0.0.0.0`, `[::]`, a LAN or public IP) is refused before anything binds:
 `refusing to serve the API on 0.0.0.0:8080 without authentication`. Set the three
 `SMOLVM_SERVE_TLS_*` variables below, or pass `--insecure-no-auth` to serve it unauthenticated
-anyway, which prints a warning at every start. Before v1.38.0, `0.0.0.0` only warned and served the
+anyway, which prints a warning at every start.
+
+Before v1.38.0, `0.0.0.0` only warned and served the
 full API to the network.
 
 **Mutual TLS is configured from the environment, not by a flag.** With `SMOLVM_SERVE_TLS_CERT`,
 `SMOLVM_SERVE_TLS_KEY` and `SMOLVM_SERVE_TLS_CLIENT_CA` set, measured on macOS arm64 on v1.22.2: a
 client with no certificate was refused during the handshake, one signed by the client CA got
 `{"status":"ok","version":"1.22.2",...}` from `/health`, and with `--mtls-client-cn` set to another
-name the same certificate was refused. The server warns that without `--mtls-client-cn` any
-certificate the CA signed has full access. **It also opens a plain listener beside the TLS one**,
+name the same certificate was refused.
+
+The server warns that without `--mtls-client-cn` any
+certificate the CA signed has full access.
+
+**It also opens a plain listener beside the TLS one**,
 `smolvm local API (loopback, plain) on http://127.0.0.1:<port + 1>` (`SMOLVM_SERVE_LOCAL_ADDR` moves
 it, to a loopback address only). It has no authentication and answers only `/health`, `/readyz`,
-`/capacity`, `/metrics` and `/inflight`; the machine, exec and file routes are on the TLS port. Only
+`/capacity`, `/metrics` and `/inflight`; the machine, exec and file routes are on the TLS port.
+
+Only
 `/health` was requested here.
 
 ### Local image archives can be OCI layouts
@@ -831,6 +861,7 @@ layout tar (optionally gzipped) or an unpacked rootfs directory. For an OCI arch
 input archive is unchanged. Choose an archive containing a Linux image for the guest's architecture.
 
 **From v1.27.1 the server takes a local path only under `serve start --local-image-dir <DIR>`.**
+
 Measured on macOS arm64 on v1.27.3, each a `400`: without the flag a create naming a path answers
 ``local images are disabled on this server; start `smolvm serve` with --local-image-dir ...``; with
 it, a path that does not resolve inside the directory, symlinks followed, answers `local image

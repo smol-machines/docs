@@ -4,12 +4,23 @@ title: "Cloud Registry: Push an Artifact and Run a Machine from It"
 
 # Cloud Registry: Push an Artifact and Run a Machine from It
 
-Pulls a smolmachine artifact from the smol registry, pushes one into the account's own namespace, runs a cloud machine from the artifact that was pushed, and deletes the artifact again. Use when a task needs a prebuilt artifact rather than an OCI image; when deciding which tag or digest to deploy; when a registry command reports it is not logged in while another one works; or when a pushed artifact has to go, because no `smol` verb deletes one. Do not use it to create the artifact from a machine.
+Pulls a smolmachine artifact from the smol registry, pushes one into the account's own namespace, runs a cloud machine from the artifact that was pushed, and deletes the artifact again.
+
+Use it when:
+
+- a task needs a prebuilt artifact rather than an OCI image;
+- deciding which tag or digest to deploy;
+- a registry command reports it is not logged in while another one works;
+- a pushed artifact has to go, because no `smol` verb deletes one.
+
+Do not use it to create the artifact from a machine.
 
 Verified on **smol v1.14.3** against `registry.smolmachines.com` and smolfleet API 0.1.0, macOS
 26.6.2 arm64 client, on 2026-09-10. One pass cost **29 micros (USD 0.00003)** for 2
 uptime-seconds. **Re-run on smol v1.32.4 on 2026-11-09, twice, without the push, and on v1.38.1
-on 2026-12-02 with the push and a delete**: see Corrections. Done means a machine is executing
+on 2026-12-02 with the push and a delete**: see Corrections.
+
+Done means a machine is executing
 code that came out of the registry write performed earlier in the same run, proven by reading a
 value from inside it, and, once deleted, neither the tag nor the catalog lists the artifact.
 
@@ -82,7 +93,9 @@ scripts/delete.sh "tenants/<tenant>/smolskill-pack" v1 --delete-this-artifact
 
 It exchanges the key for a registry token that may delete in that one repository, reads the index
 the tag names, deletes the index and then each build it lists, removes the tag's catalog entry,
-and reads both back. Done is `tags_left=none`, `catalog_entries_left=0` and `result=deleted`. On
+and reads both back. Done is `tags_left=none`, `catalog_entries_left=0` and `result=deleted`.
+
+On
 2026-12-02 it ran end to end against production on a fresh push: `202` for the index, `202` for
 the build, `204` for the catalog entry and `result=deleted`. Run again on the deleted artifact it
 printed `tag=v1 http=404 (no manifest left)`, a `404` from the catalog and `result=deleted`, and a
@@ -157,7 +170,9 @@ client may not be that.
 
 **The push was not run.** The account used has no `smolskill-pack` repository yet (`smol
 registry tags` answers `blob not found`), so a push would have created an artifact with no known
-way to delete it then, rather than rewriting a tag that exists. Step 4 ran instead against the library artifact,
+way to delete it then, rather than rewriting a tag that exists.
+
+Step 4 ran instead against the library artifact,
 `scripts/verify-registry.sh library/alpine:3.20-linux-amd64`, which gave `runs_from_artifact=ok
 (3.20.10)`, `guest_arch=ok (x86_64)` and `result=registry_ok` for 865 micros. That proves the
 `smolmachine` source and the deploy, not a write.
@@ -188,9 +203,13 @@ so. `cleanup.sh` now reports a refused delete as `delete_failed=<id> http=<statu
 Later the same day the push ran: `push.sh` with its flag pushed `smolskill-pack:v1`, and
 `verify-registry.sh` on it gave `runs_from_artifact=ok (3.20.10)`, `guest_arch=ok (x86_64)` and
 `result=registry_ok` for 855 micros. The artifact was then deleted by hand, as "Deleting a pushed
-artifact" describes, and the packet no longer says a push cannot be undone. A second push was
+artifact" describes, and the packet no longer says a push cannot be undone.
+
+A second push was
 deleted by `delete.sh` as published: without its flag it refused, and with it it gave
-`result=deleted`, then `result=deleted` again on a rerun against the gone artifact. `smol
+`result=deleted`, then `result=deleted` again on a rerun against the gone artifact.
+
+`smol
 registry tags tenants/<tenant>/smolskill-pack` fails with `first component 'tenants' doesn't look
 like a registry hostname`; give it the host.
 

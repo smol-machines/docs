@@ -4,7 +4,16 @@ title: "Install: Set Up smolvm and Prove the Host Boots"
 
 # Install: Set Up smolvm and Prove the Host Boots
 
-Installs smolvm from a published release and proves the host can actually boot a microVM before any other work starts. Use when setting smolvm up on a new machine, a CI runner or an agent's own environment; when a first boot fails with krun_start_enter -22, KVM_DENIED or "agent did not become ready"; when checking whether a host meets smolvm's requirements at all; or when an install has to be isolated from an existing one and then removed. Do not use it to remove an existing install (see the teardown packet) or for anything after the first boot has succeeded.
+Installs smolvm from a published release and proves the host can actually boot a microVM before any other work starts.
+
+Use it when:
+
+- setting smolvm up on a new machine, a CI runner or an agent's own environment;
+- a first boot fails with krun_start_enter -22, KVM_DENIED or "agent did not become ready";
+- checking whether a host meets smolvm's requirements at all;
+- an install has to be isolated from an existing one and then removed.
+
+Do not use it to remove an existing install (see the teardown packet) or for anything after the first boot has succeeded.
 
 Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05. Done means `smolvm --version` prints the release version **and** a throwaway VM has run
 one command and exited. A version number alone proves nothing: on every
@@ -22,15 +31,22 @@ the first boot fails.
 scripts/preflight.sh
 ```
 
-`result=not_installed` on a fresh host means the host is fit and smolvm is simply missing: go on
-to step 2 and run this again afterwards. With another smolvm first on `PATH`, it describes that one
-instead and can end `result=ready`: read `smolvm_path=` and the `note=` before trusting it. Stop on `result=blocked` and read the `note=` lines. The
+`result=not_installed` on a fresh host means the host is fit and smolvm is missing: go on
+to step 2 and run this again afterwards.
+
+With another smolvm first on `PATH`, it describes that one
+instead and can end `result=ready`: read `smolvm_path=` and the `note=` before trusting it.
+
+Stop on `result=blocked` and read the `note=` lines. The
 one that blocks a fresh host is `accel_access=denied` on Linux (your user cannot open `/dev/kvm`);
-the installer warns about it and continues. On macOS a deep `HOME` gives
+the installer warns about it and continues.
+
+On macOS a deep `HOME` gives
 `socket_path_status=aliased`: from v1.35.4 smolvm binds a socket path over the macOS limit through
 a short alias in /tmp and the VM starts, though a named network (`--network`) still fails there.
 With a binary older than v1.35.4 the same `HOME` gives `socket_path_status=too_long` and
 `result=blocked`, and before v1.28.0 that limit surfaces as an error about disks.
+
 `references/traps.md` has both fixes.
 
 **2. Install from the published release.**
@@ -63,12 +79,16 @@ On Linux `info: KVM access verified` appears only when your user can already ope
 To install without touching an existing one, point `HOME` at a scratch directory: every path
 smolvm uses moves with it on macOS, and on Linux once `XDG_DATA_HOME` and `XDG_CACHE_HOME` are
 unset, since both outrank `HOME` there. Keep that directory shallow on macOS if you use a named
-network (`--network`) or a release before v1.35.4. On Windows `HOME` does not move smolvm's state.
+network (`--network`) or a release before v1.35.4.
+
+On Windows `HOME` does not move smolvm's state.
 `SMOLVM_DATA_DIR=<root>` moved it to `<root>\AppData\Local\smolvm` from v1.38.2 to v1.39.0, the
 releases that ran it there, and `--state-dir <root>` did the same on v1.38.3 and v1.39.0. From
 v1.41.2 `--state-dir <root>` or `SMOLVM_DATA_DIR=<root>` keeps it in `<root>\smolvm`, or in
 `<root>\AppData\Local\smolvm` when an earlier release left it there. Otherwise it stays in
-`%LOCALAPPDATA%\smolvm`. See `references/layout.md`.
+`%LOCALAPPDATA%\smolvm`.
+
+See `references/layout.md`.
 
 Windows does not use this installer. See `references/windows.md`.
 
@@ -82,7 +102,9 @@ It runs one ephemeral alpine VM and asserts two values: a marker the guest print
 guest kernel is not the host's. `--image <ref>` boots another image; when Docker Hub answers
 `TOOMANYREQUESTS`, its anonymous pull limit, name the same image from a mirror,
 `scripts/verify-boot.sh --image mirror.gcr.io/library/alpine` or
-`public.ecr.aws/docker/library/alpine`, and the step tells you so when it sees that error. On
+`public.ecr.aws/docker/library/alpine`, and the step tells you so when it sees that error.
+
+On
 failure it prints the three misreadings that cost the most time, before you clean up and lose the
 evidence.
 
@@ -90,7 +112,9 @@ It boots a 2048 MiB guest, and a machine you create without `--mem` asks for the
 v1.34.1 half of this host's RAM, between 1024 and 8192 MiB, and 8192 MiB before it. A host can pass
 this step and still fail every default-size machine with `agent did not become ready within N
 seconds`; if your work uses the default, boot one at that size too. `references/traps.md` has the
-measurement. From v1.22.0 the first run of each registry image also starts a seed helper at that
+measurement.
+
+From v1.22.0 the first run of each registry image also starts a seed helper at that
 default memory whatever `--mem` says. When that helper cannot start the run prints
 `WARN no image seed; pulling in the guest` and goes on: after the helper's readiness timeout on a
 host that cannot boot it, or at once when the helper's own pull is refused, as it is under the rate
@@ -104,7 +128,9 @@ scripts/cleanup.sh
 
 It waits up to 20 seconds, polling the machine list and printing `waiting=up to 20s` first,
 before asserting an empty machine list, because a successful `machine run` returns before its
-entry retires and an immediate assertion fails on a healthy host. It then reports VM processes
+entry retires and an immediate assertion fails on a healthy host.
+
+It then reports VM processes
 left under this `HOME`, and `--reap` kills every one of them, a running machine you meant to keep
 included, so read the plain report first.
 
@@ -125,7 +151,9 @@ included, so read the plain report first.
 
 - **Run as your own user, the installer is a user-level install and needs no root.** Everything
   lands under `$HOME`, which is what lets an agent or a CI job install a private copy and remove it
-  without a privileged step. Nothing in this packet escalates privilege. Run as root on Linux
+  without a privileged step. Nothing in this packet escalates privilege.
+
+  Run as root on Linux
   without `--prefix`, it installs system-wide instead: the binary and the agent rootfs in
   `/opt/smolvm`, the launcher in `/usr/local/bin`, no `PATH` line. A `smolvm serve` run as root needs
   that layout, because it gives each VM its own unprivileged uid and those uids cannot read anything
@@ -149,7 +177,9 @@ included, so read the plain report first.
   because no `darwin-x86_64` archive is published for v1.34.0; `preflight.sh` says so.
 - **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0** on
   Windows 11 Home build 10.0.26300 UBR 9974, where it confirmed, as on v1.38.3 the same day and on
-  v1.38.2 on 2026-12-02. The
+  v1.38.2 on 2026-12-02.
+
+  The
   three facts that break a Unix-shaped script are there: the zip unpacks into a nested versioned
   folder, state lives in `%LOCALAPPDATA%\smolvm` unless `SMOLVM_DATA_DIR` moves it, as it did on
   v1.38.2 to v1.39.0 ([smolvm#2432](https://github.com/smol-machines/smolvm/issues/2432)), and a script
@@ -567,7 +597,9 @@ fix for that, and the release binary the installer lays down has it.
 
 A VM's agent socket is `$HOME/Library/Caches/smolvm/vms/<16 hex>/agent.sock`. macOS
 `sockaddr_un.sun_path` holds 104 bytes including the terminator, so once `$HOME` is deep enough
-the socket path no longer fits and **every** VM start fails immediately on those releases. From
+the socket path no longer fits and **every** VM start fails immediately on those releases.
+
+From
 v1.35.4 smolvm binds a longer path through a short alias in /tmp and the VM starts; a named network
 (`--network`) still binds its socket at full length and fails with `path must be shorter than
 SUN_LEN`. Measured by installing into `$HOME` directories of increasing length:
@@ -583,8 +615,9 @@ SUN_LEN`. Measured by installing into `$HOME` directories of increasing length:
 `socket_path_status` before you install anything, and from v1.35.4 says `aliased` instead of
 blocking.
 
-Of the traps here this one took longest to diagnose, and it was first concluded to be "macOS is
-broken". Everything else was ruled out by running it. The same release boots from a short `$HOME`
+This trap is easy to misread as "macOS is broken". Everything else was ruled out by running it.
+
+The same release boots from a short `$HOME`
 on the same machine; v1.14.1, v1.13.0 and v1.11.0 all fail identically at a long path, so it is
 not a regression; the installed binary matches the tarball byte for byte; `kern.hv_support` is 1;
 and an ad-hoc-signed C program linking the release's own `libkrun.dylib` runs a VM to completion
@@ -634,7 +667,9 @@ paging.
 
 **From v1.22.0 a first boot can wait out that timeout before it starts.** The first run of each
 registry image builds a shared seed of it in a helper machine, `image-seed-<hash>-<pid>`, which
-boots at the default memory (8192 MiB on these releases) whatever `--mem` asks for. On Lima
+boots at the default memory (8192 MiB on these releases) whatever `--mem` asks for.
+
+On Lima
 `linux-kvm` on 2026-10-03, which booted 2048 and timed out at 4096 and 8192,
 `scripts/verify-boot.sh` printed `WARN no image seed; pulling in the guest ... agent did not become
 ready within 30 seconds`, fell back to pulling inside its own 2048 MiB guest, and passed in 87 s. On
@@ -651,13 +686,18 @@ did not become ready within 180 seconds` (`src/agent/manager.rs`, `AGENT_READY_T
 with the guest's memory.** On v1.38.2 on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, on a 16 GiB
 Mac), 2026-12-03, two passes on a quiet host: an alpine `machine run` reported `boot_ms` of about 2 s
 at 1024 MiB, 14 s at 2048, 21 to 22 s at 3072, 23 to 26 s at 4096 and 26 to 32 s at the default
-5464, and its console first grew at 26 to 28 s at 5464. So the default size boots with a few
+5464, and its console first grew at 26 to 28 s at 5464.
+
+So the default size boots with a few
 seconds to spare, and any other work on the host can end it with `no boot progress for 30
 seconds`. Three default-size starts in a row did right after the CUDA probe on 2026-12-02; the
 first boot after the Vulkan line of `gpu.md` did on 2026-12-03; and once the coding-agent
 packet's ten-minute first starts had run, 4096 MiB boots failed this way six times in seven, that
 packet's restarts and branch sources among them, while 1024 booted in 2 s and 2048 in 21 s.
-`--mem 2048` is the size that held throughout. On v1.39.0 on the same Lima, 2026-12-04, after a
+
+`--mem 2048` is the size that held throughout.
+
+On v1.39.0 on the same Lima, 2026-12-04, after a
 day of runs with the Mac holding 6 to 9 GiB in swap, the default-size and 4096 MiB boots of two
 passes missed the window in all but one attempt (the bake, the image seed helper, the pack
 exporter, default-size machines and the coding agent's starts), and 1024 and 2048 MiB boots
@@ -706,6 +746,7 @@ That is how the vCPU panics behind the macOS `-22` were read. **The child delete
 `boot-config.json` as soon as it has read it**, before the VM starts, so a copy has to be taken in
 the moment between the CLI writing it and the child reading it: loop on `cp` while you start the
 machine.
+
 `RUST_LOG=debug` on the CLI shows the disk-template and boot timeline, which separates a template
 problem from a hypervisor problem.
 
@@ -724,27 +765,36 @@ so the stripping is harmless and tells you nothing about a library problem.
 - **Find leftover VMs by the process name, not by `pgrep -f _boot-vm` and not by `readlink
   /proc/<pid>/exe`.** The pattern form matches any shell whose text contains that string, including
   the cleanup script itself, and it produced a phantom "1 orphan survived" result.
+
   **The `/proc/<pid>/exe` route then fails for a different reason**: the VM process is not
   dumpable, so its `/proc/<pid>/exe` is root-owned and `readlink` returns `Permission denied` to
   the very user who started it, leaving a reaper that reports "no orphans" while an orphan runs.
-  Both were observed on Ubuntu 24.04 aarch64 on 2026-09-07. `scripts/cleanup.sh` matches the VM
+  Both were observed on Ubuntu 24.04 aarch64 on 2026-09-07.
+
+  `scripts/cleanup.sh` matches the VM
   process's name in `/proc/<pid>/comm` (`libkrun VM`, or `VM:<hostname>` when `HOSTNAME` is
   exported), which a shell cannot hold, then keeps only those whose boot config lives under this
   `HOME`'s smolvm state, or whose executable is under the install prefix, so another session's VM
-  is left alone. On macOS it scopes by the executable path under the prefix and the parent chain
+  is left alone.
+
+  On macOS it scopes by the executable path under the prefix and the parent chain
   over `ps -axo pid=,ppid=,command=`.
 
 ### Corrections
 
 - **2026-10-15, v1.29.0 run.** From v1.28.0 an agent socket path of 104 bytes or more fails with a
   message that names it, such as `socket path is 107 bytes, over the 103-byte limit for Unix
-  sockets on this host` (#1770), instead of `krun_start_enter returned: -22`. At 102 and 103 bytes
+  sockets on this host` (#1770), instead of `krun_start_enter returned: -22`.
+
+  At 102 and 103 bytes
   it still fails as `-22`, measured on v1.29.0, most likely because `control.sock` in the same
   directory is two bytes longer and is not checked. Keep `agent.sock` at 101 bytes or less; the
   preflight's `socket_path_status` check is unchanged.
 - **2026-12-02, v1.38.2 run.** On macOS 27.2 arm64, with a state root (`SMOLVM_DATA_DIR`) that
   puts the agent socket path at 207 bytes, a VM booted, where the preflight then in use said
   `socket_path_status=too_long` and `result=blocked` for a `HOME` that deep; it now blocks only a
-  binary older than v1.35.4 (#2234) and says `aliased` otherwise. `machine run --network` under
+  binary older than v1.35.4 (#2234) and says `aliased` otherwise.
+
+  `machine run --network` under
   that root failed with `failed to lease a subnet on network '<name>': path must be shorter than
   SUN_LEN`, and ran under a short one.

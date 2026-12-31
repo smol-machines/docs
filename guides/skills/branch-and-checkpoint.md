@@ -4,7 +4,17 @@ title: "Branch and Checkpoint: Scheduled Checkpoints, Restores and Branch Points
 
 # Branch and Checkpoint: Scheduled Checkpoints, Restores and Branch Points
 
-Saves a running smolvm machine as checkpoints on a schedule, keeps a bounded history, restores any generation in it, pauses and resumes machines without losing running processes, and branches a warm machine into children with a checkpoint of the exact point they started from. Use when a machine's state has to survive the machine; when an agent or a job needs to roll back; when checkpoints must be taken periodically, since smolvm has no scheduler or retention of its own; when fanning a prepared machine out into workers; or when a checkpoint, a pause or a branch fails with an error that names none of its preconditions. Do not use it to ship an environment to another host as a file, which is the pack packet, or for state that only has to survive a stop and start, which is the dev-env packet.
+Saves a running smolvm machine as checkpoints on a schedule, keeps a bounded history, restores any generation in it, pauses and resumes machines without losing running processes, and branches a warm machine into children with a checkpoint of the exact point they started from.
+
+Use it when:
+
+- a machine's state has to survive the machine;
+- an agent or a job needs to roll back;
+- checkpoints must be taken periodically, since smolvm has no scheduler or retention of its own;
+- fanning a prepared machine out into workers;
+- a checkpoint, a pause or a branch fails with an error that names none of its preconditions.
+
+Do not use it to ship an environment to another host as a file, which is the pack packet, or for state that only has to survive a stop and start, which is the dev-env packet.
 
 Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05. Done means a restore
 brings back both the disk and the memory you left, the schedule keeps exactly the checkpoints you
@@ -61,7 +71,9 @@ The workload writes a counter into `/dev/shm` every second, which is tmpfs and s
 the disk. `--branch-ready` makes the workload park in `smolvm-branch-ready` after its setup, which a
 batch branch waits for.
 
-**Or the user's own machine.** Name it with `--name` in the steps below. On macOS before v1.24.0,
+**Or the user's own machine.** Name it with `--name` in the steps below.
+
+On macOS before v1.24.0,
 if it was started without `--branchable`, the first capture fails with `deferred durable save
 requires file-backed guest RAM` (v1.20.0 to v1.23.7) or `guest RAM has no file-backed regions`
 (before v1.20.0); from v1.24.0 the capture falls back to a synchronous save (#1584) and works. On
@@ -79,7 +91,9 @@ then on for it to stay checkpointable.
 A capture also refuses a machine with resources bound to this host: a host mount (`-v`), a
 published socket, a remote volume, a host secret reference, custom DNS, a named network, a GPU,
 CUDA, Rosetta, `--ssh-agent` or a Docker socket. The error, `the initial portable checkpoint
-profile does not support ...; stop or detach these resources before capture`, names which. From
+profile does not support ...; stop or detach these resources before capture`, names which.
+
+From
 v1.29.0 `machine checkpoint --host-mounts` captures a machine with host mounts. From v1.36.0 a
 restore attaches each one only where `-v HOST:GUEST` names its host directory, and without it is
 refused with the `-v` to pass.
@@ -93,9 +107,13 @@ scripts/schedule.sh   --name smolskill-src --store ./store --every 10 --times 4 
 
 Each capture goes to a new directory named `<machine>-<label>-<UTC time>.smolcheckpoint` beside the
 store, or in the directory `--out <dir>` names, which has to be on the same filesystem as the
-store. It is judged published only when `checkpoint-log` lists it as `(this checkpoint)`, and only
+store.
+
+It is judged published only when `checkpoint-log` lists it as `(this checkpoint)`, and only
 then are the oldest beyond `--keep` deleted and the store pruned. A capture started while another
-of the same machine runs exits 3 with `result=skipped`. `schedule.sh` is for a session you are
+of the same machine runs exits 3 with `result=skipped`.
+
+`schedule.sh` is for a session you are
 watching; a schedule that outlives it is `checkpoint.sh` under a system timer,
 `references/scheduling.md`.
 
@@ -131,7 +149,9 @@ scripts/restore.sh --from <checkpoint> --name smolskill-new
 takes only a name starting with `smolskill-`, so cleanup can find it, and refuses any other with
 `name must start with smolskill- so cleanup.sh will delete it`; to restore under a name the user
 chooses, run `smolvm machine create --name <name> --from <checkpoint> --at '~N'` and then
-`smolvm machine start --name <name> --branchable` yourself. The restore path is
+`smolvm machine start --name <name> --branchable` yourself.
+
+The restore path is
 `machine create --from`; **there is no `machine restore`**. A restored machine takes its own name as
 its hostname, and its disks are copy-on-write over what the checkpoint holds, so a restore costs
 about 29 MB of real disk on macOS for a 243 MiB checkpoint while `du` reports five times that.
@@ -146,7 +166,9 @@ smolvm machine resume --name smolskill-new
 Pause saves RAM, disks and the running execution and stops the machine; resume brings the same
 execution back under the same name. Check a value the workload holds in memory: on both hosts the
 counter read 31 before the pause and 34 and 33 after the resume, so it continued where it stopped
-and did not run while paused. A paused machine refuses `stop` and `start`; resume it or delete it.
+and did not run while paused.
+
+A paused machine refuses `stop` and `start`; resume it or delete it.
 A resume that fails keeps the saved state, and a later resume of the same machine succeeded.
 
 **6. Branch, and keep the branch point.**
@@ -228,15 +250,22 @@ Full detail in `references/traps.md`. The ones that cost the most:
 `references/platforms.md` has each arm. In short: **macOS arm64** ran every step here on v1.39.0, v1.38.3 and v1.29.0,
 and **Linux aarch64** on v1.39.0, v1.18.2 and once on v1.22.2, with the one difference that Linux needs no
 `--branchable`. On v1.16.1 Linux aarch64 refused `--store` and froze a branch source; from v1.18.2
-it does neither. **Linux x86_64**
-ran every script on v1.39.4 and v1.34.0, twice each, with the same results. **Windows** on v1.39.0 checkpoints to a file and restores it, and pauses and
+it does neither.
+
+**Linux x86_64**
+ran every script on v1.39.4 and v1.34.0, twice each, with the same results.
+
+**Windows** on v1.39.0 checkpoints to a file and restores it, and pauses and
 resumes, from a machine with `--net`, with or without `--branchable`: 8 of 8 each, 14 restores of
 14, and 26 pauses of 26 in a loop. On v1.38.3 the checkpoint without `--branchable` wrote its file
 3 times in 8, and 4 in 8 in the same hour as v1.39.0 wrote 8 in 8, the rest timing out (`os error
 10060`) or hanging. Without `--net` both fail on
-`active virtio-fs DAX mappings`. **A branch can be made there again from v1.39.0** (#2545), with
+`active virtio-fs DAX mappings`.
+
+**A branch can be made there again from v1.39.0** (#2545), with
 `--freeze-source` only, and the source stays `frozen`; from v1.38.0 to v1.38.3 it failed with
 `create snapshot dir ... (os error 3)`. `--store` is refused, so `checkpoint.sh` cannot run there.
+
 From v1.23.0 a checkpoint from an arm64 Mac restores on arm64 Linux, run once from this Mac to Lima.
 
 ## What was not run
@@ -1150,7 +1179,9 @@ and the help calls it one.
 
 A capture is usable once it has been durably published, which `checkpoint-log <output>` shows as the
 `~0` line ending `(this checkpoint)`. `scripts/checkpoint.sh` reads that back before it deletes any
-older checkpoint. During this run the host disk filled and an export failed with `tar error: No
+older checkpoint.
+
+During this run the host disk filled and an export failed with `tar error: No
 space left on device (os error 28)`; a scheduler that trusted a zero exit elsewhere and deleted the
 previous checkpoint would have been left with none.
 
@@ -1166,7 +1197,9 @@ how to pick the two together.
 A checkpoint taken while the source is parked in `smolvm-branch-ready` holds exactly the state its
 children start from. Restoring it does not give you a parked source back: on start the helper
 releases, and the workload runs the program after `--` with an empty `SMOLVM_BRANCH_NAME`, so
-`/root/child.txt` in that test read `CHILD=`. A batch branch from the restored machine then waits
+`/root/child.txt` in that test read `CHILD=`.
+
+A batch branch from the restored machine then waits
 its full `--ready-timeout`, 10 minutes by default, and fails with
 
 ```text
@@ -1240,7 +1273,9 @@ each machine's directory said 150 to 190 MB. On Linux each restored machine's di
 On macOS `vms/_restore-base` under smolvm's cache is, in the source's words, a pristine clone of the
 most recently restored checkpoint, kept so the next restore writes only the chunks that differ. It
 was 243 MB here, with the checkpoint's `memory.bin` inside, and it stayed after every machine and
-every checkpoint file was deleted. `smolvm serve start`'s reclaim did not touch it.
+every checkpoint file was deleted.
+
+`smolvm serve start`'s reclaim did not touch it.
 `scripts/cleanup.sh --restore-base` removes it. None was created on Linux aarch64.
 
 From v1.22.0 the cache is `vms/_restore-checkpoints`, which keeps the last three restored

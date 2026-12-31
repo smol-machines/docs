@@ -4,7 +4,16 @@ title: "Cloud Errors: Handle Every Failure the API Returns"
 
 # Cloud Errors: Handle Every Failure the API Returns
 
-Provokes every failure the smol cloud API can return and shows what a client must branch on, including the failures that arrive as HTTP 200. Use when writing a client, harness or agent tool against the cloud API; when a call succeeded by status but the work did not happen; when a 422 needs to be told apart from a schema bug, a wrong type and a quota refusal; or when deciding which failures are safe to retry. Do not use it to drive a normal machine lifecycle, which is the cloud-machine packet, and do not expect it to cover billing suspension or rate limiting, which cannot be provoked on a healthy account.
+Provokes every failure the smol cloud API can return and shows what a client must branch on, including the failures that arrive as HTTP 200.
+
+Use it when:
+
+- writing a client, harness or agent tool against the cloud API;
+- a call succeeded by status but the work did not happen;
+- a 422 needs to be told apart from a schema bug, a wrong type and a quota refusal;
+- deciding which failures are safe to retry.
+
+Do not use it to drive a normal machine lifecycle, which is the cloud-machine packet, and do not expect it to cover billing suspension or rate limiting, which cannot be provoked on a healthy account.
 
 Verified on **smolfleet API 0.1.0** and **smol v1.32.4**, macOS 27.2 arm64 client, on
 2026-11-09, twice, each time from a fresh `HOME`; first written on smol v1.14.3 on 2026-09-10. One
@@ -85,7 +94,7 @@ Every row but the last is a problem body: `{"type","title","status","detail","co
 | Route deliberately unimplemented | `501` | `not_implemented` | Stop. It will not start working |
 | **Guest command failed** | **`200`** | none, JSON `exitCode` non-zero | **Read `exitCode`** |
 
-Guest exit codes worth knowing: `42` is whatever the command returned, `124` is a timeout, and
+Guest exit codes to expect: `42` is whatever the command returned, `124` is a timeout, and
 `255` is, on `/exec`, a program that is missing or not executable; `stderr` says which.
 
 ## The 400 versus 422 split does not hold
@@ -477,7 +486,9 @@ not chase the id from a failed deploy, and do not infer a leak from the printed 
 
 `ratelimit-limit` (10000 on this account), `ratelimit-remaining` and `ratelimit-reset` came back on
 a 200 and on a 404, `x-ratelimit-remaining`, which no reference page names, only on the 200, and the
-401 for a bad key carried none. The remaining count is the cheapest way to see how much of the
+401 for a bad key carried none.
+
+The remaining count is the cheapest way to see how much of the
 request budget a burst consumed, which matters because the rate limit is the one documented
 failure that a healthy account cannot easily provoke.
 

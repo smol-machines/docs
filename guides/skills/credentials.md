@@ -4,11 +4,22 @@ title: "Credentials: An API Key the Machine Uses and Never Holds"
 
 # Credentials: An API Key the Machine Uses and Never Holds
 
-Gives a workload in a smolvm machine an API key or token it can use but never read, by binding the credential to named HTTPS hosts so the guest holds only a placeholder and the host substitutes the value on the way out, then proves on the host that the value never entered the machine. Use when an agent or untrusted code inside a machine has to call an API with your key; when deciding between a credential binding and --secret-env; when a request from a credentialed machine comes back 403 or 502 from smolvm itself; or when you need evidence that a key stayed out of a machine. Do not use it for a value the program must read and parse, such as a database URL, which is --secret-env, or for git and ssh keys, which is SSH agent forwarding.
+Gives a workload in a smolvm machine an API key or token it can use but never read, by binding the credential to named HTTPS hosts so the guest holds only a placeholder and the host substitutes the value on the way out, then proves on the host that the value never entered the machine.
+
+Use it when:
+
+- an agent or untrusted code inside a machine has to call an API with your key;
+- deciding between a credential binding and --secret-env;
+- a request from a credentialed machine comes back 403 or 502 from smolvm itself;
+- you need evidence that a key stayed out of a machine.
+
+Do not use it for a value the program must read and parse, such as a database URL, which is --secret-env, or for git and ssh keys, which is SSH agent forwarding.
 
 Verified on **smolvm v1.39.0** on macOS arm64 and on Linux aarch64, 2026-12-04, and on **v1.39.4** on Linux x86_64, 2026-12-05, the forwarding of a placeholder in a non-form body on **v1.40.4** on macOS arm64, 2026-12-07, and of masked placeholder text on **v1.40.8** there, 2026-12-09, for everything that
 is decided on the host; on v1.39.0, v1.38.3 and v1.38.2 on macOS arm64 **the substituted value also arrived at a real API**
-that answers only the right credentials, a test value. Done means the guest's variable is a placeholder, the value
+that answers only the right credentials, a test value.
+
+Done means the guest's variable is a placeholder, the value
 is nowhere in the guest, the machine's record or smolvm's database, TLS to the bound host goes
 through the machine's own CA, and a placeholder anywhere but a request header is refused before it
 leaves the host (from v1.27.0 a binding with `:body` also substitutes into a form body; from v1.40.1 a
@@ -74,7 +85,9 @@ and then `machine start`. `--credential` implies `--net`. In a Smolfile the same
 
 **3. Prove the value stayed out.** Nothing this sends carries the placeholder where it would be
 substituted, so the value goes nowhere during the check. On an Alpine guest it adds openssl and
-curl with apk, which step 4 then uses. Run it on the machine `create-credentialed.sh` made, before
+curl with apk, which step 4 then uses.
+
+Run it on the machine `create-credentialed.sh` made, before
 any workload of yours runs in it: the guest search hands the value to a `grep` in the guest for the
 length of the search, so a workload that can replace `grep` could read it.
 
@@ -150,15 +163,21 @@ Full detail in `references/traps.md`.
   `grep` on standard input, in the guest and on the host, for that reason.
 - **A 403 from smolvm is a refusal, not the API.** The body says which rule: a placeholder in the
   path or query, or in a form body without `:body` (before v1.40.1, in any body); in a routing or framing header such as `Cookie`;
-  more than one in a request; or one the machine did not mint. From v1.40.5 only a whole placeholder counts, so masked or
-  truncated placeholder text is forwarded as written anywhere in the request. A `403` with `this credential is not allowed for this host`
+  more than one in a request; or one the machine did not mint.
+
+  From v1.40.5 only a whole placeholder counts, so masked or
+  truncated placeholder text is forwarded as written anywhere in the request.
+
+  A `403` with `this credential is not allowed for this host`
   means the placeholder belongs to a binding for another host; a `405` means the binding does not
   allow the method.
 - **On v1.18.2 a machine created from a pack ignores `--credential`**, silently; on v1.22.2 it
   binds. `references/traps.md` has both.
 - **From v1.37.0 a value longer than 8 KiB (8192 bytes) is refused.** `machine credentials refresh`
   and `add` stop with a message naming the binding and `values are limited to 8192 bytes`, and
-  `PUT /api/v1/machines/{name}/credential-values` answers `400` with the same message. A value
+  `PUT /api/v1/machines/{name}/credential-values` answers `400` with the same message.
+
+  A value
   read when a request is made, from a `[secrets]` file or the environment of `machine start`, is
   not refused at start; each request that carries its placeholder to the bound host fails with
   `502 smolvm credentials: credential unavailable` instead, and with `:set-header` every request
@@ -175,10 +194,14 @@ Full detail in `references/traps.md`.
   `/run/smol/credentials/ca.pem` added.
 - **A bound host on a private CA needs that CA as an extra root.** The interceptor checks the bound
   host's certificate against public roots and the host's own store, so a host whose CA is neither
-  answers `502`. From v1.38.0 the body names the cause: `smolvm credentials: upstream request
+  answers `502`.
+
+  From v1.38.0 the body names the cause: `smolvm credentials: upstream request
   failed: the upstream certificate was refused (invalid peer certificate: UnknownIssuer); if the
   host uses a private CA, add it to the machine's extra CA roots`; earlier releases end at
-  `upstream request failed`. From v1.38.0, `--extra-ca-roots CA.pem` on `machine create`, or on
+  `upstream request failed`.
+
+  From v1.38.0, `--extra-ca-roots CA.pem` on `machine create`, or on
   `machine update` while it is stopped, makes the same request go through from the next start.
   On `machine update` it replaces the machine's roots, so name every CA it should keep.
 
@@ -203,20 +226,28 @@ Full detail in `references/traps.md`.
 ## Platform arms
 
 `references/platforms.md`. macOS arm64 ran every script on v1.39.0, v1.38.3, v1.29.0 and v1.22.2, and both hosts gave the same
-results on v1.18.2, on the default virtio-net backend and on `--net-backend tsi`. Windows ran by
+results on v1.18.2, on the default virtio-net backend and on `--net-backend tsi`.
+
+Windows ran by
 hand on v1.39.0, v1.38.3, v1.38.2 and v1.34.0 with the same answers, except that its guest search needs another
 route, because
-`machine exec -i` passes no piped input there. Linux x86_64 ran every script on v1.39.4, twice, and on v1.34.0, with the same results.
+`machine exec -i` passes no piped input there.
+
+Linux x86_64 ran every script on v1.39.4, twice, and on v1.34.0, with the same results.
 
 ## What was not run
 
 - **The value arriving at an API, before v1.29.0.** Seeing it needs an HTTPS endpoint with a
   publicly trusted certificate that reports the header it received; on v1.29.0 on macOS arm64 one
-  did, and it was not observed on Linux. On v1.18.2 on macOS arm64 a
+  did, and it was not observed on Linux.
+
+  On v1.18.2 on macOS arm64 a
   substituted request to `example.com` was forwarded and answered `200`, which `example.com` gives
   whatever the header holds; on v1.22.2 on macOS arm64 the substituted request to a local server
   with a self-signed certificate was answered `502 smolvm credentials: upstream request failed` and
-  reached nothing. Every check on the host side ran on macOS arm64 on both releases and on Linux
+  reached nothing.
+
+  Every check on the host side ran on macOS arm64 on v1.18.2 and v1.22.2, and on Linux
   aarch64 on v1.18.2.
 - **File references and rotation in place**, which `docs/credential-substitution.md` describes;
   nothing here changed a value under a running machine except by the variable.
@@ -796,7 +827,9 @@ the host environment out of that process. So:
 `docs/credential-substitution.md` says an environment value is read at `machine start` and
 `machine exec` time; what was observed is start time. Rotate a value from the environment by restarting the machine or,
 from v1.35.4, with `smolvm machine credentials refresh --name NAME`, which needs no restart; a
-file reference rotates under a running machine with no command at all. On v1.34.0 on macOS arm64,
+file reference rotates under a running machine with no command at all.
+
+On v1.34.0 on macOS arm64,
 2026-11-09, both rotated under a running machine and reached an API that echoes the header it
 received, a dummy value: a `--secret-file` value on the next request, and a value supplied through
 `PUT /api/v1/machines/{name}/credential-values` on a machine `smolvm serve` created.
@@ -806,7 +839,9 @@ received, a dummy value: a `--secret-file` value on the next request, and a valu
 `machine exec` commands are written to the machine's console log on the host, `agent-console.log`
 in its data directory. A containment check that ran
 `smolvm machine exec -- sh -c "grep -r \"$VALUE\" /proc/*/environ ..."` put the value into that log
-and then found it in the machine's record. Pass it on standard input, as
+and then found it in the machine's record.
+
+Pass it on standard input, as
 `scripts/verify-containment.sh` does
 (`printf '%s\n' "$VALUE" | smolvm machine exec -i ... grep -F -f /dev/stdin ...`), and never paste
 a real key into an `exec` command for any reason.
@@ -863,7 +898,9 @@ A machine with a binding came up on virtio-net, `eth0 100.96.0.2/30`, with no ba
 `--net-backend tsi` it came up on TSI, `dummy0 203.0.113.1/24`, and the bound host's certificate was
 still issued by the machine's credential CA and a placeholder in a query still got the `403`: TSI
 carries the interceptor when libkrun exports `krun_set_stream_intercept`, which both v1.18.2
-release libraries do, and `scripts/preflight.sh` reads that symbol. A guest that runs a VPN on the
+release libraries do, and `scripts/preflight.sh` reads that symbol.
+
+A guest that runs a VPN on the
 virtio-net link needs `--guest-subnet`, which the `throwaway-machine` packet's traps cover.
 
 ### What the guest has, and what it does not
@@ -872,7 +909,9 @@ Inside the guest: the variable holds `SMOL_PLACEHOLDER_<NAME>_<32 hex>`; `/run/s
 holds only `ca.pem`; `SSL_CERT_FILE` and `CURL_CA_BUNDLE` point at `/run/smolvm/ca-bundle.pem` and
 `NODE_EXTRA_CA_CERTS` at `ca.pem`. The value was in no process environment and no file under `/run`,
 `/etc`, `/root`, `/tmp`, `/var` or `/home`, and not in the machine's directory or smolvm's database
-on the host. A checkpoint of a credentialed machine, extracted on macOS, did not contain it either; its
+on the host.
+
+A checkpoint of a credentialed machine, extracted on macOS, did not contain it either; its
 contents are compressed, so the stronger evidence is that the guest never held the value to begin
 with.
 
@@ -880,9 +919,13 @@ with.
 
 `smolvm machine create --name <n> --from app.smolmachine --credential demo=VAR@example.com`
 succeeded, and after `machine start` the guest's `VAR` was empty and `/run/smol/credentials` did
-not exist: no placeholder, no CA, no binding. Measured on macOS arm64. The fix landed upstream after
+not exist: no placeholder, no CA, no binding. Measured on macOS arm64.
+
+The fix landed upstream after
 the release (#1400, which also makes `--credential` on a restore from a `.smolcheckpoint` an
-explicit error, since a checkpoint keeps the bindings it was captured with). On v1.18.2 create the
+explicit error, since a checkpoint keeps the bindings it was captured with).
+
+On v1.18.2 create the
 credentialed machine from an image, which is what `scripts/create-credentialed.sh` does.
 
 **On v1.22.2 it binds.** The same `create --from` of an image pack with `--credential`, then

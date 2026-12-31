@@ -4,12 +4,25 @@ title: "Teardown: Stop Everything and Remove smolvm's State"
 
 # Teardown: Stop Everything and Remove smolvm's State
 
-Stops every smolvm machine a session started, removes smolvm's state, and proves the host is clean. Use after any smolvm session; when a machine seems to have survived a Ctrl-C or a crash; when disk space has disappeared; when uninstalling smolvm; when tearing down the Kubernetes runtime from a node; or when a borrowed or shared host has to be handed back with nothing left behind. Also use it as the cleanup step for other smolvm work, because the obvious assertions here give false results. Do not use it to delete machines another session created: it removes only what a script recorded under its own name prefix.
+Stops every smolvm machine a session started, removes smolvm's state, and proves the host is clean.
 
-Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, on **v1.39.4** on Linux x86_64, 2026-12-05, and on **v1.18.2** on Linux aarch64, 2026-09-24; on Linux aarch64 v1.39.0 passed only in part, since `verify-clean.sh` said `result=dirty` in one pass of two, and so did v1.38.2, where it stayed dirty until a separate `machine delete --force`. This packet exists on its own because **the obvious cleanup steps fail here**: the
+Use it after any smolvm session, and when:
+
+- a machine seems to have survived a Ctrl-C or a crash;
+- disk space has disappeared;
+- uninstalling smolvm;
+- tearing down the Kubernetes runtime from a node;
+- a borrowed or shared host has to be handed back with nothing left behind.
+
+Also use it as the cleanup step for other smolvm work, because the obvious assertions here give false results. Do not use it to delete machines another session created: it removes only what a script recorded under its own name prefix.
+
+Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, on **v1.39.4** on Linux x86_64, 2026-12-05, and on **v1.18.2** on Linux aarch64, 2026-09-24; on Linux aarch64 v1.39.0 passed only in part, since `verify-clean.sh` said `result=dirty` in one pass of two, and so did v1.38.2, where it stayed dirty until a separate `machine delete --force`.
+
+This packet exists on its own because **the obvious cleanup steps fail here**: the
 obvious assertion gives a false failure, the obvious reaper matches the wrong process or nothing
 at all, and killing a wrapper around a run does not stop its machine. Anything that starts machines
 needs this more than it needs any single feature.
+
 The Linux aarch64 runs used the scripts of their date; this version's preflight and cleanup scripts ran
 on Linux aarch64 on v1.39.0 on 2026-12-04, in part.
 
@@ -52,10 +65,13 @@ is skipped. `--purge` removes the state file once the list is empty.
 
 **When the user asks you to clean up machines they made themselves**, which is what "clean up
 after me" usually means, nothing is recorded and the script reports them as `machines=remaining`
-and leaves them. That is the guard working, not the end of the job. List them, confirm they are
-the user's and not another session's, and delete each by name. `smolvm machine list --json` gives
+and leaves them. That is the guard working as intended, and the job is not finished. List them, confirm they are
+the user's and not another session's, and delete each by name.
+
+`smolvm machine list --json` gives
 each machine's `created_at`, in Unix seconds, and its image: one created before the user's session
 began, or under a name they do not recognise, is not theirs to delete without asking.
+
 `machine stop` on a machine that is already stopped prints `Machine '<name>' is not running` and
 exits 0, so the stop line is safe either way:
 
@@ -82,8 +98,11 @@ Typed in your real shell, `$HOME` expands to the real profile before `HOME=/tmp/
 checks audit the scratch profile and the three `--protected` directories are the real
 installation's binary, data and cache. On macOS the last two are
 `~/Library/Application Support/smolvm` and `~/Library/Caches/smolvm`; a `--protected` directory
-that does not exist fails rather than passing. `SMOLVM=` points the scan at the scratch install's
+that does not exist fails rather than passing.
+
+`SMOLVM=` points the scan at the scratch install's
 binary; on Linux, run it with `XDG_DATA_HOME` and `XDG_CACHE_HOME` unset, as the install was.
+
 Anything the real installation wrote today counts, and a running real machine writes to its cache
 directory. Even `smolvm machine ls` writes there, so run nothing against the real installation after
 the `--since` time. Stop the real machines first, and pass `--since` with the time the test began, such as
@@ -98,9 +117,12 @@ still running.
 Each check prints `ok` or `FAIL expected=... actual=...`, and the script exits non-zero if any
 failed. When the `HOME` you are auditing is the only installation there is nothing to protect:
 leave the flag off, and the `protected=not_checked` line it then prints is expected.
+
 `--protected <dir>` asserts nothing under that directory was written today, which is how you show
 a test run under a scratch `HOME` did not reach a real installation. It is repeatable, and a leak
-lands in the data and cache directories rather than the prefix, so name all three. It takes an
+lands in the data and cache directories rather than the prefix, so name all three.
+
+It takes an
 installation's directories, not a home directory: pointed at a whole home it counts every file
 written there today and reports `result=dirty`.
 
@@ -126,11 +148,15 @@ Full detail with the observations behind each is in `references/traps.md`.
 - **`Ctrl-C` on the CLI stops the machine from v1.20.2; killing a wrapper around it does not.** On
   v1.22.2 the killed wrapper's CLI and VM kept running, listed as `vm-<id> running (eph)`;
   `smolvm machine stop --name vm-<id>` ends both, and the entry stays `stopped (eph)` until
-  `machine delete --force`. Before v1.20.2 an interrupted CLI left its VM running, unlisted on
+  `machine delete --force`.
+
+  Before v1.20.2 an interrupted CLI left its VM running, unlisted on
   v1.14.x, which is the case the reaper still covers.
 - **The two obvious reapers fail in opposite directions.** `pgrep -f _boot-vm` matches the cleanup
   script itself; `readlink /proc/<pid>/exe` is denied for a VM process. Matching `argv[1]` misses
-  the forked VMs a pack run starts. On Linux VM processes rename themselves to `libkrun VM`, or to
+  the forked VMs a pack run starts.
+
+  On Linux VM processes rename themselves to `libkrun VM`, or to
   `VM:<hostname>` when `HOSTNAME` is exported, which no shell can hold, so `cleanup.sh` matches
   that in `/proc/<pid>/comm`; on macOS it matches the executable path and parent chain. Both are
   scoped to this `HOME`.
@@ -144,18 +170,27 @@ Full detail with the observations behind each is in `references/traps.md`.
 
 And one false alarm: **`ls ~/.cache/smolvm/vms/ | wc -l` is not a leak check.** On Linux, after
 `machine create --from` or a checkpoint restore, `_shared` lives there: the shared pack store. Both
-scripts exclude it. An `--oci-cache` bake goes to `init-layers/` beside `vms/` and to the pack
-cache. The opposite case is real residue: **a boot that timed out leaves its VM directory**,
+scripts exclude it.
+
+An `--oci-cache` bake goes to `init-layers/` beside `vms/` and to the pack
+cache.
+
+The opposite case is real residue: **a boot that timed out leaves its VM directory**,
 `verify-clean.sh` reports `vm_dirs=FAIL`, and running `smolvm serve start` once reclaims it; an
 ephemeral run it picks up while the run's CLI is still alive stays `stopped (eph)` after that, on
 Linux and macOS, until `machine delete --name <it> --force` or the first `machine` command 630
-seconds after the run started removes it. And
+seconds after the run started removes it.
+
+And
 one cache that is sensitive: **on macOS smolvm keeps a clone of the last restored checkpoint**,
 memory included, in `vms/_restore-base`, after every machine and checkpoint is gone.
 `verify-clean.sh` reports it as `restore_base=present` rather than as a leak; remove it with
 `rm -rf` once no restore is running.
+
 From v1.22.0 it is `vms/_restore-checkpoints`, reported as `restore_cache=present`;
-`references/traps.md` has its size and how to turn it off. From v1.31.2 macOS also keeps
+`references/traps.md` has its size and how to turn it off.
+
+From v1.31.2 macOS also keeps
 `vms/_pack-templates`, one unpacked template per pack that machines created from it clone, reported
 as `pack_templates=present`; on v1.34.0 the README's pack steps left 385 MB there.
 
@@ -163,7 +198,9 @@ as `pack_templates=present`; on v1.34.0 the README's pack steps left 385 MB ther
 From v1.22.0 the first run of a registry image builds a shared seed of it in a helper machine, and
 the seed itself lives in `image-seeds/` beside `vms/`. When that run is interrupted, or the helper
 cannot boot, the helper can stay listed as `created` or `stopped`: three did on Linux aarch64 on
-v1.22.2, at 8192 MiB each whatever the run asked for. It is neither the user's nor another
+v1.22.2, at 8192 MiB each whatever the run asked for.
+
+The helper is neither the user's nor another
 session's; delete it by name with `--force`.
 
 ## Security defaults, and why they are the defaults
@@ -171,8 +208,9 @@ session's; delete it by name with `--force`.
 - **Cleanup deletes only what it was told it created.** A shared host can carry another session's
   machines, and during the runs behind this packet it did: a second VM under a different `HOME`
   was live throughout. `cleanup.sh` listed only the processes whose boot config sits under its own
-  state tree and left the other one running. A cleanup script that kills every smolvm process is
-  fine on your laptop and destructive on a build agent.
+  state tree and left the other one running.
+
+  A cleanup script that kills every smolvm process is fine on your laptop and destructive on a build agent.
 - **`--reap` is opt-in, and without it the script only reports.** With it, each `vm_process=` line
   is killed as it is printed. Killing a VM is not recoverable and the VM cannot be identified from
   `machine list`, so the default is to report.
@@ -190,7 +228,9 @@ session's; delete it by name with `--force`.
 - **Windows x86_64**: `references/windows.md`, **re-run on 2026-12-04 against v1.39.0**, twice, as
   against v1.38.3 the same day and v1.38.2 on 2026-12-02, on Windows 11 Home build 10.0.26300 UBR
   9974 as the cleanup after runs that had created machines, packs and bakes, after which the
-  profile matched its listing from before them. The scripts are bash and do not run there. From
+  profile matched its listing from before them. The scripts are bash and do not run there.
+
+  From
   v1.38.2 to v1.39.0 `SMOLVM_DATA_DIR` moved the state
   ([smolvm#2432](https://github.com/smol-machines/smolvm/issues/2432)); without it one pass of
   runs left 31 GB apparent in `%LOCALAPPDATA%\smolvm` on v1.38.3 and v1.39.0.
@@ -693,7 +733,9 @@ reaper matches the wrong process, and killing a wrapper around a run does not st
 
 **On v1.22.2 it does**, measured on macOS arm64 against a clean baseline: `SIGINT` and `SIGKILL`
 to the CLI's process group each left neither the CLI nor its `_boot-vm` alive at t+1 s, and
-`machine list` said `No machines found`. A killed **wrapper** is the case that still leaves a VM:
+`machine list` said `No machines found`.
+
+A killed **wrapper** is the case that still leaves a VM:
 the CLI is reparented to PID 1, both processes keep running, and the run is listed as
 `running (eph)`. `machine stop --name <id>` ends both and leaves the entry as `stopped (eph)`, still
 there 20 s later, until `machine delete --name <id> --force` removes it.
@@ -740,13 +782,14 @@ good for finding.
 
 The forked child inherits the parent's whole command line, so nothing in its argv marks it as a
 VM. Measured on v1.14.6 on Ubuntu 24.04 aarch64 with two such orphans alive at 234 MB each, the
-argv-only scanner reported `vm_processes=none` and `result=clean`. **That is the worst of the
-outcomes: a false clean.**
+argv-only scanner reported `vm_processes=none` and `result=clean`. **That is a false clean, the worst outcome.**
 
 **What works.** On Linux both shapes rename themselves to `libkrun VM`, or to `VM:<hostname>` when
 `HOSTNAME` is exported, which no shell can hold, so `scripts/cleanup.sh` matches either in
 `/proc/<pid>/comm`, then scopes by argv[2] where it exists and by the executable's path where it
-does not. macOS exposes no rename, so the search is scoped by the
+does not.
+
+macOS exposes no rename, so the search is scoped by the
 executable path under this `HOME` and the parent chain separates a VM from the CLI that started
 it. Verified against a live orphan on both hosts.
 
@@ -754,7 +797,9 @@ it. Verified against a live orphan on both hosts.
 On macOS, where argv is the only marker, a match on `_boot-vm` alone found nothing. Measured on
 v1.38.2 on macOS arm64, 2026-12-02: `run.sh` printed `vm_pid=not_observed` for a run that was still
 going, `cleanup.sh --cancel` printed `cancelled=none_recorded` and `vm_processes=none` while the VM
-ran, and the run lasted its whole `sleep 300`. The scripts match both names; Linux matches by
+ran, and the run lasted its whole `sleep 300`.
+
+The scripts match both names; Linux matches by
 `comm` and was not affected.
 
 ### Asserting "no machines" immediately after `machine run` fails on a healthy system
@@ -784,7 +829,9 @@ machine that has been branched additionally needs `--cascade`, which removes the
 `machine pause` saves the machine's RAM, disks and execution state and stops it, and `machine
 list` then shows it as `paused`. **`machine stop` refuses it** with `machine has saved execution;
 use resume or delete`, exit 1, because stopping would discard the saved execution, and `machine
-start` refuses it with `machine has saved execution; use resume`. `machine delete --force` removes the machine and the saved state. On
+start` refuses it with `machine has saved execution; use resume`. `machine delete --force` removes the machine and the saved state.
+
+On
 v1.18.2 the saved state of a 1024 MiB alpine guest was 70 MB on macOS and 73 MB on Linux, in the
 machine's own directory, so it goes with the delete.
 
@@ -804,26 +851,37 @@ a directory left by a force-killed run is tidied the next time the API server ru
 runs that failed with `agent did not become ready within 30 seconds` left seven directories, each
 holding `agent-startup-error.log`, and `verify-clean.sh` reported `vm_dirs=FAIL expected=0
 actual=7`. Starting `smolvm serve start` once and stopping it printed `Reclaimed 7 dangling VM data
-dir(es)`, and the check then passed. Read `agent-startup-error.log` first if you want to know why
+dir(es)`, and the check then passed.
+
+Read `agent-startup-error.log` first if you want to know why
 the boot failed.
 
 **An ephemeral run that `serve start` picks up while its CLI is still alive stays `stopped
 (eph)`.** On Lima `linux-kvm` on v1.38.2, 2026-12-02, after a killed wrapper and `--reap`, a run's
 record stayed `running (eph)` with its directory while its CLI lived on; `serve start` printed
 `Reconnected to 1 existing machine(es)`, the record was `stopped (eph)` once the CLI exited, and
-`verify-clean.sh` still said `machines=FAIL` and `vm_dirs=FAIL`. v1.34.0 and v1.35.4 left the same
+`verify-clean.sh` still said `machines=FAIL` and `vm_dirs=FAIL`.
+
+v1.34.0 and v1.35.4 left the same
 record when `serve start` began after the run had written it, and so did macOS on v1.38.2 and Lima
-on v1.39.0 in one pass of two, 2026-12-04. Up to
+on v1.39.0 in one pass of two, 2026-12-04.
+
+Up to
 v1.35.4 a `serve start` that began before the record existed printed `Reclaimed 1 dangling VM data
-dir(es)` instead, removing the directory of a run that was still starting. Two ways out: `smolvm
+dir(es)` instead, removing the directory of a run that was still starting.
+
+Two ways out: `smolvm
 machine delete --name <it> --force`, or wait: the first `machine` command 630 seconds after the run
 started removed the record and its directory, on Lima and on macOS.
 
 **`machine stop` on a name that does not exist leaves an empty directory** there on v1.18.2, so a
 cleanup that stops every recorded name after `--cascade` removed the children leaves one per child.
 They hold nothing; `verify-clean.sh` reports them as `empty_vm_dirs=` and does not fail on them.
+
 **A second stop of the same missing name writes a 12-byte `name` file into it** on v1.22.2, and the
-directory then counts as a leak (`vm_dirs=FAIL`). `scripts/cleanup.sh` acts only on names still in
+directory then counts as a leak (`vm_dirs=FAIL`).
+
+`scripts/cleanup.sh` acts only on names still in
 `machine list` for that reason, and one `smolvm serve start` reclaims what an older script left.
 
 ### Restored checkpoints stay in the cache
@@ -832,7 +890,9 @@ On macOS, `vms/_restore-base` is a clone of the most recently restored checkpoin
 restore writes only what differs. It holds that checkpoint's memory and disks, 243 MB after
 several restores on v1.18.2, and it stays after every machine and every `.smolcheckpoint` is
 deleted; `serve start` does not reclaim it. `checkpoint-unpack`, beside it, is an empty scratch
-directory. `verify-clean.sh` excludes both from the leak count and prints `restore_base=present`
+directory.
+
+`verify-clean.sh` excludes both from the leak count and prints `restore_base=present`
 with the size. Remove it with `rm -rf` when no restore is running, and treat it like the
 checkpoints themselves. Linux aarch64 did not create one.
 
@@ -840,7 +900,9 @@ From v1.22.0 the cache is `vms/_restore-checkpoints`, which keeps the three most
 checkpoints, up to 16 GiB, so jumping back to one clones it instead of rebuilding its RAM. After
 several restores on macOS on v1.23.0 it held 258 MB with no machine and no checkpoint left, and
 no `_restore-base` was created. `verify-clean.sh` reports it as `restore_cache=present` and does not
-count it. `machine create --from` takes `--restore-cache-entries` and `--restore-cache-gib`, and
+count it.
+
+`machine create --from` takes `--restore-cache-entries` and `--restore-cache-gib`, and
 `--restore-cache-entries 0` turns the cache off.
 
 ### A machine whose guest disk failed refuses `delete --force`

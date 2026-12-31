@@ -4,7 +4,17 @@ title: "Cloud Machine: Create, Drive and Delete a Cloud Machine"
 
 # Cloud Machine: Create, Drive and Delete a Cloud Machine
 
-Creates a smol cloud machine, runs commands in it, moves files in and out, stops and starts it, and deletes it with the settled bill. Use when a task needs a machine on smol cloud rather than a local one; when a create call is rejected for a field that looks right; when an exec that failed still came back as HTTP 200; when a file uploaded over the API cannot be found afterwards; or when deciding what survives a stop and start. Do not use it to install the CLI or hand over a key, which is the cloud-auth packet, or to scope egress or publish ports, which its scripts leave alone and [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) covers.
+Creates a smol cloud machine, runs commands in it, moves files in and out, stops and starts it, and deletes it with the settled bill.
+
+Use it when:
+
+- a task needs a machine on smol cloud rather than a local one;
+- a create call is rejected for a field that looks right;
+- an exec that failed still came back as HTTP 200;
+- a file uploaded over the API cannot be found afterwards;
+- deciding what survives a stop and start.
+
+Do not use it to install the CLI or hand over a key, which is the cloud-auth packet, or to scope egress or publish ports, which its scripts leave alone and [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) covers.
 
 Verified on **smol v1.32.4** and **smolfleet API 0.1.0** (`apiVersion` 2), macOS 27.2 arm64
 client, against `https://api.smolmachines.com` on 2026-11-09, twice, each time from a fresh `HOME`;
@@ -217,10 +227,16 @@ These changed:
 Every step ran against `https://api.smolmachines.com`: `result=up`, `result=lifecycle_ok` with
 `really_rebooted=ok (uptime 1s)`, and a clean cleanup at 1346 micros. Running both create lines of
 step 2 one after the other made the second fail with `409` `machine name 'smolskill-m1' already
-exists`, so step 2 now shows one. `/tmp` is no mount of its own: it sits on the root overlay, and
-`/dev/vda` is mounted at `/workspace` and `/storage`. A source with a live branch refused its
+exists`, so step 2 now shows one.
+
+`/tmp` is no mount of its own: it sits on the root overlay, and
+`/dev/vda` is mounted at `/workspace` and `/storage`.
+
+A source with a live branch refused its
 delete with `409`, and `cleanup.sh` printed `deleted=` with `micros=0` for it, so cleanup now checks
-the status and deletes newest first. `smol cloud exec -n <name> -- sh -c 'exit 42'` exits 42; a
+the status and deletes newest first.
+
+`smol cloud exec -n <name> -- sh -c 'exit 42'` exits 42; a
 positional id is refused with `machine name or ID required`.
 
 ### 2026-12-03, smolfleet API 0.1.0

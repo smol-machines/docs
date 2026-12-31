@@ -4,7 +4,17 @@ title: "GPU CUDA: Run CUDA Workloads Against a Host GPU"
 
 # GPU CUDA: Run CUDA Workloads Against a Host GPU
 
-Runs CUDA compute workloads inside a smolvm microVM against a real host NVIDIA GPU, using smolvm's --cuda API remoting. Use when a workload in a machine needs a GPU; when nvidia-smi or /dev/nvidia* is missing inside a --cuda guest; when a CUDA program in a machine exits zero but seems not to touch the device; when the shim will not load in an Alpine image; or when checking whether CUDA is available on a given platform, including Windows. Do not use it for Vulkan graphics (--gpu), which is a separate feature, in docs/gpu.md, and do not expect it on a Mac, which has no CUDA driver.
+Runs CUDA compute workloads inside a smolvm microVM against a real host NVIDIA GPU, using smolvm's --cuda API remoting.
+
+Use it when:
+
+- a workload in a machine needs a GPU;
+- nvidia-smi or /dev/nvidia* is missing inside a --cuda guest;
+- a CUDA program in a machine exits zero but seems not to touch the device;
+- the shim will not load in an Alpine image;
+- checking whether CUDA is available on a given platform, including Windows.
+
+Do not use it for Vulkan graphics (--gpu), which is a separate feature, in docs/gpu.md, and do not expect it on a Mac, which has no CUDA driver.
 
 ::: warning This packet is for smolvm before v1.47.0
 Its `--cuda` is API remoting. From v1.47.0 `--cuda`
@@ -16,20 +26,28 @@ the last release it was verified on:
 
 Verified on **smolvm v1.39.4** against an **NVIDIA A10** (driver 580.105.08, Linux x86_64, Ubuntu
 22.04), 2026-12-05, as on v1.38.3 there, 2026-12-04, and on **v1.39.0** against an **NVIDIA
-GeForce RTX 4050** (driver 32.0.15.6626, Windows x86_64), 2026-12-04. Done means a program in the VM opens the device, creates a context, and moves
+GeForce RTX 4050** (driver 32.0.15.6626, Windows x86_64), 2026-12-04.
+
+Done means a program in the VM opens the device, creates a context, and moves
 data to and from it.
+
 This version's scripts ran on the A10 on v1.39.4 on 2026-12-05 and on v1.38.3 on 2026-12-04, and its preflight and cleanup
 scripts on Linux aarch64 on v1.39.0 on 2026-12-04.
 
 **The GPU path was last run end to end on Linux x86_64 on v1.39.4**, on an A10, 2026-12-05: the
-preflight, the probe against two glibc images, the guest's absences and the cleanup, twice. **Windows
+preflight, the probe against two glibc images, the guest's absences and the cleanup, twice.
+
+**Windows
 was re-run on v1.39.0** against an RTX 4050: the probe, the two absences and a vector add over
 16777216 elements twice; at `--mem 8192` the probe passed 2 of 2 there, as on v1.38.3, where
-v1.38.2 hung in 2 of 3, so the Windows line still uses 6144; see `references/windows.md`. The macOS
+v1.38.2 hung in 2 of 3, so the Windows line still uses 6144; see `references/windows.md`.
+
+The macOS
 arm64 and Linux aarch64 hosts have no NVIDIA hardware, so what runs there is the no-GPU answer:
 the preflight reports `gpu_present=no` without starting anything, on v1.39.0 on both, and
 `--cuda` reaches a CPU emulation device, which the probe names rather than passing, on v1.39.0 on
 macOS and on v1.18.2 on Linux aarch64, where the v1.38.2 probe's 8192 MiB guest did not boot.
+
 "What was not run" lists every remaining step.
 
 ## How this works, and why the checks are shaped this way
@@ -52,10 +70,13 @@ scripts/preflight.sh
 ```
 
 Read-only: it starts no VM and touches no NVIDIA state. It reports the GPU and driver version,
-whether your user can open `/dev/kvm`, and the host's own `libcuda` count. **If the question is "can
+whether your user can open `/dev/kvm`, and the host's own `libcuda` count.
+
+**If the question is "can
 this machine run CUDA", the preflight answers it and nothing else needs to run.** `result=blocked`
 with `gpu_present=no` saves the most time, because on a host with no NVIDIA GPU the probe starts a
 VM, reaches a CPU emulation device and returns a passing round trip, which reads like a yes.
+
 Verified on macOS arm64 on v1.16.1, v1.18.2, v1.22.2, v1.38.2, v1.38.3 and v1.39.0: `gpu_present=no`
 and `unsupported=cuda`; on v1.22.2, v1.38.2, v1.38.3 and v1.39.0 the note read `macOS has no CUDA driver, so --cuda has nothing to reach here.`
 
@@ -120,7 +141,9 @@ Full detail in `references/traps.md`.
 - **A device name and a passing round trip do not prove a GPU either.** When the host cannot load
   the NVIDIA driver library, the host side answers with a CPU emulation device: `cuInit -> 0`,
   `cuDeviceGetCount -> 0 count = 1`, `cuDeviceGetName -> 0 name = smolvm CPU emulation device`,
-  `total MiB = 1024`, and `roundtrip first 16 bytes match: True`. **The device name is the
+  `total MiB = 1024`, and `roundtrip first 16 bytes match: True`.
+
+  **The device name is the
   discriminator.** `scripts/run-cuda-probe.sh` now reports `device_kind=cpu_emulation` and
   `result=cpu_emulation_not_gpu` for it instead of `result=cuda_ok`.
 - **`nvidia-smi` is absent inside the guest and that is correct.** So is `/dev/nvidia*`. Neither is
@@ -130,17 +153,21 @@ Full detail in `references/traps.md`.
 - **A fresh GPU cloud instance does not have KVM access for your user**, and the installer says the
   install succeeded anyway. `sg kvm -c` applies the group without a logout.
 - **`agent did not become ready within 30 seconds` from the probe is about memory, not the GPU.**
-  The probe asks for 8192 MiB. On v1.18.2 a Linux aarch64 host with no NVIDIA GPU failed that way,
+  The probe asks for 8192 MiB.
+
+  On v1.18.2 a Linux aarch64 host with no NVIDIA GPU failed that way,
   reached the CPU emulation device with the same probe at 1024 MiB, and failed the same way on a
   plain `machine run --mem 8192` with no `--cuda` at all.
 - **`--cuda` and `--gpu` are different features.** `--cuda` is compute over vsock; `--gpu` is
   Vulkan over virtio-gpu, which reached a Venus device on macOS arm64 on v1.18.2 and v1.38.2 and is covered by
-  `docs/gpu.md` in the repository. On Windows, from v1.14.6 to v1.39.0, `--gpu` boots and the guest
+  `docs/gpu.md` in the repository.
+
+  On Windows, from v1.14.6 to v1.39.0, `--gpu` boots and the guest
   has no GPU device; nothing reports that the flag was dropped (`references/windows.md`).
 
 ## Security defaults, and why they are the defaults
 
-- **The guest never gets the device, and that is the isolation.** No `/dev/nvidia*` is passed
+- **The guest never gets the device, which keeps it isolated.** No `/dev/nvidia*` is passed
   through, so a workload in the machine cannot reach the driver directly, reprogram it, or see
   another VM's device state through it. What it gets is a forwarded API surface.
 - **What that surface exposes is still real.** A remoted CUDA call runs against the host's driver
@@ -159,14 +186,18 @@ Full detail in `references/traps.md`.
   with the probe run against two glibc images.
 - **Windows x86_64 with an NVIDIA GPU**: **verified on an RTX 4050 on v1.39.0**, on 2026-12-04,
   and on v1.38.3, v1.38.2, v1.22.2 and v1.14.6 (driver 32.0.15.6626), including the device name and a 1 MiB device
-  round trip, at `--mem 6144`. **A stub packed from a `--cuda` machine reaches no GPU there**: on
+  round trip, at `--mem 6144`.
+
+  **A stub packed from a `--cuda` machine reaches no GPU there**: on
   v1.38.3 and v1.39.0, 2 runs of 2 on each, the probe it ran with `--cuda` failed with
   `libcuda.so.1: cannot open shared object file`. Use `machine run --cuda`.
   `references/windows.md`.
 - **macOS arm64 and Intel**: **not applicable.** macOS has no CUDA driver, so `--cuda` has nothing
   to reach. The preflight says so rather than letting a run time out.
 - **Linux aarch64**: no NVIDIA hardware on the host tested. The preflight and the probe
-  against the CPU emulation device were run on v1.18.2. On v1.22.2 the probe timed out on that
+  against the CPU emulation device were run on v1.18.2.
+
+  On v1.22.2 the probe timed out on that
   host's memory before reaching the device, and on v1.38.2 its 8192 MiB guest did not boot there,
   while the preflight said `gpu_present=no`.
 - **Multi-GPU, branches of a `--cuda` machine, machines restored from its checkpoint, and a
@@ -680,7 +711,9 @@ agent did not become ready within 30 seconds
 host, Lima `linux-kvm` with no NVIDIA hardware, `scripts/run-cuda-probe.sh` at its `--mem 8192`
 failed with the message above; the same probe at `--mem 1024` reached `smolvm CPU emulation
 device` and returned `result=cpu_emulation_not_gpu`; and `machine run --mem 8192 --net --image
-alpine` with no `--cuda` failed with the same message. That host booted 2048 MiB and not 2560 on
+alpine` with no `--cuda` failed with the same message.
+
+That host booted 2048 MiB and not 2560 on
 2026-09-24. So the timeout is the guest's size on that host, and a host that cannot load the driver
 library answers `--cuda` with the emulation device instead.
 
@@ -694,7 +727,9 @@ reason to prefer a small image.
 
 The Linux GPU runs used `--mem 8192`, and the Windows probe line in `references/windows.md` uses
 `--mem 6144`; on Windows on v1.38.2 the probe at 8192 hung in 2 of 3 runs, and on v1.38.3 and
-v1.39.0 it passed 2 of 2. On a small host, see the ready-timeout trap in the `install` packet: the readiness
+v1.39.0 it passed 2 of 2.
+
+On a small host, see the ready-timeout trap in the `install` packet: the readiness
 limit (from v1.29.0, 30 s without boot progress or 180 s in all) is a hard-coded constant and no
 flag raises it for `machine run` or `machine start`.
 
@@ -709,6 +744,9 @@ the same host: `nvidia-smi` still reported the device, and a whole-filesystem sw
 
 `--cuda` is compute over vsock. `--gpu` is Vulkan graphics over virtio-gpu; on the hosts tested
 through v1.16.1 the host renderer reported the Venus capset at version 0, and on v1.18.2 and v1.38.2
-on macOS arm64 a guest reached `Virtio-GPU Venus (Apple M4)`. `docs/gpu.md` in the repository covers it. They share nothing
-but the word GPU. On Windows, from v1.14.6 to v1.39.0, `--gpu` boots and the guest has no GPU
+on macOS arm64 a guest reached `Virtio-GPU Venus (Apple M4)`.
+
+`docs/gpu.md` in the repository covers `--gpu`. The two flags are unrelated features.
+
+On Windows, from v1.14.6 to v1.39.0, `--gpu` boots and the guest has no GPU
 device; nothing reports that the flag was dropped.
