@@ -409,7 +409,8 @@ point wants. Do not run two machines from one checkpoint with it.
 
 `machine checkpoint-requirements --name NAME` prints, as JSON and without pausing the machine, what
 a restore of it needs: the architecture, the engine version, the checkpoint format, the device
-profile, the CPUs and the memory. It refuses whatever `machine checkpoint` refuses without
+profile, the CPUs and the memory. From v1.47.1 `oldest_engine` names the oldest smolvm release that
+can continue it, which depends on what the machine uses. It refuses whatever `machine checkpoint` refuses without
 `--host-mounts`, so a machine with a host mount is refused too.
 
 Because a live checkpoint carries the topology it was captured with, `--from` on a checkpoint rejects flags that would change it, including `--cpus`, `--mem`, `--storage`, and `--overlay`, naming the option: `cpus cannot be set when restoring a live checkpoint`. Its environment can still be set with `-e`. Use `--staging-dir` on the capture when the default location has too little room for the temporary assets.
@@ -467,6 +468,15 @@ accepted on `machine create`.
 
 See [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots) for what a checkpoint preserves and where it can be restored.
 
+### Pause and resume a machine
+
+```bash
+smolvm machine pause --name dev
+smolvm machine resume --name dev
+```
+
+`machine pause` saves the machine's memory and disks and stops it. `machine resume` continues its processes where they were, on the same host. A command sent to a paused machine fails with `machine 'dev' is paused`. A pause is refused, and the machine keeps running, when it uses something a checkpoint cannot hold, such as a `--secret-*` value, `--gpu` or an image given as a directory. [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots) lists them. From v1.46.2 a machine with a bucket mounted can be paused too, though not checkpointed. A [CUDA machine](/docs/introduction/concepts/gpu#stop-or-pause-a-cuda-machine) needs `--cuda` on the resume.
+
 ### Change a running machine
 
 These change a machine while it runs; the last column says when each takes effect. Everything else is `machine update` on a stopped machine, from its next start.
@@ -495,7 +505,8 @@ NOTION_API_KEY=secret_new... smolvm machine credentials refresh --name notes
 
 Name bindings, as in `machine credentials refresh --name notes notion`, to refresh only those;
 with none, every binding is read. A binding whose variable is unset or empty, an unknown binding,
-and a machine with no bindings are refused.
+and a machine with no bindings are refused. When a `--secret-command` sets a
+binding's variable, refresh runs that command again instead, and the shell needs no variable set.
 On a stopped machine it changes nothing and says so, since the next `machine start` reads the
 values from its own environment. A machine created through `smolvm serve` takes its values from
 the API route instead, and the command refuses it with that route's path.
@@ -545,7 +556,8 @@ and platform alignment applies to a memory target. CPU shrinking works only on L
 x86_64 runtimes and from v1.37.3 on arm64; a Mac refuses it with `live CPU shrink requires Linux
 with offline-CPU checkpoint support; no CPUs changed`. To make a smaller machine on any host, stop it and use `machine update`. A memory
 grow the host cannot back is refused with `insufficient host or VMM parent memory headroom for
-requested growth`, and the machine keeps running at its old size.
+requested growth`, and the machine keeps running at its old size. A storage disk kept as a
+file on the host holds at most 16000 GiB, and from v1.47.0 a resize past that is refused.
 
 ### Update a machine
 
@@ -822,6 +834,7 @@ egress: egress policy (--allow-cidr/--allow-host/--outbound-localhost-only/--blo
 | `--dns` | Resolve guest names through this resolver IP instead of the host's own; implies `--net` |
 | `--dns-option` | Add a resolver option to the guest's `resolv.conf`, such as `timeout:1`; repeatable, written in order as one `options` line. musl images such as Alpine honor only `ndots`, `timeout` and `attempts` |
 | `--credential` | Bind a credential as `NAME=ENV_VAR@HOST[,HOST...][:body][:set-header=HEADER]`: the guest gets a placeholder in `ENV_VAR`; the host substitutes the real value only on HTTPS requests to the listed hosts, which may be wildcards such as `*.example.com`. `:body` also substitutes it in a form-encoded request body, for OAuth tokens, and `:set-header` sets that header to the whole value, in either order. Refused on an ephemeral run of a `.smolmachine`; create a machine from it instead |
+| `--secret-command` | From v1.47.0, on `machine run`, `create`, `exec` and `branch`: set `GUEST_VAR` to what a host command prints, as `GUEST_VAR=COMMAND`. See [Secrets and SSH keys](/docs/introduction/concepts/isolation-networking-credentials#secrets-and-ssh-keys) |
 | `--extra-ca-roots` | From v1.38.0, on `machine run`, `machine create` and `machine update`: trust the CA certificates in a PEM file for this machine only, in its guest CA bundle and its credential interceptor; repeatable. On `machine update` it replaces the machine's roots with the files named, so name every CA to keep, and `--remove-extra-ca-roots` takes them all out. See [Isolation, networking and credentials](/docs/introduction/concepts/isolation-networking-credentials#networking) |
 | `--cpus` | vCPU count |
 | `--mem` | Guest memory in MiB |

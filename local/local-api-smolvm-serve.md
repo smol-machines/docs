@@ -96,7 +96,7 @@ started with.
 | `POST`, `GET` | `/api/v1/machines/:name/execs` | Start an exec session, or list them |
 | `GET`, `DELETE` | `/api/v1/machines/:name/execs/:exec` | Read a session's output after `?after=`, or end it |
 | `POST` | `/api/v1/machines/:name/execs/:exec/stdin`, `/resize` | Send numbered stdin frames, or resize its terminal. A frame carries at most 512 KiB from v1.39.0, which the session reports as `maxStdinFrame`, and 64 KiB before; a larger one answers `413`. From v1.41.2, input sent after the command ended answers `409` with code `EXEC_EXITED` |
-| `PUT` | `/api/v1/machines/:name/files/*path` | Upload a file: up to 1 GiB with a `Content-Length`, 100 MiB without, `413` beyond. `?uid=`, `?gid=` and `?mode=` (octal) set its owner and permissions; with no owner it belongs to the workload's user |
+| `PUT` | `/api/v1/machines/:name/files/*path` | Upload a file: up to 1 GiB with a `Content-Length`, 100 MiB without, `413` beyond. `?uid=`, `?gid=` and `?mode=` (octal) set its owner and permissions; with no owner it belongs to the workload's user. From v1.47.0 a full machine disk answers `409`: free some space, then send the file again |
 | `GET` | `/api/v1/machines/:name/files/*path` | Download a file. From v1.38.0 it streams as the guest sends it, with no `Content-Length`, and a guest error after the first bytes cuts the response short, so check the length you received |
 | `GET` | `/api/v1/machines/:name/logs` | Stream logs over SSE |
 | `POST` | `/api/v1/machines/:name/images/pull` | Pull an OCI image |
@@ -124,7 +124,7 @@ The HTTP API covers common lifecycle, execution, file, image, volume, export, an
 
 A branch request waits for the source up to 60 seconds plus 20 seconds per GiB of its memory, at most 540 seconds, then answers a retryable `503`. With `"keepMachineId": true` the child keeps the source's `/etc/machine-id`, for tools that key a cache by it; its hostname is still its own name.
 
-A start takes `branchable`, `branchPoolSize` and `cudaVramLimitMib` in its JSON body or its query string; when both carry one, the query string wins.
+A start takes `branchable`, `branchPoolSize` and `cudaVramLimitMib` in its JSON body or its query string; when both carry one, the query string wins. The last two are for CUDA machines, which this API refuses with `400` from v1.47.0: start one with [`machine run --cuda`](/docs/introduction/concepts/gpu#cuda).
 
 From v1.37.5, a start whose machine boots but whose image workload fails to launch still answers with `state` `running`, and adds `workloadError` with the reason, such as ``start workload: executable file `/app/server` not found: No such file or directory``. The machine takes `exec`, but its server is not running, so a caller that needs the workload checks that field. A start on a machine that is running returns without launching anything, so stop the machine before starting it again to retry. The server's Prometheus endpoint, `GET /metrics`, counts these starts as `smolvm_workload_launch_failures_total`.
 

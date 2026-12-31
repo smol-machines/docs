@@ -81,7 +81,7 @@ page.
 | `introduction/concepts/packs-and-smolmachine.md` | Portable `.smolmachine` artifacts and compatible hosts |
 | `introduction/concepts/smolfile.md` | Declarative machine configuration (TOML) |
 | `introduction/concepts/forks-and-snapshots.md` | Copy-on-write clones and the checkpoint boundary |
-| `introduction/concepts/gpu.md` | Vulkan graphics and CUDA API remoting |
+| `introduction/concepts/gpu.md` | Vulkan graphics and CUDA on an NVIDIA GPU |
 | `introduction/concepts/supported-platforms.md` | Hosts, guest architecture, Windows/WSL, limitations |
 
 **SDK** — driving machines from code.
@@ -142,7 +142,7 @@ page.
 | `guides/skills/dev-env.md` | A persistent machine re-entered across sessions |
 | `guides/skills/local-api.md` | Drive smolvm over its local HTTP API |
 | `guides/skills/docker-in-machine.md` | Run a Docker daemon inside a machine |
-| `guides/skills/gpu-cuda.md` | Run CUDA workloads against a host NVIDIA GPU |
+| `guides/skills/gpu-cuda.md` | Run CUDA workloads against a host NVIDIA GPU, on smolvm before v1.47.0 |
 | `guides/skills/pack.md` | Ship a prepared machine to another host as one file |
 | `guides/skills/branch-and-checkpoint.md` | Scheduled checkpoints with history, restores, pause and resume, and branch points kept as checkpoints |
 | `guides/skills/credentials.md` | Let a workload use an API key it can never read, and prove it stayed out |

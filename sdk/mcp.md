@@ -4,7 +4,7 @@ title: MCP Server
 
 # MCP Server
 
-`smolmachines-mcp` is an MCP server that gives an agent tools to create machines, run commands in them, branch and checkpoint them, move files in and out, and change a machine's credentials, network and ports. This page lists every tool in `smolmachines-mcp` 1.46.0, with its parameters, what it returns and the limits it enforces.
+`smolmachines-mcp` is an MCP server that gives an agent tools to create machines, run commands in them, branch and checkpoint them, move files in and out, and change a machine's credentials, network and ports. This page lists every tool in `smolmachines-mcp` 1.46.4, with its parameters, what it returns and the limits it enforces.
 
 ## Run the server
 
@@ -47,6 +47,7 @@ It does not start without `SMOL_MCP_AUTH_TOKEN`, and a request without the token
 - A tool that takes `machine` or `source` takes a machine name, the one `smol_create` returns. A name the server has not used yet in this session is connected on first use: on the local target that starts the machine if it is stopped, and on the cloud target a machine ID works as well as a name.
 - Each result is text: JSON for every tool except `smol_read_file`, which returns the file itself. A failed call returns the error message as its text, flagged as an error.
 - Every machine the server creates or restores can be branched.
+- From 1.46.4 each tool tells the client whether it only reads or can overwrite or remove something, so a client can decide when to ask you first. `smol_list` is the only tool marked read-only. `smol_exec`, `smol_write_file`, `smol_export`, `smol_set_network`, `smol_credentials`, `smol_unpublish_port` and `smol_delete` are marked as able to overwrite or remove.
 
 ## Machines
 

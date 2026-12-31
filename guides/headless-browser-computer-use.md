@@ -6,7 +6,7 @@ title: Headless Browser and Computer Use
 
 Run Chromium, Playwright, Puppeteer, or another browser inside a microVM when browser code needs a guest kernel and an explicit boundary from the host.
 
-The GPU path on this page is Vulkan through virtio-gpu and Venus. It is separate from CUDA remoting and does not imply cloud GPU availability.
+The GPU path on this page is Vulkan through virtio-gpu and Venus. It is separate from CUDA and does not imply cloud GPU availability.
 
 ## Run a headless browser without GPU acceleration
 

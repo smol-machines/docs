@@ -4,7 +4,7 @@ title: GPU
 
 # GPU
 
-Local smolvm has two GPU paths for different workloads: Vulkan graphics through virtio-gpu and CUDA compute through API remoting.
+Local smolvm has two GPU paths for different workloads: Vulkan graphics through virtio-gpu, and CUDA compute on an NVIDIA GPU.
 
 ## Vulkan
 
@@ -17,7 +17,8 @@ Vulkan support depends on the host graphics stack. It is not available on native
 Enable it with `--gpu`, `gpu = true` in a Smolfile, or `gpu: true` / `gpu=True` in the local SDK:
 
 ```bash
-smolvm machine run --gpu --net --image alpine -- vulkaninfo --summary
+smolvm machine run --gpu --net --image alpine -- sh -c \
+  "apk add -q mesa-vulkan-virtio vulkan-loader vulkan-tools && vulkaninfo --summary"
 ```
 
 On macOS, the release bundles virglrenderer and MoltenVK. From v1.37.0 the Linux release bundles virglrenderer too, so a Linux host needs only the Vulkan driver for its GPU, with the libEGL, libgbm and libdrm that come with it; for example:
@@ -87,26 +88,65 @@ virglrenderer and MoltenVK errors are captured instead of discarded (Linux and
 macOS). `--gpu-vram <MiB>` sets the GPU shared-memory region, default 4096; it
 is ignored without `--gpu`.
 
-## CUDA API remoting
+## CUDA
 
-The CUDA path does not pass an NVIDIA device into the VM. The guest has no NVIDIA driver and no `/dev/nvidia*` devices. Compatibility libraries implement the CUDA and NVML interfaces and send calls over vsock to a host daemon that owns the real NVIDIA driver and GPU.
+From smolvm v1.47.0, `--cuda` gives one machine a virtual NVIDIA device. The guest sees NVIDIA character devices, and CUDA programs in it use NVIDIA's own driver libraries and `nvidia-smi`. The device is experimental:
 
-This design allows multiple machines to share a host GPU and lets a warm CUDA machine be branched. A branch reconnects to the host daemon and can reuse prepared GPU state.
+```bash
+smolvm machine run --cuda -I nvidia/cuda:12.8.1-base-ubuntu22.04 -- nvidia-smi -L
+```
 
-Enable this separate path with `--cuda` or `cuda: true` / `cuda=True` in the local SDK. The host needs a compatible NVIDIA GPU and driver with `libcuda.so.1` available. It works on Linux hosts and on Windows hosts with WHP, where it was verified on an RTX 4050 laptop. The guest image does not need an NVIDIA kernel driver.
+Use it only for workloads you trust, on a GPU set aside for them. The host's NVIDIA driver processes the guest's GPU commands, so the GPU is not isolated the way the machine's CPU, memory and files are.
 
-## Tradeoffs
+### What the host needs
 
-CUDA remoting adds transport and marshalling work to each API call. Workloads with many small, latency-sensitive calls can see more overhead than workloads dominated by larger kernels and transfers.
+- Linux on x86-64 with KVM, kernel 6.2 or newer with Landlock enabled, and a user other than root that can open `/dev/kvm`
+- One NVIDIA GPU
+- The NVIDIA driver and `nvidia-smi` installed, on driver branch 620, or on branch 570 with an H100 SXM. Other branches are refused
 
-The remoting layer must implement the CUDA API calls a workload uses. Unsupported calls can fail even when direct GPU access would support them. The host still needs a compatible NVIDIA GPU and driver.
+smolvm's documentation names two tested combinations: an H100 SXM with driver 570.148.08, and an RTX 5070 Ti with driver 620.85.02.
 
-GPU sharing is not hardware partitioning. Machines can contend for GPU memory and scheduling.
+macOS, Windows and Linux on arm64 refuse the flag with `use a Linux x86-64 device build with machine run --cuda and a trusted image`.
 
-Only expose GPU access to workloads you trust under the host's GPU isolation model. The VM still isolates CPU, memory, and filesystem access, but the remoting daemon and shared GPU remain part of the trusted computing base.
+The first use copies the matching driver libraries into smolvm's data directory. Restart the machine after a driver update to pick up the new ones.
+
+### Run a CUDA machine
+
+`machine run --cuda` is the only way to make one. For a machine that keeps running, add `-d` and a new name:
+
+```bash
+smolvm machine run --cuda -d --name inference --cuda-vram-limit-mib 8192 \
+  -I /absolute/path/to/image.tar -- /bin/your-server
+smolvm machine exec --name inference -- nvidia-smi -L
+```
+
+- `--cuda-vram-limit-mib` caps the GPU memory the machine may allocate: a multiple of 1024, from 1024 to 262144, 6144 by default. It reserves nothing.
+- A Smolfile's `cuda = true` does not grant the GPU by itself. Pass `--cuda` with `-s Smolfile`. A Smolfile with `init` steps is refused.
+- The image needs glibc, which NVIDIA's libraries use, so an Alpine image does not work.
+- A new machine starts with an empty compile cache. To keep compiled kernels between machines, mount a host directory at `~/.nv` in the guest.
+- `machine create --cuda`, `--gpu` beside `--cuda`, `--unprivileged`, `--from`, packs, branches and portable checkpoints do not work with it, and the local HTTP API refuses `cuda` with `400`.
+
+### Stop or pause a CUDA machine
+
+`machine stop` loses GPU memory, and the next start runs the machine's command again, so save the application's state to disk first.
+
+From v1.47.1 a pause keeps it. `machine pause` moves GPU memory into the machine's RAM and saves it with the rest, and `machine resume` needs `--cuda` to put it back:
+
+```bash
+smolvm machine pause --name inference
+smolvm machine resume --cuda --name inference
+```
+
+smolvm documents this for driver branch 620, resumed on the same host. Make the machine from a registry image or a Docker save archive: one made from a rootfs directory cannot be paused. Do not update the NVIDIA driver or smolvm while it is paused, and after either update make a new machine before you pause, because a resume needs the driver files the machine was created with. Give the machine enough RAM for a copy of its GPU memory. When something in the machine still holds the GPU, such as a monitoring tool, the pause is refused and the machine keeps running: close it and pause again. If a resume cannot restore GPU memory, resume again.
+
+### Older releases and the SDKs
+
+smolvm before v1.47.0 has no virtual device. Its `--cuda` is CUDA API remoting: libraries in the guest send each CUDA call to a process on the host that owns the GPU. It also runs on Windows, several machines can share one GPU, and a warm machine can be branched. The guest has no `/dev/nvidia*` and no `nvidia-smi`, a CUDA call the libraries do not implement fails, and many small calls are slower than on the GPU directly.
+
+The `smol` CLI and the SDKs use the engine of their own release, not the `smolvm` you installed, so `cuda` there is still API remoting in 1.46.4. smolvm v1.47.0 removed it. The [gpu-cuda](/docs/guides/skills/gpu-cuda) skill packet covers API remoting only.
 
 ::: warning Hosted cloud does not provide GPU machines
-Everything on this page applies to local smolvm and the embedded SDK target.
+Everything on this page runs on your own host, never in smol cloud. The embedded SDK target has Vulkan and CUDA API remoting, not the virtual NVIDIA device.
 The cloud create API has no GPU resource fields, and the SDK does not send
 `resources.gpu`, `resources.gpuVramMib`, or `resources.cuda` to that backend —
 setting them for a cloud machine has no effect. Run smolvm on your own GPU host

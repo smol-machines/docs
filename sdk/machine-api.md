@@ -318,7 +318,8 @@ once. `checkpoint()` works on both targets; locally it takes the output path of 
 
 `Machine.list()` returns the machines on a target, each with its name, state and labels. Labels are
 set at create time and come back on the summary, which is how a caller finds its own machines
-again:
+again. In Go, `Labels` at create applies to local machines only: label a cloud machine with
+`SetLabels`, and from v1.46.4 `List` returns its labels and filters by them. To list local machines:
 
 ```ts
 const all = await Machine.list({ target: "local" });
@@ -383,7 +384,7 @@ Change them on an existing machine with `setCredentials(credentials)` (`set_cred
 | `allowCidrs` | `allow_cidrs` | Both | Enable networking restricted to these IP ranges |
 | `gpu` | `gpu` | Local Vulkan | Enable virtio-gpu/Venus; default `false` |
 | `gpuVramMib` | `gpu_vram_mib` | Local Vulkan | VRAM allocation; omitted values use the engine default |
-| `cuda` | `cuda` | Local CUDA remoting | Enable CUDA API remoting; default `false` |
+| `cuda` | `cuda` | Local CUDA remoting | Enable [CUDA API remoting](/docs/introduction/concepts/gpu#older-releases-and-the-sdks); default `false` |
 
 ### `MountSpec`
 

@@ -54,8 +54,8 @@ These fields describe the machine and its workload. All are optional.
 | `net` | boolean | Enable outbound networking. Networking is off by default. |
 | `gpu` | boolean | Enable Vulkan GPU acceleration through virtio-gpu. |
 | `gpu_vram` | integer | GPU shared-memory size in MiB. Ignored unless `gpu = true`. |
-| `cuda` | boolean | Enable CUDA-over-vsock on supported Linux and Windows hosts with an NVIDIA driver. |
-| `auto_graph` | boolean | Ask compatible CUDA frameworks to capture safe graph regions. Implies `cuda`. |
+| `cuda` | boolean | Ask for [CUDA](/docs/introduction/concepts/gpu#cuda) on an NVIDIA GPU. From smolvm v1.47.0 the command must pass `--cuda` too. |
+| `auto_graph` | boolean | Ask compatible CUDA frameworks to capture safe graph regions. Implies `cuda`, so from smolvm v1.47.0 the command must pass `--cuda` too. |
 | `rosetta` | boolean | Enable Rosetta 2 translation for x86_64 binaries on Apple Silicon macOS. |
 | `docker_socket` | boolean | Expose the guest Docker socket to the host as a Unix socket. |
 | `net_backend` | string | Networking backend: `"tsi"`, `"virtio-net"` or `"host"`. |
@@ -166,7 +166,7 @@ and what happens next depends on how the secret was given:
 - A Smolfile `[secrets]` entry with `init` **fails the run**, with an error about packs that
   never mentions the cache: `secret 'MYSEC': source kind 'env' is not allowed in scope Untrusted;
   secret refs may only be resolved on the trusted local host (packs may not carry secret refs)`.
-- `--secret-env` or `--secret-file` on the command line is worse, because it does not fail. The
+- A `--secret-*` flag on the command line is worse, because it does not fail. The
   init step runs with the variable **empty**, and the value is baked in that way, so every later
   run rehydrates the same empty result.
 
@@ -294,7 +294,7 @@ A duration here, and in `max_backoff` below, is a string of whole seconds, minut
 
 ## Branching
 
-`[branch]` configures a copy-on-write branch source and CUDA clone capacity. The older `[fork]` section name is still accepted.
+`[branch]` configures a copy-on-write branch source. `pool_size` and `cuda_vram_limit_mib` apply only before smolvm v1.47.0. From v1.47.0 a CUDA machine cannot be branched. The older `[fork]` section name is still accepted.
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -320,7 +320,7 @@ TLS_KEY = { from_file = "/absolute/path/to/tls.key" }
 NPM_TOKEN = { from_keychain = "npm/ci" }
 ```
 
-`from_env` reads a host environment variable, `from_file` reads an absolute host file path, and `from_keychain` reads a macOS Keychain or Linux Secret Service item, `SERVICE[/ACCOUNT]`, at workload launch. The resolved plaintext is injected into the guest, and the reference is stored in the machine record and resolved again at each launch on that host. A packed artifact cannot resolve one: running a pack that carries secret references is refused, and `machine create --from` the artifact is refused until a secret of the same name is bound with `--secret-env`, `--secret-file` or `--secret-keychain`. See [Isolation, networking, and credentials](/docs/introduction/concepts/isolation-networking-credentials).
+`from_env` reads a host environment variable, `from_file` reads an absolute host file path, and `from_keychain` reads a macOS Keychain or Linux Secret Service item, `SERVICE[/ACCOUNT]`, at workload launch. A Smolfile cannot run a host command for a secret: pass `--secret-command` on the command line. The resolved plaintext is injected into the guest, and the reference is stored in the machine record and resolved again at each launch on that host. A packed artifact cannot resolve one: running a pack that carries secret references is refused, and `machine create --from` the artifact is refused until a secret of the same name is bound with `--secret-env`, `--secret-file`, `--secret-keychain` or `--secret-command`. See [Isolation, networking, and credentials](/docs/introduction/concepts/isolation-networking-credentials).
 
 When the workload only needs to *use* a key in request headers, bind it as a credential instead of injecting it. The guest receives a placeholder in the variable; the host substitutes the real value only on HTTPS requests to the listed hosts, read from the `[secrets]` reference of the same variable name or from the host environment.
 

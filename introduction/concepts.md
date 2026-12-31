@@ -35,7 +35,7 @@ These pages describe the model shared by local smolvm workflows, the `smolmachin
 	</a>
 	<a class="doc-card" href="/docs/introduction/concepts/gpu">
 		<span class="doc-card-title">GPU</span>
-		<span class="doc-card-desc">Vulkan graphics and CUDA API remoting.</span>
+		<span class="doc-card-desc">Vulkan graphics and CUDA on an NVIDIA GPU.</span>
 	</a>
 	<a class="doc-card" href="/docs/introduction/concepts/supported-platforms">
 		<span class="doc-card-title">Supported Platforms</span>
