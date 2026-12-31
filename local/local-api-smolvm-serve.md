@@ -114,11 +114,20 @@ curl -X POST http://127.0.0.1:8080/api/v1/machines/dev/egress \
   -H 'content-type: application/json' -d '{"allowHosts": ["pypi.org"]}'
 ```
 
-Its body takes `allowHosts`, `allowHostPatterns`, `allowCidrs`, `allowUdp`, `removeAllowHosts`, `removeAllowCidrs`, `removeAllowUdp`, `outboundLocalhostOnly`, `resetAllowList` and `allowAll`, and refuses any other field with `422`. `allowAll` permits a removal or reset that leaves no entry. A stopped machine takes any change from its next start. A running machine takes, from its next connection or lookup, any change that keeps an allow list in force; one that lifts the list, or gives one to a machine running without one, answers `409` until the machine is stopped. A request that names no change, such as an empty body or `allowAll` alone, answers `400` `request contains no egress changes`. A host added through this route, or by `machine create --allow-host` from v1.38.0, is kept as a name only, so removing it closes its addresses too. A machine that `machine create --allow-host` made before v1.38.0 also holds the addresses the name resolved to then, in the allowed CIDRs, and removing the host leaves them; take them out with `removeAllowCidrs`. `resetAllowList` with the entries to keep leaves exactly those.
+Its body takes `allowHosts`, `allowHostPatterns`, `allowCidrs`, `allowUdp`, `removeAllowHosts`, `removeAllowCidrs`, `removeAllowUdp`, `outboundLocalhostOnly`, `resetAllowList` and `allowAll`, and refuses any other field with `422`. `allowAll` permits a removal or reset that leaves no entry. A request that names no change, such as an empty body or `allowAll` alone, answers `400` `request contains no egress changes`.
 
-An exec session belongs to the machine rather than the connection that started it, so a client can drop off and read the rest later. Choose its `execId`, 8 to 64 of `A-Z`, `a-z`, `0-9`, `_` and `-`, before the first try, and a retried start finds the session the first one made instead of running the command twice. Read output with `?after=` set to the last answer's `next` until `done`, then `DELETE` it. `smolvm serve openapi` gives the frame format.
+- **A stopped machine** takes any change from its next start.
+- **A running machine** takes, from its next connection or lookup, any change that keeps an allow list in force. One that lifts the list, or gives one to a machine running without one, answers `409` until the machine is stopped.
 
-A warm pool keeps `desiredReady` workers branched from a source machine and ready to hand out. The source must be started `branchable` and its workload must reach its branch point by running under `smolvm-branch-ready`; until it does, the pool stays provisioning. A lease takes an `idempotencyKey`: repeating a request with the same key and the same body returns the same lease, and the same key with a different body is refused with `409`. A lease expires unless heartbeated, 300 seconds by default, and completing it retires the worker while the pool branches a fresh one.
+A host added through this route, or by `machine create --allow-host` from v1.38.0, is kept as a name only, so removing it closes its addresses too. A machine that `machine create --allow-host` made before v1.38.0 also holds the addresses the name resolved to then, in the allowed CIDRs, and removing the host leaves them. Take them out with `removeAllowCidrs`, or use `resetAllowList` with the entries to keep, which leaves exactly those.
+
+An exec session belongs to the machine rather than the connection that started it, so a client can drop off and read the rest later. Read output with `?after=` set to the last answer's `next` until `done`, then `DELETE` it. `smolvm serve openapi` gives the frame format.
+
+Choose its `execId`, 8 to 64 of `A-Z`, `a-z`, `0-9`, `_` and `-`, before the first try, and a retried start finds the session the first one made instead of running the command twice.
+
+A warm pool keeps `desiredReady` workers branched from a source machine and ready to hand out. The source must be started `branchable`, and its workload must reach its branch point by running under `smolvm-branch-ready`; until it does, the pool stays provisioning.
+
+A lease takes an `idempotencyKey`: repeating a request with the same key and the same body returns the same lease, and the same key with a different body is refused with `409`. A lease expires unless heartbeated, 300 seconds by default. Completing it retires the worker while the pool branches a fresh one.
 
 The HTTP API covers common lifecycle, execution, file, image, volume, export, and branch operations. It does not have complete parity with every CLI command or interactive CLI behavior. Use the generated OpenAPI document as the wire-level reference for your installed release.
 
@@ -126,19 +135,24 @@ A branch request waits for the source up to 60 seconds plus 20 seconds per GiB o
 
 A start takes `branchable`, `branchPoolSize` and `cudaVramLimitMib` in its JSON body or its query string; when both carry one, the query string wins. The last two are for CUDA machines, which this API refuses with `400` from v1.47.0: start one with [`machine run --cuda`](/docs/introduction/concepts/gpu#cuda).
 
-From v1.37.5, a start whose machine boots but whose image workload fails to launch still answers with `state` `running`, and adds `workloadError` with the reason, such as ``start workload: executable file `/app/server` not found: No such file or directory``. The machine takes `exec`, but its server is not running, so a caller that needs the workload checks that field. A start on a machine that is running returns without launching anything, so stop the machine before starting it again to retry. The server's Prometheus endpoint, `GET /metrics`, counts these starts as `smolvm_workload_launch_failures_total`.
+From v1.37.5, a start whose machine boots but whose image workload fails to launch still answers with `state` `running`, and adds `workloadError` with the reason, such as ``start workload: executable file `/app/server` not found: No such file or directory``. The machine takes `exec`, but its server is not running, so a caller that needs the workload checks that field. The server's Prometheus endpoint, `GET /metrics`, counts these starts as `smolvm_workload_launch_failures_total`.
+
+A start on a machine that is running returns without launching anything, so to retry a failed launch, stop the machine before starting it again.
 
 A create body is validated strictly: an unknown field is refused with `422` and a message naming
 the field and listing the ones it accepts, and so is a known field of the wrong type. A field this
 release does not have is refused rather than dropped in silence.
 
-A create body's `diskVolumes` lists guest paths kept on the machine's storage disk instead of its
-overlay root, the API form of `-v /var/lib/docker`, and from v1.39.0 `noWorkspace: true` is the API
-form of `--no-workspace`. A running machine's record carries
-`cpuLimitMillicpus` while a CPU limit is set and, on a virtio-net machine, `egressFlows`: its open
-TCP flows, how many distinct peers they reach and the oldest one, refreshed about every 15 seconds.
-A running machine in the list also carries `pressure`, the guest's CPU, memory and IO stall
-figures that `machine stats` prints, sampled about every 15 seconds.
+Two create body fields and the CLI flags they match:
+
+- `diskVolumes` lists guest paths kept on the machine's storage disk instead of its overlay root, the API form of `-v /var/lib/docker`.
+- `noWorkspace: true`, from v1.39.0, is the API form of `--no-workspace`.
+
+A running machine's record adds these, the last two refreshed about every 15 seconds:
+
+- `cpuLimitMillicpus` while a CPU limit is set.
+- `egressFlows` on a virtio-net machine: its open TCP flows, how many distinct peers they reach and the oldest one.
+- `pressure`, in the list: the guest's CPU, memory and IO stall figures that `machine stats` prints.
 
 ## Choose an integration
 
@@ -186,7 +200,10 @@ If another host or user must reach the API, place it behind an authenticated, en
 
 `smolvm serve` is a per-host runtime API. It is not the standalone smol cloud fleet control plane.
 
-A machine `serve` starts cannot reach a private, carrier-NAT or loopback address even when its `allowedCidrs` names one: `serve` raises the egress floor for every machine it starts, and no allow list entry lowers it. To lift it, set `SMOLVM_EGRESS_FLOOR` before starting `serve`: `metadata` keeps only the link-local range that holds cloud metadata blocked, so a machine reaches the host's loopback services through `host.smolvm.internal`, as a CLI machine on the `virtio-net` backend does by default, and `off` blocks nothing.
+A machine `serve` starts cannot reach a private, carrier-NAT or loopback address even when its `allowedCidrs` names one: `serve` raises the egress floor for every machine it starts, and no allow list entry lowers it. To lift it, set `SMOLVM_EGRESS_FLOOR` before starting `serve`:
+
+- `metadata` keeps only the link-local range that holds cloud metadata blocked. A machine then reaches the host's loopback services through `host.smolvm.internal`, as a CLI machine on the `virtio-net` backend does by default.
+- `off` blocks nothing.
 
 From v1.39.0, `serve` refuses an image pull that a request names when the registry is a loopback,
 private, link-local (cloud metadata), carrier-grade NAT, multicast or reserved address, in any
@@ -197,9 +214,6 @@ IPv6, or a name that resolves to one. A create answers `400`:
 registry host '127.0.0.1:5000' is a private or loopback address; requests may only pull from public registries or one listed under [machines]
 ```
 
-The same check covers the image a start fetches on the host and the image a checkpoint file names
-for the host to fetch when it is restored, through the API or `machine create --from`. A registry the operator configured
-under `[machines]` in `~/.config/smolvm/config.toml` passes: the smolmachines registry, the
-`[machines.defaults]` registry, one under `[machines.registries]`, or a mirror one of those names.
-A registry listed only under `[images]` is still refused. An image named on the CLI, as in
-`machine create --image`, is not checked.
+The same check covers the image a start fetches on the host, and the image a checkpoint file names for the host to fetch when it is restored, through the API or `machine create --from`.
+
+A registry the operator configured under `[machines]` in `~/.config/smolvm/config.toml` passes: the smolmachines registry, the `[machines.defaults]` registry, one under `[machines.registries]`, or a mirror one of those names. A registry listed only under `[images]` is still refused. An image named on the CLI, as in `machine create --image`, is not checked.

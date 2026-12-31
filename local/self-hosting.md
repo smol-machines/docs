@@ -40,7 +40,9 @@ smolvm machine run --net --image alpine -- uname -a
 
 The final command passes `--net` for the workload rather than for the image, which comes from a shared seed on macOS and Linux and is pulled in the machine on Windows; see [Ephemeral machines](/docs/local/machine-lifecycle-cli-reference#ephemeral-machines).
 
-Run as root on Linux, the installer installs system-wide: smolvm goes to `/opt/smolvm` with the agent rootfs beside the binary, and the commands are linked into `/usr/local/bin`. That is the install `smolvm serve` needs when it runs as root, because each VM then runs as its own unprivileged uid, which cannot read anything under `/root`. `serve` refuses to start when that uid cannot reach the data root, the libraries or the agent rootfs, and names the path that blocks it; `SMOLVM_VM_UID_DROP=off` runs VMs as root instead. `--prefix DIR` installs somewhere else.
+Run as root on Linux, the installer installs system-wide: smolvm goes to `/opt/smolvm` with the agent rootfs beside the binary, and the commands are linked into `/usr/local/bin`. `--prefix DIR` installs somewhere else.
+
+`smolvm serve` needs the system-wide install when it runs as root, because each VM then runs as its own unprivileged uid, which cannot read anything under `/root`. `serve` refuses to start when that uid cannot reach the data root, the libraries or the agent rootfs, and names the path that blocks it. `SMOLVM_VM_UID_DROP=off` runs VMs as root instead.
 
 For production installation, pin a tested release and verify its published SHA-256 checksum. Release archives are not currently signed or accompanied by provenance attestations.
 
@@ -94,24 +96,25 @@ Packing does not preserve live RAM or running processes, but `machine checkpoint
 
 ### An isolated data root
 
-`SMOLVM_DATA_DIR` puts every piece of smolvm state under one directory: machine directories, the
-agent rootfs, the disk templates and the server database. It works by pointing `HOME` at that
-root before any path is computed, so everything derived from the home directory follows it. That
-is what lets a node run machines under a system-owned root rather than an operator's home.
+`SMOLVM_DATA_DIR` puts every piece of smolvm state under one directory: machine directories, the agent rootfs, the disk templates and the server database. A node can then run machines under a system-owned root rather than an operator's home. The variable works by pointing `HOME` at that root before any path is computed, so everything derived from the home directory follows it.
+
 `--state-dir PATH`, a global flag, is its flag form. Both work on Linux and, from smolvm v1.35.1, on macOS.
 
 ```bash
 SMOLVM_DATA_DIR=/var/lib/smolvm smolvm machine ls
 ```
 
-The agent rootfs is the one piece that may not follow. smolvm looks for it in `SMOLVM_AGENT_ROOTFS`
-first, then beside the `smolvm` binary, and only then under the data directory that this variable
-moves. The release tarball sets that variable and ships the rootfs next to the binary, so a tarball
-install is unaffected. An install that relies on the data-directory copy is not: point
-`SMOLVM_AGENT_ROOTFS` at the rootfs, or copy it into the new root. A machine that cannot find it
-fails to start with `could not find agent rootfs at <path>; set SMOLVM_AGENT_ROOTFS or reinstall`.
+The agent rootfs is the one piece that may not follow. smolvm looks for it in this order:
 
-A machine's sockets live under the data directory too. A long data directory path does not stop a machine: smolvm binds its sockets through a short alias under `/tmp` when the full path would not fit a Unix socket address. A named network (`--network`) is the exception: it binds its socket at the full path and fails under a long one with `path must be shorter than SUN_LEN`, so keep the path short if you use one.
+1. `SMOLVM_AGENT_ROOTFS`
+2. beside the `smolvm` binary
+3. under the data directory that `SMOLVM_DATA_DIR` moves
+
+The release tarball sets `SMOLVM_AGENT_ROOTFS` and ships the rootfs next to the binary, so a tarball install is unaffected. An install that relies on the data-directory copy is not: point `SMOLVM_AGENT_ROOTFS` at the rootfs, or copy it into the new root. A machine that cannot find it fails to start with `could not find agent rootfs at <path>; set SMOLVM_AGENT_ROOTFS or reinstall`.
+
+A machine's sockets live under the data directory too. A long data directory path does not stop a machine: smolvm binds its sockets through a short alias under `/tmp` when the full path would not fit a Unix socket address.
+
+A named network (`--network`) is the exception. It binds its socket at the full path and fails under a long one with `path must be shorter than SUN_LEN`, so keep the path short if you use one.
 
 Test host failure, node replacement, and version upgrades before using a self-hosted deployment for production workloads.
 

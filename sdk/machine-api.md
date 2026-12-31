@@ -36,7 +36,10 @@ const machine = await Machine.connect(id, connection?);
 machine = Machine.connect(machine_id, conn=None)
 ```
 
-For local, pass the name of a persisted machine, a paused one included. For cloud, pass the `mach-...` machine ID. On cloud `connect()` does not wait for readiness and never starts a machine: a machine created through the REST API or the console stays stopped until something starts it, so call `start()`, which waits for readiness, or `waitUntilReady()` (`wait_until_ready()`) on one that already runs. Locally it starts a stopped machine and returns once it is ready.
+For local, pass the name of a persisted machine, a paused one included. For cloud, pass the `mach-...` machine ID.
+
+- **On cloud** `connect()` does not wait for readiness and never starts a machine. A machine created through the REST API or the console stays stopped until something starts it, so call `start()`, which waits for readiness, or `waitUntilReady()` (`wait_until_ready()`) on one that already runs.
+- **Locally** it starts a stopped machine and returns once it is ready.
 
 `Machine.open(id, connection?)` (`Machine.open` in Python) attaches without starting the machine or waiting for it, to describe, stop, resize or delete one, including a machine that can no longer boot. Locally, `waitForPorts: false` in the connection options makes `connect()` return once the guest agent answers rather than waiting for published ports, so `exec()` can start a service that is not listening yet. In Python the option is local only.
 
@@ -134,7 +137,9 @@ for event in machine.exec_stream(["sh", "-lc", "make test"]):
 
 ### Jobs
 
-Cloud only. `startJob(command, options?)` (`start_job` in Python) runs a command detached and returns a `Job` at once; its output and exit code stay in the machine, so the caller can disconnect and come back. A cloud `exec` survives a dropped connection or a control plane restart while your process keeps running: the SDK reads its output again from where it left off, retrying for up to 10 minutes. A job also survives your process exiting, so prefer it for work you will come back to. The machine does not auto-stop while a job runs.
+Cloud only. `startJob(command, options?)` (`start_job` in Python) runs a command detached and returns a `Job` at once. Its output and exit code stay in the machine, so the caller can disconnect and come back. The machine does not auto-stop while a job runs.
+
+A cloud `exec` survives a dropped connection or a control plane restart while your process keeps running: the SDK reads its output again from where it left off, retrying for up to 10 minutes. A job also survives your process exiting, so prefer it for work you will come back to.
 
 ```typescript
 const job = await machine.startJob(["sh", "-c", "make test"], { timeout: 3600 });
@@ -148,7 +153,14 @@ done = job.wait()
 stdout = job.read_all("stdout")
 ```
 
-The options are `env`, `workdir`, `user` and `timeout` in seconds, after which the job is stopped with `SIGTERM`. `wait()` returns the final state: `exited` with its `exitCode`, or `lost` when the machine stopped or restarted while the job ran. `output()` reads a slice of stdout or stderr from an offset, `cancel()` sends `SIGTERM` and records exit code `143`, and `machine.jobs()` lists the machine's jobs, newest first. A string command runs through `sh -c`, so the image needs `sh`. The routes behind these are in the [API reference](/docs/cloud/api-reference#commands-and-sessions).
+The options are `env`, `workdir`, `user` and `timeout` in seconds, after which the job is stopped with `SIGTERM`. A string command runs through `sh -c`, so the image needs `sh`.
+
+- `wait()` returns the final state: `exited` with its `exitCode`, or `lost` when the machine stopped or restarted while the job ran.
+- `output()` reads a slice of stdout or stderr from an offset.
+- `cancel()` sends `SIGTERM` and records exit code `143`.
+- `machine.jobs()` lists the machine's jobs, newest first.
+
+The routes behind these are in the [API reference](/docs/cloud/api-reference#commands-and-sessions).
 
 ### `ExecResult`
 
@@ -232,7 +244,11 @@ The port must be declared in `MachineConfig.ports`, and the service must listen 
 
 ### Publish a port on a running machine
 
-`publish({ guest })` (`publish(guest)` in Python) publishes a guest port without a restart and returns the mapping in effect; without `host`, a free host port is picked. `unpublish({ guest })` stops publishing it, and connections already open carry on. `ports()` lists what is published. A running local machine takes a TCP port at once; a UDP port, or a machine not on virtio-net networking, needs it stopped. On cloud the node picks the host port and ports are TCP.
+- `publish({ guest })` (`publish(guest)` in Python) publishes a guest port without a restart and returns the mapping in effect. Without `host`, a free host port is picked.
+- `unpublish({ guest })` stops publishing it, and connections already open carry on.
+- `ports()` lists what is published.
+
+A running local machine takes a TCP port at once; a UDP port, or a machine not on virtio-net networking, needs it stopped. On cloud the node picks the host port and ports are TCP.
 
 ### Port links
 
@@ -254,7 +270,13 @@ A local machine belongs to the process that started it. Node and Go stop that pr
 
 `start()` and `resume()` wait for readiness; pass `{ waitUntilReady: false }`, or `wait_until_ready=False` in Python, to return as soon as the request is accepted.
 
-Three more are cloud only: `info()` returns the machine's full cloud record, `logs(tail)` the last lines of its console log (100 by default), and `exportArtifact()` (`export_artifact()`) exports the stopped machine as a `.smolmachine` in your registry namespace. `Machine.deleteCheckpoint(id)` (`Machine.delete_checkpoint(id)`) deletes a durable cloud checkpoint, or a local checkpoint file by path; a cloud checkpoint a machine was restored from, or that holds a paused machine's saved execution, is refused until that machine is gone.
+Three more are cloud only:
+
+- `info()` returns the machine's full cloud record.
+- `logs(tail)` returns the last lines of its console log (100 by default).
+- `exportArtifact()` (`export_artifact()`) exports the stopped machine as a `.smolmachine` in your registry namespace.
+
+`Machine.deleteCheckpoint(id)` (`Machine.delete_checkpoint(id)`) deletes a durable cloud checkpoint, or a local checkpoint file by path. A cloud checkpoint a machine was restored from, or that holds a paused machine's saved execution, is refused until that machine is gone.
 
 Use `try` / `finally` in TypeScript:
 
@@ -310,11 +332,11 @@ When ports are omitted, the control plane allocates fresh host ports so concurre
 
 Cloud branches are node-local and require a branchable source machine. They do not provide portable checkpoints or live migration between local and cloud.
 
-Local branching runs through the embedded engine, so it needs no CLI: a local source created
-`branchable` branches with the same call, and the child reads what the source wrote. `resize()`
-grows a machine in place (on smol cloud, `cpus`, `memoryMb` and `storageGb`, the machine's one disk; memory and disk only grow; Go's `Resize` works on the local target only), and `branchBatch()` / `branch_batch()` makes several children at
-once. `checkpoint()` works on both targets; locally it takes the output path of the
-`.checkpoint` file to write.
+Local branching runs through the embedded engine, so it needs no CLI: a local source created `branchable` branches with the same call, and the child reads what the source wrote.
+
+- `resize()` grows a machine in place; memory and disk only grow. On smol cloud it takes `cpus`, `memoryMb` and `storageGb`, the machine's one disk. Go's `Resize` works on the local target only.
+- `branchBatch()` / `branch_batch()` makes several children at once.
+- `checkpoint()` works on both targets. Locally it takes the output path of the `.checkpoint` file to write.
 
 `Machine.list()` returns the machines on a target, each with its name, state and labels. Labels are
 set at create time and come back on the summary, which is how a caller finds its own machines
@@ -329,7 +351,16 @@ A machine created with `detach` keeps running after the process that made it exi
 `restoreCheckpoint()` takes a `keepIdentity` flag with the same meaning as the CLI's
 `--keep-identity`, on the local target only.
 
-`setNetworkPolicy(policy)` (Node; `set_network_policy(policy)` in Python, `SetNetworkPolicy` in Go) replaces a machine's network policy with `"allow-all"`, `"deny-all"` or `{ allowHosts, allowCidrs }` (in Python `{"allow_hosts": [...], "allow_cidrs": [...]}`, in Go `smol.AllowAll()`, `smol.DenyAll()` or `smol.AllowList(hosts, cidrs)`). A local machine must be stopped and takes it at its next start. On a cloud machine it sends `PUT /v1/machines/{id}/network`, so a running machine takes a new allow list at once and a switch to or from `"allow-all"` needs a stop first, and `"deny-all"` answers `422` on one that has run, as [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) shows.
+`setNetworkPolicy(policy)` replaces a machine's network policy:
+
+| | Node | Python | Go |
+|---|---|---|---|
+| Method | `setNetworkPolicy(policy)` | `set_network_policy(policy)` | `SetNetworkPolicy` |
+| Allow all | `"allow-all"` | `"allow-all"` | `smol.AllowAll()` |
+| Deny all | `"deny-all"` | `"deny-all"` | `smol.DenyAll()` |
+| Allow list | `{ allowHosts, allowCidrs }` | `{"allow_hosts": [...], "allow_cidrs": [...]}` | `smol.AllowList(hosts, cidrs)` |
+
+A local machine must be stopped and takes it at its next start. On a cloud machine it sends `PUT /v1/machines/{id}/network`, so a running machine takes a new allow list at once and a switch to or from `"allow-all"` needs a stop first. `"deny-all"` answers `422` on a cloud machine that has run, as [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) shows.
 
 On smol cloud a machine restored with `restoreCheckpoint()` (`restore_checkpoint()` in Python)
 runs with the network its checkpoint was captured with.
@@ -365,9 +396,19 @@ Cloud authentication also reads `SMOL_CLOUD_TOKEN`. The base URL override is `SM
 | `workdir` | `workdir` | Both | Workload working directory at creation |
 | `credentials` | `credentials` | Both | Secrets the workload uses without seeing them |
 
-Each `credentials` entry names a guest variable (`envVar`, `env_var` in Python) that holds a placeholder and the exact `hosts` the real value may be sent to; the value is substituted only in requests to those hosts. Locally the `value` stays in this process's memory, or is read from this process's own variable of that name at each start when omitted. On smol cloud it is stored sealed under the entry's `name`, and an entry without a `value` uses the one already stored. `methods` limits a local binding to the listed HTTP methods.
+Each `credentials` entry names a guest variable (`envVar`, `env_var` in Python) that holds a placeholder and the exact `hosts` the real value may be sent to. The value is substituted only in requests to those hosts.
 
-Change them on an existing machine with `setCredentials(credentials)` (`set_credentials` in Python, `SetCredentials` in Go), which replaces the whole set, so a binding left out is removed, and `updateCredentialValues({ name: value })` (`update_credential_values`, `UpdateCredentialValues`), which hands new values to the bindings named. Locally a name the machine does not bind is refused, and a running machine that started with at least one binding uses either change from its next request, with no restart. One that started without bindings takes them at its next start, and until then every HTTPS request from a command started after the change fails its certificate check, to a host with no binding too, so stop and start it right away. On smol cloud a name with no stored credential is refused, and a value belongs to the account's credential of that name, so an update reaches every machine bound to it; `methods` is refused, and the set of bindings changes only while the machine has no copy on a node, as [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) describes.
+- **Locally** the `value` stays in this process's memory, or is read from this process's own variable of that name at each start when omitted. `methods` limits a local binding to the listed HTTP methods.
+- **On smol cloud** the `value` is stored sealed under the entry's `name`, and an entry without a `value` uses the one already stored.
+
+Two methods change them on an existing machine:
+
+- `setCredentials(credentials)` (`set_credentials` in Python, `SetCredentials` in Go) replaces the whole set, so a binding left out is removed.
+- `updateCredentialValues({ name: value })` (`update_credential_values`, `UpdateCredentialValues`) hands new values to the bindings named.
+
+**Locally**, a name the machine does not bind is refused. A running machine that started with at least one binding uses either change from its next request, with no restart. One that started without bindings takes them at its next start, and until then every HTTPS request from a command started after the change fails its certificate check, to a host with no binding too, so stop and start it right away.
+
+**On smol cloud**, a name with no stored credential is refused. A value belongs to the account's credential of that name, so an update reaches every machine bound to it. `methods` is refused, and the set of bindings changes only while the machine has no copy on a node, as [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) describes.
 
 ### `ResourceSpec`
 
@@ -441,7 +482,11 @@ machine = Machine.create(
 )
 ```
 
-`Filesystem.list()` returns every filesystem in the account, and `Filesystem.delete(name)` deletes one with its files. It is refused while a running machine has it mounted, or while something holds a single-writer one for writing, unless `force` is set. A computer that has an ordinary one open does not stop the delete, so unmount it there first. `singleWriter` (`single_writer`) at create lets one machine or computer write at a time and cannot be changed later. A machine with a filesystem needs open outbound access, so an allow list is refused. A local machine refuses `filesystems`; open one with `smol fs mount` and pass the folder in `mounts` instead.
+- `Filesystem.list()` returns every filesystem in the account.
+- `Filesystem.delete(name)` deletes one with its files. It is refused while a running machine has it mounted, or while something holds a single-writer one for writing, unless `force` is set. A computer that has an ordinary one open does not stop the delete, so unmount it there first.
+- `singleWriter` (`single_writer`) at create lets one machine or computer write at a time and cannot be changed later.
+
+A machine with a filesystem needs open outbound access, so an allow list is refused. A local machine refuses `filesystems`; open one with `smol fs mount` and pass the folder in `mounts` instead.
 
 In Go: `smol.CreateFilesystem`, `smol.ListFilesystems`, `smol.DeleteFilesystem` and the config's `Filesystems`. In Rust: `Filesystem::create`, `list` and `delete`, and `.filesystem(FilesystemMount::new("project", "/work"))` on the config.
 

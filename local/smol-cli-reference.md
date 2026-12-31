@@ -25,7 +25,9 @@ smol auth login
 
 One login covers the cloud API and the registry. Without it, commands work on local machines only, and `smol machine ls` says that cloud machines were left out.
 
-For CI, `smol auth login --token-stdin` saves a key read from stdin, or set `SMOL_CLOUD_TOKEN`: the CLI reads it only when no key is saved, so a key saved by `smol auth login` takes precedence. The CLI does not read `SMOL_CLOUD_URL`; it uses its configured endpoint. From v1.40.4 `--token KEY` is deprecated and prints a warning: the key sits in the process's arguments, where other users on the host can read it, so on a shared host treat a key passed that way as exposed.
+For CI, `smol auth login --token-stdin` saves a key read from stdin, or set `SMOL_CLOUD_TOKEN`. The CLI reads the variable only when no key is saved, so a key saved by `smol auth login` takes precedence. The CLI does not read `SMOL_CLOUD_URL`; it uses its configured endpoint.
+
+From v1.40.4 `--token KEY` is deprecated and prints a warning. The key sits in the process's arguments, where other users on the host can read it, so on a shared host treat a key passed that way as exposed.
 
 ## Local or cloud
 
@@ -66,7 +68,9 @@ smol machine rm --name dev --yes
 
 `smol machine move --name NAME` moves a running local machine to smol cloud, processes and memory included. A machine that limits its outbound access also needs `--net` or `--no-net`. [Move a local machine to the cloud](/docs/cloud/lifecycle-storage-networking#move-a-local-machine-to-the-cloud) lists its limits.
 
-`smol machine ssh --name NAME` opens SSH to a local machine, starting it first when it is stopped, and `smol machine ssh --name NAME -- COMMAND` runs one command; SSH joins the words of `COMMAND` into one line, as `ssh` does. `smol machine ssh-config --name NAME` prints the host name and the path of a generated SSH config as JSON, `{"host": ..., "config": ...}`, for an editor or `ssh -F`; [Connect over SSH](/docs/local/machine-lifecycle-cli-reference#connect-over-ssh) shows that config at work.
+- `smol machine ssh --name NAME` opens SSH to a local machine, starting it first when it is stopped.
+- `smol machine ssh --name NAME -- COMMAND` runs one command. SSH joins the words of `COMMAND` into one line, as `ssh` does.
+- `smol machine ssh-config --name NAME` prints the host name and the path of a generated SSH config as JSON, `{"host": ..., "config": ...}`, for an editor or `ssh -F`. [Connect over SSH](/docs/local/machine-lifecycle-cli-reference#connect-over-ssh) shows that config at work.
 
 ### `smol kubernetes`
 
@@ -81,7 +85,11 @@ smol kubernetes start dev
 smol kubernetes delete dev --yes
 ```
 
-`kubectl` runs the cluster's own kubectl inside the machine, so file paths refer to the guest. `kubeconfig` writes a kubeconfig for the cluster's API on `127.0.0.1` to a new file that only you can read, refuses a file that already exists, and leaves `~/.kube` alone. `stop` keeps the cluster's data for `start`, and `delete` removes the cluster and its persistent volumes and needs `--yes`. `list` and `status` print JSON, and `logs` reads the server's recent logs.
+- `kubectl` runs the cluster's own kubectl inside the machine, so file paths refer to the guest.
+- `kubeconfig` writes a kubeconfig for the cluster's API on `127.0.0.1` to a new file that only you can read. It refuses a file that already exists, and leaves `~/.kube` alone.
+- `stop` keeps the cluster's data for `start`.
+- `delete` removes the cluster and its persistent volumes and needs `--yes`.
+- `list` and `status` print JSON, and `logs` reads the server's recent logs.
 
 ### `smol file up`
 
