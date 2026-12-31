@@ -38,7 +38,10 @@ repository meta and are never served as pages.
 
 ## Sections
 
-| Folder | Section | Landing page |
+A page's folder sets its address. The site's menu groups pages by what the reader
+is doing, so a page can sit in a menu group that its folder does not name.
+
+| Folder | Covers | Landing page |
 |---|---|---|
 | `introduction/` | Introduction | `index.md`, served at `/docs/` |
 | `sdk/` | SDK | `sdk.md` |
