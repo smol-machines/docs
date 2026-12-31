@@ -1,8 +1,8 @@
 ---
-title: "Dev env: a persistent machine you re-enter"
+title: "Dev Env: A Persistent Machine You Re-Enter"
 ---
 
-# Dev env: a persistent machine you re-enter
+# Dev Env: A Persistent Machine You Re-Enter
 
 Keeps a persistent smolvm machine with its dependencies already installed and re-enters it cheaply across sessions. Use when a project needs an isolated development environment that survives stop and start; when deciding what belongs in a Smolfile's init versus what has to run on every boot; when a package installed in a machine has vanished after a restart; or when exec answers "the container smolvm-<hash> is not running". Do not use it for untrusted code, which needs a machine that leaves nothing behind (see the throwaway-machine packet), or for running a Docker daemon inside the machine (see docker-in-machine).
 

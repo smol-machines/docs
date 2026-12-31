@@ -1,8 +1,8 @@
 ---
-title: "Install: set up smolvm and prove the host boots"
+title: "Install: Set Up smolvm and Prove the Host Boots"
 ---
 
-# Install: set up smolvm and prove the host boots
+# Install: Set Up smolvm and Prove the Host Boots
 
 Installs smolvm from a published release and proves the host can actually boot a microVM before any other work starts. Use when setting smolvm up on a new machine, a CI runner or an agent's own environment; when a first boot fails with krun_start_enter -22, KVM_DENIED or "agent did not become ready"; when checking whether a host meets smolvm's requirements at all; or when an install has to be isolated from an existing one and then removed. Do not use it to remove an existing install (see the teardown packet) or for anything after the first boot has succeeded.
 

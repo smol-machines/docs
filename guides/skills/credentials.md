@@ -1,8 +1,8 @@
 ---
-title: "Credentials: an API key the machine uses and never holds"
+title: "Credentials: An API Key the Machine Uses and Never Holds"
 ---
 
-# Credentials: an API key the machine uses and never holds
+# Credentials: An API Key the Machine Uses and Never Holds
 
 Gives a workload in a smolvm machine an API key or token it can use but never read, by binding the credential to named HTTPS hosts so the guest holds only a placeholder and the host substitutes the value on the way out, then proves on the host that the value never entered the machine. Use when an agent or untrusted code inside a machine has to call an API with your key; when deciding between a credential binding and --secret-env; when a request from a credentialed machine comes back 403 or 502 from smolvm itself; or when you need evidence that a key stayed out of a machine. Do not use it for a value the program must read and parse, such as a database URL, which is --secret-env, or for git and ssh keys, which is SSH agent forwarding.
 

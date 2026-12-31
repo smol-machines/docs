@@ -1,8 +1,8 @@
 ---
-title: Self-hosting smolvm
+title: Self-Hosting smolvm
 ---
 
-# Self-hosting smolvm
+# Self-Hosting smolvm
 
 You can install smolvm on your own servers and operate local machines on each host. Standalone smolvm provides the engine, CLI, local state, and `smolvm serve` HTTP API.
 

@@ -1,8 +1,8 @@
 ---
-title: "SDK Python: drive cloud machines from Python"
+title: "SDK Python: Drive Cloud Machines from Python"
 ---
 
-# SDK Python: drive cloud machines from Python
+# SDK Python: Drive Cloud Machines from Python
 
 Drives smol cloud machines from Python with the smolmachines SDK, from install through create, exec, files and delete. Use when a Python program or agent tool needs to run code in a machine; when the import fails after a successful install; when every call fails with a certificate error on a fresh interpreter; when an exec that failed did not raise; or when a machine config field seems to be ignored. Do not use it for the Node SDK or for raw HTTP, which have their own packets, and do not use it to install the CLI or mint a key.
 

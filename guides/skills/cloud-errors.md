@@ -1,8 +1,8 @@
 ---
-title: "Cloud errors: handle every failure the API returns"
+title: "Cloud Errors: Handle Every Failure the API Returns"
 ---
 
-# Cloud errors: handle every failure the API returns
+# Cloud Errors: Handle Every Failure the API Returns
 
 Provokes every failure the smol cloud API can return and shows what a client must branch on, including the failures that arrive as HTTP 200. Use when writing a client, harness or agent tool against the cloud API; when a call succeeded by status but the work did not happen; when a 422 needs to be told apart from a schema bug, a wrong type and a quota refusal; or when deciding which failures are safe to retry. Do not use it to drive a normal machine lifecycle, which is the cloud-machine packet, and do not expect it to cover billing suspension or rate limiting, which cannot be provoked on a healthy account.
 

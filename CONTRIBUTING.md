@@ -88,16 +88,18 @@ heading matching it:
 
 ```markdown
 ---
-title: Your first internal tool
+title: Your First Internal Tool
 ---
 
-# Your first internal tool
+# Your First Internal Tool
 
 This guide is for the person replacing a spreadsheet with a small web tool.
 ```
 
-The `title` drives the sidebar, search, and the page's `<title>`. Use one `#`
-per page and `##` / `###` for everything below it.
+The `title` sets the page's `<title>`. The menu and search take their names
+from the site's `src/lib/docs-nav.ts`, so keep the two the same. Capitalize it as
+a title, and keep names such as smolvm and smol ci in lowercase. Use one `#` per
+page and `##` / `###` for everything below it.
 
 ### Callouts
 

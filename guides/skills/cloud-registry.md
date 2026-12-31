@@ -1,8 +1,8 @@
 ---
-title: "Cloud registry: push an artifact and run a machine from it"
+title: "Cloud Registry: Push an Artifact and Run a Machine from It"
 ---
 
-# Cloud registry: push an artifact and run a machine from it
+# Cloud Registry: Push an Artifact and Run a Machine from It
 
 Pulls a smolmachine artifact from the smol registry, pushes one into the account's own namespace, runs a cloud machine from the artifact that was pushed, and deletes the artifact again. Use when a task needs a prebuilt artifact rather than an OCI image; when deciding which tag or digest to deploy; when a registry command reports it is not logged in while another one works; or when a pushed artifact has to go, because no `smol` verb deletes one. Do not use it to create the artifact from a machine.
 

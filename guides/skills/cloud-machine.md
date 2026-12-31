@@ -1,8 +1,8 @@
 ---
-title: "Cloud machine: create, drive and delete a cloud machine"
+title: "Cloud Machine: Create, Drive and Delete a Cloud Machine"
 ---
 
-# Cloud machine: create, drive and delete a cloud machine
+# Cloud Machine: Create, Drive and Delete a Cloud Machine
 
 Creates a smol cloud machine, runs commands in it, moves files in and out, stops and starts it, and deletes it with the settled bill. Use when a task needs a machine on smol cloud rather than a local one; when a create call is rejected for a field that looks right; when an exec that failed still came back as HTTP 200; when a file uploaded over the API cannot be found afterwards; or when deciding what survives a stop and start. Do not use it to install the CLI or hand over a key, which is the cloud-auth packet, or to scope egress or publish ports, which its scripts leave alone and [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) covers.
 

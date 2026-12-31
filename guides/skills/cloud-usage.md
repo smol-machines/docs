@@ -1,8 +1,8 @@
 ---
-title: "Cloud usage: find out what a run cost"
+title: "Cloud Usage: Find Out What a Run Cost"
 ---
 
-# Cloud usage: find out what a run cost
+# Cloud Usage: Find Out What a Run Cost
 
 Reads what a smol cloud account has spent, and reconciles one machine's bill against its own uptime and the plan's published rates. Use when a run needs a spend figure, a budget gate or a cost regression check; when a bill looks wrong and the arithmetic needs checking; when deciding where to read usage from, because the surfaces disagree; or when a machine was deleted before its bill was taken. Do not use it to read consumption over an arbitrary window, because `/v1/usage` reports CPU, memory, disk and egress for the current billing period whatever window it is given, and do not use it as a leak check, because the machine count it reports is cumulative.
 

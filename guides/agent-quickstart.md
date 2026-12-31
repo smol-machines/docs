@@ -1,8 +1,8 @@
 ---
-title: Agent quickstart
+title: Agent Quickstart
 ---
 
-# Agent quickstart
+# Agent Quickstart
 
 Install the local runtime, prepare one machine, run four independent branches,
 and restore its disk and RAM from a checkpoint. No cloud account or existing

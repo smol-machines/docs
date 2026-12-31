@@ -1,8 +1,8 @@
 ---
-title: "Cloud auth: point an agent at a cloud account and prove it"
+title: "Cloud Auth: Point an Agent at a Cloud Account and Prove It"
 ---
 
-# Cloud auth: point an agent at a cloud account and prove it
+# Cloud Auth: Point an Agent at a Cloud Account and Prove It
 
 Points the smol CLI and raw HTTP at a smol cloud account with an API key, and proves one authenticated call reaches it before any other work starts. Use when setting an agent up against smol cloud for the first time; when a call returns 401 and it is unclear whether the key, the tenant or the API is at fault; when choosing between the SMOL_CLOUD_TOKEN environment variable and a persisted CLI config; or when checking which scopes a key carries before a task that needs one. Do not use it to create an account or mint a key, which are human steps in the console, and do not use it to create or run machines, which later packets cover.
 
