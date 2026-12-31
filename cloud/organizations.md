@@ -38,7 +38,7 @@ Only the person it belongs to can turn a converted account back, with `DELETE /v
 
 An organization keeps at least one owner: removing or demoting the last one is refused with `409` until someone else is promoted. Only an owner can make someone an owner.
 
-Owners and admins create the organization's API keys. Each key is for one member, named with `personId` when it is created, and holds no more than that member's role allows. A key carries only machine and volume scopes, `usage:read`, `group:write` and `project:write`, so reading the member list, inviting, changing roles, managing keys and billing are done signed in, never with a key. Removing a person revokes their keys on the organization and its sub-organizations; the machines they started keep running.
+Owners and admins create the organization's API keys. Each key is for one member, named with `personId` when it is created, and holds no more than that member's role allows. A key carries only machine and volume scopes, `usage:read`, `group:write` and `project:write`, so reading the member list, inviting, changing roles, billing and managing the organization's keys are done signed in. A key can only create [limited keys of its own](/docs/cloud/projects#create-a-limited-key-with-an-api-key). Removing a person revokes their keys on the organization and its sub-organizations; the machines they started keep running.
 
 ## Invite people
 

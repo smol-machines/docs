@@ -89,7 +89,7 @@ The filter takes an id, not a name: a name matches no machine and answers `[]`. 
 
 A key's reach says which machines it reaches. Unlimited, the default, it reaches every machine of the account. Limited, it reaches only the machines in the projects it names, and any single machines it names by id.
 
-Only a person signed in as an owner or admin sets a key's reach, from [API Keys](/console/keys) in the console or with a signed-in session. No API key can create a key or change one, so a limited key is always made by a person.
+An owner or admin creates a limited key, or changes the reach of an existing one, from [API Keys](/console/keys) in the console or with a signed-in session. An API key can also [create limited keys of its own](#create-a-limited-key-with-an-api-key), and it cannot change the reach of any key.
 
 In the console, create the key, set its reach to limited, and pick its projects. With a signed-in session, send `reach` in the create request:
 
@@ -113,6 +113,22 @@ Content-Type: application/json
 `PUT /v1/apikeys/{id}/reach`, also signed in only, replaces an existing key's reach with the same object and answers `204`; `{"limited": false}` lifts the limit. A key that holds `project:write` cannot be limited: revoke it and create one without it. `GET /v1/apikeys`, signed in, shows each key's `reach`.
 
 A limited key does not see its own reach in `GET /v1/me`. It learns what it reaches from `GET /v1/projects`, which lists only its projects.
+
+### Create a limited key with an API key
+
+A program can give each worker a key of its own. Send the same `POST /v1/apikeys` with an API key, and name the projects or machines the new key reaches:
+
+```bash
+curl --fail-with-body "$SMOL_CLOUD_URL/v1/apikeys" \
+  -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" -H "Content-Type: application/json" \
+  -d '{"description": "worker", "scopes": ["machine:read", "machine:exec"],
+       "reach": {"limited": true, "machines": ["'"$MACHINE_ID"'"]}}'
+```
+
+- The new key must be limited, and it holds no scope the creating key lacks. Without `scopes` it takes the creating key's, except `project:write`, which a limited key cannot hold.
+- It is for the creating key's own holder, so leave `personId` out, and it expires no later than the creating key.
+- It cannot create keys itself.
+- The creating key can revoke it with `DELETE /v1/apikeys/{id}`, and revoking the creating key revokes every key it made.
 
 ## Limit a person to projects
 
@@ -232,7 +248,7 @@ GLOBEX_MACHINE=$(curl --fail-with-body -sS -X POST "$SMOL_CLOUD_URL/v1/machines"
 
 ### 3. The customer's key
 
-A person signed in as an owner or admin creates it, as [Limit a key to projects](#limit-a-key-to-projects) describes: in [API Keys](/console/keys), with reach limited to the `acme` project and the scopes the customer needs, here `machine:read`, `machine:exec` and `machine:files`. Your backend's key cannot do this step. Hand the key to the customer, who exports it:
+A person signed in as an owner or admin creates it, as [Limit a key to projects](#limit-a-key-to-projects) describes: in [API Keys](/console/keys), with reach limited to the `acme` project and the scopes the customer needs, here `machine:read`, `machine:exec` and `machine:files`. Your backend's key can [create it too](#create-a-limited-key-with-an-api-key) if it holds those scopes. Hand the key to the customer, who exports it:
 
 ```bash
 export CUSTOMER_KEY="smk_customer_key_here"

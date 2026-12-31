@@ -287,7 +287,7 @@ Allow only selected hosts and CIDR ranges:
 }
 ```
 
-An allow list must include every package host, API, and redirect target the workload needs at runtime. The image's own registry is folded in for the pull; see [Cloud Examples](/docs/cloud/examples). Prefer `blocked` or `allowCidrs` for untrusted workloads.
+An allow list must include every package host, API, and redirect target the workload needs at runtime. The image is fetched for the machine, so its registry needs no entry. A name is looked up only when `hosts` lists it, so a list with only `cidrs` looks up no names, unless they include `0.0.0.0/0`. [Cloud Examples](/docs/cloud/examples) has a full request. Prefer `blocked` or `allowCidrs` for untrusted workloads.
 
 ### Change the network of an existing machine
 

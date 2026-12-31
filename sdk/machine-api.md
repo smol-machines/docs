@@ -375,7 +375,7 @@ Change them on an existing machine with `setCredentials(credentials)` (`set_cred
 |---|---|---|---|
 | `cpus` | `cpus` | Both | vCPU count; omitted values use the target's default |
 | `memoryMb` | `memory_mb` | Both | Memory in MiB; omitted values use the target's default |
-| `network` | `network` | Both | Unrestricted guest outbound networking. Local default `false`. On cloud, omitting it leaves the control-plane default, which is open, and `false` blocks egress, so the machine cannot pull an image its node has not cached. To allow only specific destinations, set `allowHosts` / `allowCidrs` instead of this flag |
+| `network` | `network` | Both | Unrestricted guest outbound networking. Local default `false`. On cloud, omitting it leaves the control-plane default, which is open, and `false` blocks egress. To allow only specific destinations, set `allowHosts` / `allowCidrs` instead of this flag |
 | `storageGb` | `storage_gb` | Both | Storage disk size in GiB; local SDK default `20` |
 | `overlayGb` | `overlay_gb` | Local | Overlay disk size in GiB; local SDK default `10` |
 | `diskDurability` | `disk_durability` | Both | `"full"` (default): a guest `fsync` waits for the host's disk. `"deferred"`: writes reach it on the host's schedule, faster for fsync-heavy work, and a host crash can lose recent writes. Go: `DiskDurability`; Rust: `.disk_durability()` |
@@ -408,7 +408,7 @@ MountSpec(
 
 ::: warning Host mounts are local only
 `MountSpec` binds a path on your own machine, so it applies to the local and
-self-hosted targets. Smol cloud has no host filesystem to bind from, so a cloud
+self-hosted targets. smol cloud has no host filesystem to bind from, so a cloud
 machine keeps its data on its own filesystem. See
 [Cloud Lifecycle, Storage, and Networking](/docs/cloud/lifecycle-storage-networking).
 :::

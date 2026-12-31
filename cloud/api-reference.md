@@ -454,10 +454,9 @@ DELETE /v1/apikeys/{id}
 PUT    /v1/apikeys/{id}/reach
 ```
 
-Each needs the `members:write` scope, which a signed-in owner or admin holds and a newly created key
-cannot carry: a key may hold only `machine:`, `volume:`, `usage:read`, `group:write` and `project:write` scopes, besides the one-agent scopes of a view token from [Managed agents](#managed-agents). So
-keys are managed from the [console](/console), and a call with an API key gets a `403` naming the
-missing scope. The plaintext value of a newly created key is shown once. `reach` in the create body, or `PUT /v1/apikeys/{id}/reach` from a signed-in session, limits a key to projects, as [Limit a key to projects](/docs/cloud/projects#limit-a-key-to-projects) describes.
+Listing keys, creating one for the whole account and changing a key's reach are done signed in as an owner or admin, usually from [API Keys](/console/keys) in the console. They need the `members:write` scope, which a new key
+cannot carry: a key may hold only `machine:`, `volume:`, `usage:read`, `group:write` and `project:write` scopes, besides the one-agent scopes of a view token from [Managed agents](#managed-agents). An
+API key can still create keys limited to the projects or machines it names, and revoke the ones it created, as [Create a limited key with an API key](/docs/cloud/projects#create-a-limited-key-with-an-api-key) describes. Any other call with one gets a `403`. The plaintext value of a newly created key is shown once. `reach` in the create body, or `PUT /v1/apikeys/{id}/reach` from a signed-in session, limits a key to projects, as [Limit a key to projects](/docs/cloud/projects#limit-a-key-to-projects) describes.
 
 Shared accounts, their members and invitations, and sub-organizations have routes under `/v1/org`, described on [Organizations](/docs/cloud/organizations).
 
