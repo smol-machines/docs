@@ -57,7 +57,7 @@ To watch the runtime work before reading a procedure, run the [Agent Quickstart]
 
 ### What has no packet yet, and why
 
-A packet is written only when the procedure behind it can be run end to end and its result trusted. These are deliberately absent rather than overlooked.
+A packet is written only when the procedure behind it can be run end to end and its result trusted. These are left out on purpose, each for the reason given.
 
 | Task | Why there is no packet |
 |---|---|

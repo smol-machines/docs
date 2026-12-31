@@ -97,16 +97,14 @@ smolvm.
 
 ### Pod size
 
-From v1.40.4 the VM is sized when the pod starts, from the pod's limits; earlier
-releases gave every pod 2 CPUs and 1 GiB. Its memory is the sum of the
-containers' memory limits plus 256 MiB for the guest's kernel and agent, and never
-under 1 GiB. The host gives the guest memory only as the guest touches it, so a
-large limit costs nothing idle. Its CPUs are the CPU limit rounded up, at least 2
-and at most 16 or the node's CPU count. A pod in which any container has no memory
-limit has no pod limit either, so its VM gets 1 GiB, and the same holds for CPUs
-and the default of 2: set limits on every container of a pod that needs more. The
-size is fixed for the pod's life, so resizing a running pod's limits does not
-resize its VM.
+From v1.40.4 the VM is sized when the pod starts, from the pod's limits. Earlier releases gave every pod 2 CPUs and 1 GiB.
+
+- **Memory** is the sum of the containers' memory limits plus 256 MiB for the guest's kernel and agent, and never under 1 GiB. The host gives the guest memory only as the guest touches it, so a large limit costs nothing idle.
+- **CPUs** are the CPU limit rounded up, at least 2 and at most 16 or the node's CPU count.
+
+A pod in which any container has no memory limit has no pod limit either, so its VM gets 1 GiB, and the same holds for CPUs and the default of 2. Set limits on every container of a pod that needs more.
+
+The size is fixed for the pod's life, so resizing a running pod's limits does not resize its VM.
 
 ### Network, volumes and metrics
 

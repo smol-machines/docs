@@ -4,7 +4,9 @@ title: Run FreeHand in a smol machine
 
 # Run FreeHand in a smol machine
 
-[FreeHand](https://github.com/microsoft/FreeHand) is Microsoft's open-source agent harness: it gives a model one `bash` tool and lets it decide the rest. It has no sandbox of its own, so the model's commands run with your permissions. Run FreeHand in a smol machine and those commands run in a Linux guest that sees only your project. The model's API key stays on your computer, and the machine can reach only the hosts you name.
+[FreeHand](https://github.com/microsoft/FreeHand) is Microsoft's open-source agent harness: it gives a model one `bash` tool and lets it decide the rest. It has no sandbox of its own, so the model's commands run with your permissions.
+
+Run FreeHand in a smol machine and those commands run in a Linux guest that sees only your project. The model's API key stays on your computer, and the machine can reach only the hosts you name.
 
 The steps were tested on macOS with smolvm v1.40.8, FreeHand 0.1.5 and an OpenAI API key.
 

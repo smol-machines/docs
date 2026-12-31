@@ -103,14 +103,9 @@ Replace the file checks with your tests or agent commands after preparing
 dependencies in the source. Use `machine exec` for subsequent commands in
 each child; delete the child when its task ends.
 
-For a coding agent this replaces a git worktree per task: the source holds the
-repository with its dependencies installed and built, and each task runs in
-its own branch, which shares all of that copy-on-write and costs only what the
-task changes. smolvm's
-[coding-agent packet](https://github.com/smol-machines/smolvm/blob/main/docs/coding-agent/SKILL.md)
-has the procedure, with a Smolfile for the source, Claude Code run headless in
-each branch, and the agent's API key bound with `--credential` so it never
-enters the machine.
+For a coding agent this replaces a git worktree per task. The source holds the repository with its dependencies installed and built, and each task runs in its own branch, which shares all of that copy-on-write and costs only what the task changes.
+
+smolvm's [coding-agent packet](https://github.com/smol-machines/smolvm/blob/main/docs/coding-agent/SKILL.md) has the procedure, with a Smolfile for the source, Claude Code run headless in each branch, and the agent's API key bound with `--credential` so it never enters the machine.
 
 To run one task at a time as a procedure, with a preflight that checks the host
 first and a cleanup that proves it afterwards, load a packet from
@@ -124,13 +119,9 @@ automatically create a checkpoint file. `machine checkpoint` explicitly writes
 the independent artifact. Treat it as sensitive: it contains guest memory and
 disk contents, including any credentials in them.
 
-Restore requires a compatible runtime, the same host OS and architecture, and
-compatible CPU features. The one exception: a checkpoint from an Apple Silicon
-Mac also restores on arm64 Linux when a current smolvm captured it, and from
-v1.35.3 that machine, checkpointed again on arm64 Linux, restores on a Mac. No
-other Linux checkpoint restores on a Mac. Do not assume GPU state, external connections, and host
-mounts are portable. See
-[Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots).
+Restore requires a compatible runtime, the same host OS and architecture, and compatible CPU features. Do not assume GPU state, external connections, and host mounts are portable.
+
+The same-OS rule has one exception. A checkpoint from an Apple Silicon Mac also restores on arm64 Linux when a current smolvm captured it, and from v1.35.3 that machine, checkpointed again on arm64 Linux, restores on a Mac. No other Linux checkpoint restores on a Mac. See [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots).
 
 ## Next steps
 

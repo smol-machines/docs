@@ -11,7 +11,9 @@ Run a browser agent in a smol machine with Notte as its browser. The agent's cod
 - **Runs on:** the local engine
 - **Issues:** Notte on [Notte issues](https://github.com/nottelabs/notte/issues), the machines on [smolvm issues](https://github.com/smol-machines/smolvm/issues)
 
-[Notte](https://www.notte.cc) is a browser platform for AI agents. Its SDK opens a browser session, goes to pages, lists what can be done on them and reads them, and its cloud sessions add stealth, proxies and CAPTCHA solving. Here the agent's code runs in a smol machine, a microVM with its own Linux kernel, and calls Notte from there. A browser agent reads pages written by strangers, so the machine holds no real key and can reach only the hosts it needs.
+[Notte](https://www.notte.cc) is a browser platform for AI agents. Its SDK opens a browser session, goes to pages, lists what can be done on them and reads them, and its cloud sessions add stealth, proxies and CAPTCHA solving.
+
+Here the agent's code runs in a smol machine, a microVM with its own Linux kernel, and calls Notte from there. A browser agent reads pages written by strangers, so the machine holds no real key and can reach only the hosts it needs.
 
 ## When to use it
 
@@ -82,7 +84,10 @@ smolvm machine run --image python:3.12-slim --cpus 4 --mem 8192 --net \
 
 ## What to know
 
-- **The key is substituted in request headers only, on port 443, to the hosts you bound it to.** Sent to a host no credential is bound to, it travels as the placeholder. Sent to a host bound to another credential, it is refused. In a URL to `api.notte.cc` it is refused. A reply from `api.notte.cc` that echoes the key comes back with the key replaced, but any other credential an upstream returns in a response body reaches the machine. See [Credential substitution](https://github.com/smol-machines/smolvm/blob/main/docs/credential-substitution.md).
+- **The key is substituted in request headers only, on port 443, to the hosts you bound it to.** In other cases:
+  - Sent to a host no credential is bound to, it travels as the placeholder.
+  - Sent to a host bound to another credential, or in a URL to `api.notte.cc`, it is refused.
+  - A reply from `api.notte.cc` that echoes the key comes back with the key replaced, but any other credential an upstream returns in a response body reaches the machine. See [Credential substitution](https://github.com/smol-machines/smolvm/blob/main/docs/credential-substitution.md).
 - **WebSocket upgrades are refused on a credential host.** The SDK calls above are plain HTTPS. Connecting Playwright to a Notte session over CDP was not tested.
 - **`--allow-host` names are resolved when the machine starts.** With `machine run`, a name that does not resolve then is an error, not a gap.
 - **`pip install` is most of a cloud run, and installing Chromium most of a local one.** Build an image with the SDK, or with Chromium, in it to skip them.

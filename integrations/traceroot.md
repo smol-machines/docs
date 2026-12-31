@@ -43,13 +43,17 @@ SANDBOX_PROVIDER=smol
 SMOL_TARGET=local
 ```
 
-The agent reads these when it starts, so start traceroot with `make dev` or `make prod`, or restart it if it is running. To check, ask the agent to run `uname -a` in its sandbox. Once the machine is set up, the agent's log prints `[SmolExecutor] Machine ready:` and the machine's name. Under `make dev` the log is in the Agent window; with Docker Compose, read it with `docker compose -f docker-compose.prod.yml logs -f agent`.
+The agent reads these when it starts, so start traceroot with `make dev` or `make prod`, or restart it if it is running.
+
+To check, ask the agent to run `uname -a` in its sandbox. Once the machine is set up, the agent's log prints `[SmolExecutor] Machine ready:` and the machine's name. Under `make dev` the log is in the Agent window; with Docker Compose, read it with `docker compose -f docker-compose.prod.yml logs -f agent`.
 
 ## What to know
 
 - **Docker Compose uses smol cloud only.** `docker-compose.prod.yml` passes `SANDBOX_PROVIDER` and `SMOL_CLOUD_TOKEN` to the agent container, and not `SMOL_TARGET`, so the agent in that stack always uses smol cloud.
-- **Cloud machines stop after 15 minutes idle and are deleted after 24 hours.** A stopped machine starts again on the session's next command, with `/workspace` and the installed packages kept and `/tmp` emptied ([paths that do not persist](/docs/cloud/lifecycle-storage-networking#paths-that-do-not-persist)). The delete comes 24 hours after creation even while the session is in use. After it, that session's sandbox commands fail, and a new session gets a new machine. See [Automatic cleanup](/docs/cloud/lifecycle-storage-networking#automatic-cleanup).
-- **traceroot's sandbox sweep is for `docker` only.** `SANDBOX_IDLE_TTL_MINUTES` and `SANDBOX_RECLAIM_ON_START` do not touch smol machines, so a cloud machine stays until its session is deleted, the agent shuts down or 24 hours pass. Until it is deleted, a stopped machine's disk counts toward your storage, and the machine counts toward your plan's machine limit ([Plan limits](/docs/cloud/api-reference#plan-limits)). If the agent is killed, delete its machines from the [console](/console) rather than wait out the 24 hours.
+- **Cloud machines stop after 15 minutes idle.** A stopped machine starts again on the session's next command, with `/workspace` and the installed packages kept and `/tmp` emptied ([paths that do not persist](/docs/cloud/lifecycle-storage-networking#paths-that-do-not-persist)).
+- **Cloud machines are deleted after 24 hours**, counted from creation, even while the session is in use. After it, that session's sandbox commands fail, and a new session gets a new machine. See [Automatic cleanup](/docs/cloud/lifecycle-storage-networking#automatic-cleanup).
+- **traceroot's sandbox sweep is for `docker` only.** `SANDBOX_IDLE_TTL_MINUTES` and `SANDBOX_RECLAIM_ON_START` do not touch smol machines, so a cloud machine stays until its session is deleted, the agent shuts down or 24 hours pass. If the agent is killed, delete its machines from the [console](/console) rather than wait out the 24 hours.
+- **A stopped machine still counts.** Until it is deleted, its disk counts toward your storage, and the machine counts toward your plan's machine limit ([Plan limits](/docs/cloud/api-reference#plan-limits)).
 - **Machine size.** The agent sets no size, so a cloud machine gets the default of 4 vCPUs and 8192 MB of memory ([Machines](/docs/cloud/api-reference#machines)).
 - **The network is open.** Commands the agent runs can reach any host. See [Isolation, networking and credentials](/docs/introduction/concepts/isolation-networking-credentials).
 - **Local machines.** The 15 minute stop and the 24 hour delete apply on smol cloud only. A local machine normally ends with the agent process.
