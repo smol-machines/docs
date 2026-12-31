@@ -130,6 +130,8 @@ smolvm machine run --net --secret-env AGENT_TOKEN=API_TOKEN \
   --image alpine:3.20 -- sh -c 'test -n "$AGENT_TOKEN" && echo "token available"'
 ```
 
+From smolvm v1.47.0 `--secret-command AGENT_TOKEN='COMMAND'` takes the value from a host command instead, such as a password manager's CLI.
+
 Guest code can read `AGENT_TOKEN`. Use injection only when the whole guest workload is trusted with the value.
 
 SSH-agent forwarding keeps private key material on the host, but the guest can list the agent's keys and request signatures while the socket is connected:
@@ -144,7 +146,7 @@ From v1.37.4 the guest cannot add, remove or lock the agent's keys.
 For an HTTPS credential the workload must use but never hold, `--credential NAME=ENV_VAR@HOST`
 binds one: the guest gets a placeholder in `ENV_VAR` and the host substitutes the real value only
 on requests to the listed hosts, so the code in the machine never sees it. The value comes from a
-`--secret-env` or `--secret-file` reference of the same name, or from that host variable, and the
+`--secret-env`, `--secret-file` or `--secret-command` reference of the same name, or from that host variable, and the
 flag implies `--net`. `[[network.credentials]]` is the Smolfile form. On smol cloud the SDK's
 `credentials` field stores the value sealed under its name. Prefer short-lived, least-privilege
 credentials and scope them to one job.
