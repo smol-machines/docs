@@ -74,7 +74,7 @@ When the create leaves `project` out:
 
 The smol CLI and the SDKs have no project option yet. From them, use a key limited to one project, and every machine they create lands in it.
 
-`POST /v1/agents` and `POST /v1/checkpoints` (an upload) take the same `project` field, with the same rules.
+`POST /v1/checkpoints` (an upload) takes the same `project` field, with the same rules.
 
 To list one project's machines, filter by the project's id, the `id` from its create answer or from `GET /v1/projects`:
 
@@ -158,7 +158,7 @@ curl --fail-with-body -X PATCH "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/project"
   -d '{"project": "globex"}'
 ```
 
-The machine moves with its branches, at any depth, that sat in the same project, and with the checkpoints and agent sessions of each, in one step. The answer is `200` with the machine and its new `project`. From then on, credentials limited to the old project no longer reach it, and those limited to the new one do. A project that does not exist answers `404` with code `project_not_found`, and a machine moved or deleted by another request meanwhile answers `409`: read it again and retry.
+The machine moves with its branches, at any depth, that sat in the same project, and with the checkpoints of each, in one step. The answer is `200` with the machine and its new `project`. From then on, credentials limited to the old project no longer reach it, and those limited to the new one do. A project that does not exist answers `404` with code `project_not_found`, and a machine moved or deleted by another request meanwhile answers `409`: read it again and retry.
 
 ## Delete a project
 
