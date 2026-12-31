@@ -15,10 +15,9 @@ jobs:
 
 ## Get started
 
-1. Open [ci in the console](/console/ci), choose **add GitHub repositories** and sign in with GitHub. If the smol ci App
-   is already installed for you, the console links that installation to your smol cloud account, or lists them when
-   there are several. Otherwise GitHub asks which account and repositories the App may see, then brings you back to the
-   console to link it. Linking needs an owner of the account, since its jobs bill there.
+1. Open [ci in the console](/console/ci), choose **add GitHub repositories** and sign in with GitHub. Linking needs an owner of the account, since its jobs bill there.
+   - If the smol ci App is already installed for you, the console links that installation to your smol cloud account, or lists them when there are several.
+   - Otherwise GitHub asks which account and repositories the App may see, then brings you back to the console to link it.
 2. In a workflow of a linked repository, change a job's `runs-on` to `smol` and push.
 
 The account needs a card on file before its jobs can start, unless it has already made a payment. Without one they stay
@@ -29,7 +28,7 @@ settings on GitHub (the console links to them).
 
 ## Labels
 
-| label | what it does |
+| Label | What it does |
 |---|---|
 | `smol` | balanced: fans out and stays warm where that clearly pays off (the default) |
 | `smol-fast` | as fast as smol ci can make the job: fans out as wide as helps, no cost cap, warm machines ready |
@@ -54,32 +53,24 @@ A job runs as it would on a GitHub-hosted runner, because it runs under GitHub's
 
 ## What happens automatically
 
-- **Warm machines.** After a job succeeds, its finished machine is kept as that job's *golden*. The next run starts from
-  a copy of it in about 5 seconds, with your dependencies, toolchains and build output already there. Your build tool's
-  normal incremental build does the rest.
-- **Sizing.** You don't pick a machine size. smol ci learns from each run what the job uses and sizes the next run to
-  match: a job that saturates its machine gets more vCPUs, an idle one fewer.
-- **Test fan-out.** When a step runs a test suite smol ci understands (pytest, jest, vitest, node --test, Django, go
-  test, cargo, rspec, Maven, Gradle, dotnet, and `&&` chains, `make` and `just` targets that run them), it copies the
-  machine at that moment into several machines, splits the tests across them by measured time, and merges the results
-  into the step's log and exit code. It only forks when the measured times say forking is faster.
-- **Parallel steps.** Later steps that only read your code (lint, separate test commands) can run ahead of time on a
-  copy of the machine while an earlier step builds. A step is only used this way after two runs where the copy and the
-  real step agreed on the exit code and test counts, and only while it is faster. The step still shows in its own place
-  in the GitHub UI, with its own output.
-- **Cold runs.** A run with no golden starts from a standing base machine (tools and Docker ready) and restores your
-  `actions/cache` entries exactly as a GitHub-hosted runner would.
-- **Cache problems are reported.** When a cache step finds nothing on a warm machine, warns, or fails to save, smol ci
-  says so in the job summary and in the step's log: a cache that quietly stopped working is the usual reason a warm job
-  turns slow.
+- **Warm machines.** After a job succeeds, its finished machine is kept as that job's *golden*. The next run starts from a copy of it in about 5 seconds, with your dependencies, toolchains and build output already there. Your build tool's normal incremental build does the rest.
+- **Sizing.** You don't pick a machine size. smol ci learns from each run what the job uses and sizes the next run to match: a job that saturates its machine gets more vCPUs, an idle one fewer.
+- **Test fan-out.** When a step runs a test suite smol ci understands, it copies the machine at that moment into several machines, splits the tests across them by measured time, and merges the results into the step's log and exit code. It only forks when the measured times say forking is faster.
+- **Parallel steps.** Later steps that only read your code (lint, separate test commands) can run ahead of time on a copy of the machine while an earlier step builds. A step is only used this way after two runs where the copy and the real step agreed on the exit code and test counts, and only while it is faster. The step still shows in its own place in the GitHub UI, with its own output.
+- **Cold runs.** A run with no golden starts from a standing base machine (tools and Docker ready) and restores your `actions/cache` entries exactly as a GitHub-hosted runner would.
+- **Cache problems are reported.** When a cache step finds nothing on a warm machine, warns, or fails to save, smol ci says so in the job summary and in the step's log. A cache that stopped working unnoticed is the usual reason a warm job turns slow.
+
+Test fan-out understands pytest, jest, vitest, node --test, Django, go test, cargo, rspec, Maven, Gradle and dotnet, and `&&` chains, `make` and `just` targets that run them.
 
 ## Caches on a warm machine
 
-Leave your `actions/cache`, `setup-node`, `setup-python` and `setup-uv` cache steps exactly as they are. On a warm
-machine smol ci serves a restore it has downloaded before from the machine's own copy of the archive, and an archive
-this machine has already extracted leaves the newer files your last run built in place and restores only what is
-missing. A restore that would take 30 to 70 seconds on a GitHub-hosted runner takes a few seconds here, and a new cache
-key restores and saves as GitHub would.
+Leave your `actions/cache`, `setup-node`, `setup-python` and `setup-uv` cache steps exactly as they are. On a warm machine:
+
+- A restore smol ci has downloaded before is served from the machine's own copy of the archive.
+- An archive this machine has already extracted leaves the newer files your last run built in place and restores only what is missing.
+- A new cache key restores and saves as GitHub would.
+
+A restore that would take 30 to 70 seconds on a GitHub-hosted runner takes a few seconds here.
 
 Do not skip a cache step on `SMOL_WARM`: the variable says the machine is warm, not that the files your step expects
 are where it expects them. Moving a build directory in the workflow strands every golden built before the move, and a
@@ -98,16 +89,16 @@ skipped restore then means a cold build with no cache at all.
 
 ### Pull requests from forks
 
-On a public repository anyone can fork it and open a pull request, and its workflows then run their code on smol ci, as
-they would on GitHub's hosted runners: on machines in your account, billed to you, with outbound network access. GitHub
-gives those runs no repository secrets and a read-only token. The pull request can change the workflow files too, so
-labels and steps do not limit what it runs.
+Anyone can fork a public repository and open a pull request, and its workflows then run their code on smol ci, as they would on GitHub's hosted runners. They run on machines in your account, **billed to you**, with outbound network access.
 
-GitHub decides which of those runs start (Settings, Actions, General, "Approval for running fork pull request workflows
-from contributors"). Its default holds only first-time contributors for approval; "Require approval for all external
-contributors" holds every pull request from someone without write access until a maintainer approves it, and is the one
-to choose if you do not want strangers' code to run on your machines unseen. Private repositories are not affected:
-only people with access can open pull requests there.
+GitHub gives those runs no repository secrets and a read-only token. The pull request can change the workflow files too, so labels and steps do not limit what it runs.
+
+GitHub decides which of those runs start, under Settings, Actions, General, "Approval for running fork pull request workflows from contributors":
+
+- **The default** holds only first-time contributors for approval.
+- **"Require approval for all external contributors"** holds every pull request from someone without write access until a maintainer approves it. Choose it if you do not want strangers' code to run on your machines unseen.
+
+Private repositories are not affected: only people with access can open pull requests there.
 
 ## Limits
 
@@ -135,3 +126,5 @@ The labels have no rates of their own. They change how many machines a job uses:
 - `smol-cheap` usually costs less, because it fans out only where that costs little more than running serially.
 
 Rates are on the [pricing page](/pricing).
+
+To run a job in a machine on your own computer instead, see [Agent Sandboxes and CI](/docs/guides/agent-sandboxes-ci).

@@ -31,7 +31,7 @@ A cloud machine requires an OCI image.
 
 ::: code-group
 
-```ts [TypeScript]
+```typescript [TypeScript]
 import { Machine } from "smolmachines";
 
 const machine = await Machine.create(
@@ -86,7 +86,7 @@ finally:
 
 You may pass credentials directly instead of using environment variables:
 
-```ts
+```typescript
 const connection = {
   target: "cloud" as const,
   apiKey: "smk_...",
@@ -110,7 +110,7 @@ Avoid hard-coding keys in source control.
 
 `Machine.connect()` attaches without waiting. Call the readiness method before sending work:
 
-```ts
+```typescript
 const machine = await Machine.connect("mach-...", { target: "cloud" });
 await machine.waitUntilReady();
 ```
@@ -126,7 +126,7 @@ Use `ready()` for the current readiness signal and `readyAt()` / `ready_at()` fo
 
 Declare a port when creating the machine. The cloud control plane allocates the external host port.
 
-```ts
+```typescript
 const machine = await Machine.create(
   {
     image: "node:22-alpine",
@@ -154,7 +154,7 @@ body = machine.request(8080, "/healthz")
 
 To publish a port on a machine that already runs, call `publish()`; the machine serves it at once, without a restart, and the node picks the host port. `ports()` lists what is published and `unpublish()` removes one:
 
-```ts
+```typescript
 await machine.publish({ guest: 3000 });
 console.log(await machine.ports());
 ```
@@ -172,7 +172,7 @@ Cloud `MachineConfig` fields are in [Machine API](/docs/sdk/machine-api#machinec
 
 Restricted egress belongs under `resources`, not at the top level:
 
-```ts
+```typescript
 const config = {
   image: "python:3.12-alpine",
   resources: {

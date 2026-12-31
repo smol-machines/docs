@@ -8,7 +8,7 @@ Install the local runtime, prepare one machine, run four independent branches,
 and restore its disk and RAM from a checkpoint. No cloud account or existing
 project is required.
 
-## Install and check the host
+## 1. Install and check the host
 
 This Bash recipe targets Linux x86_64 with accessible `/dev/kvm`, or macOS on
 Apple Silicon. It does not run on native Windows, which has no POSIX shell for
@@ -29,7 +29,7 @@ If the installer updated your PATH, open a new terminal first. On Linux,
 host administrator to enable KVM access; do not silently switch to a paid
 cloud target. Installed `--help` is authoritative for available flags.
 
-## Prepare, branch, verify, and restore
+## 2. Prepare, branch, verify, and restore
 
 Run this entire block in Bash. It creates its own input files and keeps the
 checkpoint in a new directory under your current working directory. The exit
@@ -103,14 +103,9 @@ Replace the file checks with your tests or agent commands after preparing
 dependencies in the source. Use `machine exec` for subsequent commands in
 each child; delete the child when its task ends.
 
-For a coding agent this replaces a git worktree per task: the source holds the
-repository with its dependencies installed and built, and each task runs in
-its own branch, which shares all of that copy-on-write and costs only what the
-task changes. smolvm's
-[coding-agent packet](https://github.com/smol-machines/smolvm/blob/main/docs/coding-agent/SKILL.md)
-has the procedure, with a Smolfile for the source, Claude Code run headless in
-each branch, and the agent's API key bound with `--credential` so it never
-enters the machine.
+For a coding agent this replaces a git worktree per task. The source holds the repository with its dependencies installed and built, and each task runs in its own branch, which shares all of that copy-on-write and costs only what the task changes.
+
+smolvm's [coding-agent packet](https://github.com/smol-machines/smolvm/blob/main/docs/coding-agent/SKILL.md) has the procedure, with a Smolfile for the source, Claude Code run headless in each branch, and the agent's API key bound with `--credential` so it never enters the machine.
 
 To run one task at a time as a procedure, with a preflight that checks the host
 first and a cleanup that proves it afterwards, load a packet from
@@ -124,19 +119,15 @@ automatically create a checkpoint file. `machine checkpoint` explicitly writes
 the independent artifact. Treat it as sensitive: it contains guest memory and
 disk contents, including any credentials in them.
 
-Restore requires a compatible runtime, the same host OS and architecture, and
-compatible CPU features. The one exception: a checkpoint from an Apple Silicon
-Mac also restores on arm64 Linux when a current smolvm captured it, and from
-v1.35.3 that machine, checkpointed again on arm64 Linux, restores on a Mac. No
-other Linux checkpoint restores on a Mac. Do not assume GPU state, external connections, and host
-mounts are portable. See
-[Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots).
+Restore requires a compatible runtime, the same host OS and architecture, and compatible CPU features. Do not assume GPU state, external connections, and host mounts are portable.
 
-## Use it from code or in the cloud
+The same-OS rule has one exception. A checkpoint from an Apple Silicon Mac also restores on arm64 Linux when a current smolvm captured it, and from v1.35.3 that machine, checkpointed again on arm64 Linux, restores on a Mac. No other Linux checkpoint restores on a Mac. See [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots).
 
-Use the [SDK quickstart](/docs/sdk) for Node or Python. Explicitly select local
+## Next steps
+
+Use the [SDK Quick Start](/docs/sdk) for Node or Python. Explicitly select local
 or cloud execution; cloud requires an account and API key and incurs usage
-charges. Follow the [cloud quickstart](/docs/cloud) for hosted machines rather
+charges. Follow the [Cloud Quick Start](/docs/cloud) for hosted machines rather
 than assuming every local CLI flag is a cloud API field.
 
 Agents can discover the documentation through [/llms.txt](/llms.txt) and

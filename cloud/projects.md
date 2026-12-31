@@ -17,7 +17,7 @@ export SMOL_CLOUD_URL="https://api.smolmachines.com"
 
 A machine is in one project, or in none, under the account itself, where every credential that is not limited reaches it. A machine's checkpoints and managed agent sessions are in its project. A branch lands in its source's project, and a machine restored from a checkpoint lands in the checkpoint's project.
 
-Volumes, cache disks, stored credentials, registry logins, the account's own registry images, custom domains, groups, usage and billing belong to the account, never to a project. A limited credential is kept away from them, as [What a limited credential can do](#what-a-limited-credential-can-do) lists.
+Volumes, cache disks, stored credentials, registry logins, the account's own [registry](/docs/cloud/registry) images, custom domains, groups, usage and billing belong to the account, never to a project. A limited credential is kept away from them, as [What a limited credential can do](#what-a-limited-credential-can-do) lists.
 
 Projects work on your own account and on an [organization](/docs/cloud/organizations) alike. An account holds at most 500 projects.
 
@@ -44,7 +44,11 @@ The answer is `201` with the project:
 {"id": "proj-...", "name": "acme", "machineCount": 0, "createdAt": "..."}
 ```
 
-A name is 1 to 63 letters, digits, `-` and `_`, starts and ends with a letter or digit, and is unique in the account. A name already taken answers `409` with code `project_name_taken`. A name outside those rules answers `400` with code `bad_request`. `none` is refused with `422` and code `unprocessable`, because the machine list reads it as "no project", and so is a name shaped like a project id.
+A name is 1 to 63 letters, digits, `-` and `_`, starts and ends with a letter or digit, and is unique in the account. These are refused:
+
+- A name already taken: `409` with code `project_name_taken`.
+- A name outside those rules: `400` with code `bad_request`.
+- `none`, because the machine list reads it as "no project", and a name shaped like a project id: `422` with code `unprocessable`.
 
 `GET /v1/projects` (`machine:read`) lists the projects the caller reaches, each with `machineCount`, its live machines. `PATCH /v1/projects/{id}` with `{"name": "..."}` renames one.
 
@@ -89,7 +93,7 @@ The filter takes an id, not a name: a name matches no machine and answers `[]`. 
 
 A key's reach says which machines it reaches. Unlimited, the default, it reaches every machine of the account. Limited, it reaches only the machines in the projects it names, and any single machines it names by id.
 
-Only a person signed in as an owner or admin sets a key's reach, from [API Keys](/console/keys) in the console or with a signed-in session. No API key can create a key or change one, so a limited key is always made by a person.
+An owner or admin creates a limited key, or changes the reach of an existing one, from [API Keys](/console/keys) in the console or with a signed-in session. An API key can also [create limited keys of its own](#create-a-limited-key-with-an-api-key), and it cannot change the reach of any key.
 
 In the console, create the key, set its reach to limited, and pick its projects. With a signed-in session, send `reach` in the create request:
 
@@ -113,6 +117,22 @@ Content-Type: application/json
 `PUT /v1/apikeys/{id}/reach`, also signed in only, replaces an existing key's reach with the same object and answers `204`; `{"limited": false}` lifts the limit. A key that holds `project:write` cannot be limited: revoke it and create one without it. `GET /v1/apikeys`, signed in, shows each key's `reach`.
 
 A limited key does not see its own reach in `GET /v1/me`. It learns what it reaches from `GET /v1/projects`, which lists only its projects.
+
+### Create a limited key with an API key
+
+A program can give each worker a key of its own. Send the same `POST /v1/apikeys` with an API key, and name the projects or machines the new key reaches:
+
+```bash
+curl --fail-with-body "$SMOL_CLOUD_URL/v1/apikeys" \
+  -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" -H "Content-Type: application/json" \
+  -d '{"description": "worker", "scopes": ["machine:read", "machine:exec"],
+       "reach": {"limited": true, "machines": ["'"$MACHINE_ID"'"]}}'
+```
+
+- The new key must be limited, and it holds no scope the creating key lacks. Without `scopes` it takes the creating key's, except `project:write`, which a limited key cannot hold.
+- It is for the creating key's own holder, so leave `personId` out, and it expires no later than the creating key.
+- It cannot create keys itself.
+- The creating key can revoke it with `DELETE /v1/apikeys/{id}`, and revoking the creating key revokes every key it made.
 
 ## Limit a person to projects
 
@@ -158,7 +178,9 @@ curl --fail-with-body -X PATCH "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/project"
   -d '{"project": "globex"}'
 ```
 
-The machine moves with its branches, at any depth, that sat in the same project, and with the checkpoints and agent sessions of each, in one step. The answer is `200` with the machine and its new `project`. From then on, credentials limited to the old project no longer reach it, and those limited to the new one do. A project that does not exist answers `404` with code `project_not_found`, and a machine moved or deleted by another request meanwhile answers `409`: read it again and retry.
+The machine moves in one step with its branches, at any depth, that sat in the same project, and with the checkpoints and agent sessions of each. The answer is `200` with the machine and its new `project`. From then on, credentials limited to the old project no longer reach it, and those limited to the new one do.
+
+A project that does not exist answers `404` with code `project_not_found`. A machine moved or deleted by another request meanwhile answers `409`: read it again and retry.
 
 ## Delete a project
 
@@ -171,7 +193,10 @@ An empty project is deleted with `204`. One that still holds live machines answe
 
 ## Projects or sub-organizations
 
-Both let one account run machines for others. Projects live inside one account: one balance, one set of plan limits, and the account's owners and admins see every project. They need no particular plan. A [sub-organization](/docs/cloud/organizations#sub-organizations) is a separate account under yours, with its own people, keys, credentials and activity log, billed to the parent; it comes with an Enterprise contract. A key of the parent acts only in the parent's own account, so it does not see a sub-organization's machines or projects.
+Both let one account run machines for others:
+
+- **Projects** live inside one account: one balance, one set of plan limits, and the account's owners and admins see every project. They need no particular plan.
+- **A [sub-organization](/docs/cloud/organizations#sub-organizations)** is a separate account under yours, with its own people, keys, credentials and activity log, billed to the parent. It comes with an Enterprise contract. A key of the parent acts only in the parent's own account, so it does not see a sub-organization's machines or projects.
 
 ## Errors
 
@@ -192,11 +217,11 @@ Both let one account run machines for others. Projects live inside one account: 
 
 This is the shape for a service that runs machines for its customers: your backend holds one key that reaches everything, each customer gets a project, and each customer's key reaches only that project.
 
-### 1. Your backend's key
+### 1. Create your backend's key
 
 As an owner or admin, create a key in [API Keys](/console/keys) that is not limited and holds `project:write`, `machine:read`, `machine:create` and `machine:delete`, plus whatever else your backend does. Export it as `SMOL_CLOUD_TOKEN` on your server.
 
-### 2. A project and a machine per customer
+### 2. Create a project and a machine per customer
 
 ```bash
 ACME_PROJECT=$(curl --fail-with-body -sS -X POST "$SMOL_CLOUD_URL/v1/projects" \
@@ -230,15 +255,15 @@ GLOBEX_MACHINE=$(curl --fail-with-body -sS -X POST "$SMOL_CLOUD_URL/v1/machines"
   }' | jq -r .id)
 ```
 
-### 3. The customer's key
+### 3. Create the customer's key
 
-A person signed in as an owner or admin creates it, as [Limit a key to projects](#limit-a-key-to-projects) describes: in [API Keys](/console/keys), with reach limited to the `acme` project and the scopes the customer needs, here `machine:read`, `machine:exec` and `machine:files`. Your backend's key cannot do this step. Hand the key to the customer, who exports it:
+A person signed in as an owner or admin creates it, as [Limit a key to projects](#limit-a-key-to-projects) describes: in [API Keys](/console/keys), with reach limited to the `acme` project and the scopes the customer needs, here `machine:read`, `machine:exec` and `machine:files`. Your backend's key can [create it too](#create-a-limited-key-with-an-api-key) if it holds those scopes. Hand the key to the customer, who exports it:
 
 ```bash
 export CUSTOMER_KEY="smk_customer_key_here"
 ```
 
-### 4. The customer works inside its machine
+### 4. Work in the machine with the customer's key
 
 The customer's key sees one project and its machines:
 
@@ -259,7 +284,7 @@ curl --fail-with-body -X POST "$SMOL_CLOUD_URL/v1/machines/$ACME_MACHINE/exec" \
   -d '{"command": ["sh", "-lc", "echo hello from acme"]}'
 ```
 
-### 5. Another customer's machine does not exist for it
+### 5. Check that other customers' machines are out of reach
 
 ```bash
 curl -sS -o /dev/null -w '%{http_code}\n' "$SMOL_CLOUD_URL/v1/machines/$GLOBEX_MACHINE" \

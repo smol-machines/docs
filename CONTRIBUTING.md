@@ -179,7 +179,8 @@ table.
 
 ### Code fences
 
-Always tag a fence with a language. Twelve are highlighted:
+Always tag a fence with a language, by its full name: `bash`, `typescript` and
+`javascript`, not `sh`, `ts` or `js`. Twelve are highlighted:
 
 ```
 bash  javascript  typescript  json  toml  python  rust  text  shell  markdown  yaml  http
@@ -189,12 +190,18 @@ Anything outside that list, `go` included, **renders as unstyled plain text**. I
 editor, so it is easy to miss. Use `text` deliberately when no listed language
 fits, and open an issue if a language is worth adding.
 
-Keep commands copy-pasteable: no leading `$`, no shell prompt.
+Keep commands copy-pasteable: no leading `$`, no shell prompt. Put a command in a
+`bash` fence and the output it prints in a `text` fence after it.
 
 ### Headings and links
 
 Use `##` and `###` only. The corpus has no `####`; if a page needs one, it
 probably wants splitting.
+
+Number the headings of a page the reader follows in order, such as a quick
+start: `## 1. Create a machine`, starting each with a verb. Prerequisites go
+first under `## Before you start` and links go last under `## Next steps`, both
+without a number. Leave headings unnumbered where the reader picks one section.
 
 Every heading gets an automatic anchor, so link within a page with
 `[Machine storage](#machine-storage)`. The slug is the heading lowercased, with
@@ -237,6 +244,12 @@ request and a maintainer will place them.
 - Prefer the concrete over the abstract. A real command with real flags beats a
   paragraph about what the command could do.
 - Write for someone who has not read the surrounding pages.
+- One idea per paragraph, at most about 70 words. Put the point first and the
+  exceptions after it.
+- Three or more parallel cases become a list with a **bold** lead term, or a small
+  table when each case has the same parts.
+- Bold is for those lead terms and for a limit a reader would regret missing. No
+  underline, which reads as a link, and no italics for emphasis.
 
 ## Before you open a pull request
 

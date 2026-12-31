@@ -97,7 +97,7 @@ The SDKs retry on their own, up to three times and waiting as the server asks, w
 
 They never resend an exec or a create, which could run twice. `MACHINE_INTERRUPTED` means the machine stopped or became unreachable while a command ran: the command may have partly run, and running it again starts it from the beginning. Retry it yourself only when that is safe:
 
-```ts
+```typescript
 try {
   await machine.exec(["./migrate.sh"]);
 } catch (error) {
@@ -135,17 +135,24 @@ cat "$body"
 
 Typical meanings:
 
-- `400`: the body was not JSON, or a well-formed body broke a rule the schema cannot express
-- `401` or `403`: missing, invalid, or insufficient credentials
-- `402`: a billing restriction on the account: no card on file yet, an exhausted balance, or a budget or monthly outbound data limit reached. See [usage and account](/docs/cloud/api-reference#usage-and-account)
-- `404`: machine or other resource does not exist, or is not yours; or, on a start, the registry reported that the image's tag does not exist
-- `409`: lifecycle conflict or duplicate name; code `exec_exited` means the command had ended before the input you sent to it, so stop sending. `machine_not_running` means the machine is stopped, or its VM stopped on its own: start it, then resend. `machine_paused` means it is paused: resume it, or resend an exec, which resumes it
-- `422`: the body parsed but did not satisfy the schema, or the request was refused by a quota, or a command could not start, below, or a start could not pull the image, because it is private or its repository does not exist (many registries answer both alike). A quota refusal names the plan and the ceiling it hit, so the body is worth surfacing to whoever triggered the call. See [plan limits](/docs/cloud/api-reference#plan-limits)
-- `429`: rate limited; wait `Retry-After` seconds, then resend. The request never ran
-- `503` with code `machine_interrupted`: the machine stopped or became unreachable while an exec ran. Wait `Retry-After`; resend only a command that is safe to run twice
-- `503` with code `machine_paused`: smol cloud paused the machine briefly and resumes it itself. The command never ran; wait `Retry-After`, then resend
-- `502`, `503`, `504`: briefly unavailable; wait `Retry-After`, then resend requests that are safe to repeat
-- `500`: server error; not marked retryable
+- `400`: the body was not JSON, or a well-formed body broke a rule the schema cannot express.
+- `401` or `403`: missing, invalid, or insufficient credentials.
+- `402`: a billing restriction on the account: no card on file yet, an exhausted balance, or a budget or monthly outbound data limit reached. See [usage and account](/docs/cloud/api-reference#usage-and-account).
+- `404`: the machine or other resource does not exist, or is not yours. On a start, it can also mean that the registry reported that the image's tag does not exist.
+- `409`: lifecycle conflict or duplicate name. Three codes say what to do next:
+  - `exec_exited`: the command had ended before the input you sent to it, so stop sending.
+  - `machine_not_running`: the machine is stopped, or its VM stopped on its own. Start it, then resend.
+  - `machine_paused`: it is paused. Resume it, or resend an exec, which resumes it.
+- `422`: the request was refused. The usual reasons:
+  - The body parsed but did not satisfy the schema.
+  - A quota refused the request. The refusal names the plan and the ceiling it hit, so show the body to whoever triggered the call. See [plan limits](/docs/cloud/api-reference#plan-limits).
+  - A command could not start, below.
+  - A start could not pull the image, because it is private or its repository does not exist (many registries answer both alike).
+- `429`: rate limited. Wait `Retry-After` seconds, then resend. The request never ran.
+- `503` with code `machine_interrupted`: the machine stopped or became unreachable while an exec ran. Wait `Retry-After`; resend only a command that is safe to run twice.
+- `503` with code `machine_paused`: smol cloud paused the machine briefly and resumes it itself. The command never ran; wait `Retry-After`, then resend.
+- `502`, `503`, `504`: briefly unavailable. Wait `Retry-After`, then resend requests that are safe to repeat.
+- `500`: server error; not marked retryable.
 
 A command that cannot start is reported differently by each route:
 
@@ -161,9 +168,9 @@ Every response with `retryable: true` carries `Retry-After`. The status does not
 
 Do not automatically retry invalid input, authentication failures, or arbitrary non-idempotent creates. When a create times out, list or fetch the resource before submitting another create.
 
-The [cloud-errors](/docs/guides/skills/cloud-errors) skill packet provokes each of these failures on purpose and shows what a client must branch on, including the ones that arrive as HTTP 200.
+The [cloud-errors](/docs/guides/skills/cloud-errors) skill packet provokes each of these failures and shows what a client must branch on, including the ones that arrive as HTTP 200.
 
-The local `smolvm serve` API uses `/api/v1`. Generate the OpenAPI document for the installed version:
+The local [`smolvm serve`](/docs/local/local-api-smolvm-serve) API uses `/api/v1`. Generate the OpenAPI document for the installed version:
 
 ```bash
 smolvm serve openapi

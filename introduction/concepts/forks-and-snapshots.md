@@ -24,12 +24,13 @@ Branch support is host and feature dependent. Native Windows branches a machine 
 A frozen source can be stopped once none of its branches is running, and cannot be started again
 while any branch of it still exists, because the branches' disks are layered on its own.
 
-From smolvm v1.38.0, a source still running under an older engine is branched after an upgrade,
-with no restart, when smolvm 1.35.0 or later started it. A source an older release started is
-refused with `409` (`CONFLICT`) and a message to restart it (stop, then start), which puts it on
-the new engine. On macOS a source that a release before 1.34.0 started is not recognized as
-older and is branched anyway, so restart it before branching. `GET /health` on `smolvm serve` names that oldest release as
-`branch_source_floor`.
+After an upgrade, a source still running under an older engine can be branched or not depending on the release that started it:
+
+- **smolvm 1.35.0 or later:** from smolvm v1.38.0 it is branched with no restart.
+- **An older release:** it is refused with `409` (`CONFLICT`) and a message to restart it (stop, then start), which puts it on the new engine.
+- **A release before 1.34.0, on macOS:** it is not recognized as older and is branched anyway, so restart it before branching.
+
+`GET /health` on `smolvm serve` names the oldest release a source can be branched from as `branch_source_floor`.
 
 ### The older fork names
 
@@ -69,7 +70,8 @@ Restoring one creates a machine that resumes from the captured instant rather th
 
 A checkpoint is portable between hosts, within limits the runtime checks before it restores:
 
-- The host operating system and architecture must match the ones that captured it, with one exception: a checkpoint taken on an Apple Silicon Mac also restores on arm64 Linux when it was captured by a current smolvm; the restore names any check that fails. From v1.35.3 such a machine can also come back: restored on arm64 Linux and checkpointed there, it restores on a Mac again. Any other Linux checkpoint does not restore on a Mac, and none crosses architectures.
+- The host operating system and architecture must match the ones that captured it, with one exception: a checkpoint taken on an Apple Silicon Mac also restores on arm64 Linux when it was captured by a current smolvm. The restore names any check that fails. From v1.35.3 such a machine can also come back: restored on arm64 Linux and checkpointed there, it restores on a Mac again.
+- A checkpoint taken on Linux does not restore on a Mac unless its machine came from one as above, and no checkpoint crosses architectures.
 - On Arm hosts, the host must also provide the CPU features the captured guest was given. A restore onto a host missing any of them fails and names the ones that are absent, rather than resuming a guest whose instructions the host cannot execute.
 - The checkpoint format and runtime interface are versioned. A file written by an incompatible runtime is refused with the version it needs.
 
@@ -102,7 +104,9 @@ that needs a socket or a staged mount for its work is therefore a machine to pac
 inherit whatever the source was created with. To give each child its own mount, pack the base and
 create each machine from the artifact, as [One prepared base, one machine per working directory](/docs/local/pack-and-smolmachine-cli#one-prepared-base-one-machine-per-working-directory) shows.
 
-A checkpoint of a machine created from a registry pack records the pack's reference and digest. From v1.40.4, a restore through `smolvm serve` on a host that does not hold that pack fetches it by its digest from the same repository, so a tag published again since the capture no longer refuses the restore. When the repository no longer holds that digest and the tag names another pack, the restore answers `409` with both digests.
+A checkpoint of a machine created from a registry pack records the pack's reference and digest. From v1.40.4, a restore through `smolvm serve` on a host that does not hold that pack fetches it by its digest from the same repository, so a tag published again since the capture no longer refuses the restore.
+
+When the repository no longer holds that digest and the tag names another pack, the restore answers `409` with both digests.
 
 ## Migration boundary
 

@@ -4,12 +4,25 @@ title: "Cloud Usage: Find Out What a Run Cost"
 
 # Cloud Usage: Find Out What a Run Cost
 
-Reads what a smol cloud account has spent, and reconciles one machine's bill against its own uptime and the plan's published rates. Use when a run needs a spend figure, a budget gate or a cost regression check; when a bill looks wrong and the arithmetic needs checking; when deciding where to read usage from, because the surfaces disagree; or when a machine was deleted before its bill was taken. Do not use it to read consumption over an arbitrary window, because `/v1/usage` reports CPU, memory, disk and egress for the current billing period whatever window it is given, and do not use it as a leak check, because the machine count it reports is cumulative.
+Reads what a smol cloud account has spent, and reconciles one machine's bill against its own uptime and the plan's published rates.
+
+Use it when:
+
+- a run needs a spend figure, a budget gate or a cost regression check;
+- a bill looks wrong and the arithmetic needs checking;
+- deciding where to read usage from, because the surfaces disagree;
+- a machine was deleted before its bill was taken.
+
+Do not use it to read consumption over an arbitrary window, because `/v1/usage` reports CPU, memory, disk and egress for the current billing period whatever window it is given, and do not use it as a leak check, because the machine count it reports is cumulative.
 
 Verified on **smolfleet API 0.1.0**, macOS 27.2 arm64 client, on 2026-11-09, twice, each time
-from a fresh `HOME`; first written on 2026-09-10. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match. The rates
+from a fresh `HOME`; first written on 2026-09-10. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match.
+
+The rates
 changed in December 2026: the arithmetic and the two scripts that print it were rewritten on 2026-12-28 from the
-published rates and tested against sample responses, **not re-run against an account**. **This packet
+published rates and tested against sample responses, **not re-run against an account**.
+
+**This packet
 costs nothing**: it only reads, and the usage it reads was produced by other work.
 
 **Every cost field on this API is in micros.** One million micros is one US dollar. Reading them
@@ -23,7 +36,7 @@ as cents overstates a bill by 10000 times, which is the single most likely mista
 scripts/preflight.sh
 ```
 
-```
+```text
 account_route=200
 tenant_usage_route=200
 billing_meters_route=403
@@ -36,7 +49,7 @@ result=ready
 scripts/report.sh
 ```
 
-```
+```text
 plan=Standard
 uptime_seconds=600
 machines_this_period=1  (cumulative, NOT a live count)
@@ -62,7 +75,7 @@ gate on. `totalMicros` is what was consumed.
 scripts/machine-bill.sh mach-...
 ```
 
-```
+```text
 uptime_seconds=600
 baseMicros=0
 cpuMicros=833
@@ -105,7 +118,9 @@ each hour it runs. The rates come from `GET /v1/pricing`, which needs no key, an
 | Storage above the plan's allowance | 40000 micros a GB month | `filesystemMicros`, on the account only |
 
 **One machine reconciles against what it used.** Its `cpuMicros` is `cpuHours` times
-`rateCpuHourMicros`, and its `memoryMicros` is `memoryGbHours` times `rateMemoryGbHourMicros`. A new
+`rateCpuHourMicros`, and its `memoryMicros` is `memoryGbHours` times `rateMemoryGbHourMicros`.
+
+A new
 machine stopped, paused or deleted before its first usage sample, which comes every few minutes, is
 charged at least one minute of CPU at its full size, about 833 micros for each vCPU, and one minute of
 the memory it held, so that is most of the bill of a run of a few seconds. Reading its usage before
@@ -159,8 +174,12 @@ uptime hours times `rateBaseHourMicros`, and the script checks that instead.
 The hourly base charge of 40000 micros is gone: `GET /v1/pricing` answered `baseHourMicros` 0 and
 `minimumHourMicros` 20000 on this day. The old check, uptime times `rateBaseHourMicros`, no longer
 says anything, so `machine-bill.sh` now checks the CPU and memory terms and `report.sh` prints the
-minimum. Both were run against sample responses, not an account, and that a machine's own bill leaves
-the minimum out was read from the service's source. The entries below, and the figures in the traps, were
+minimum.
+
+Both were run against sample responses, not an account, and that a machine's own bill leaves
+the minimum out was read from the service's source.
+
+The entries below, and the figures in the traps, were
 measured under the old rate.
 
 ### 2026-11-09, smolfleet API 0.1.0
@@ -175,7 +194,9 @@ changed:
   base.
 - What a key can read depends on its scopes, as the table says. The key used on this run holds
   `usage:read`, so `GET /v1/usage` answered `200` and the preflight printed `tenant_usage_route=200`
-  under its note that a `machine:` key gets 403. The body gives the window as `from`
+  under its note that a `machine:` key gets 403.
+
+  The body gives the window as `from`
   and `to`, then totals for it: uptime seconds, CPU hours, memory and disk GB hours, egress GB and a
   machine count.
   `GET /v1/billing/meters` still answered `403` with `missing scope: admin`.
@@ -196,10 +217,14 @@ deleted machines gave `base_rate_arithmetic=ok`, each equal to the figure its de
 
 `GET /v1/usage` was read with windows reaching 30, 31 and 90 days back: each answered `200` with
 the same keys, `from` and `to` echoed as given, and `consumedFrom` at 2026-12-01. The machine
-count over those windows was 411, 463 and 595, against 141 for the period. A key holding only
+count over those windows was 411, 463 and 595, against 141 for the period.
+
+A key holding only
 the five `machine:` scopes also read `/v1/usage` and `/v1/account` with `200`, and got `403`
 from `/v1/volumes` (`missing scope: volume:read`) and `/v1/billing/meters`
-(`missing scope: admin`); the sub-organization case was not run. `machine-bill.sh` on a machine
+(`missing scope: admin`); the sub-organization case was not run.
+
+`machine-bill.sh` on a machine
 deleted on 2026-11-09 read 0 micros where its delete had reported 1619; it now prints a `note=`
 line when a machine reads 0.
 
@@ -378,7 +403,7 @@ and check `smol cloud ls` as well, since the two are different code paths.
 The settled figure comes from `DELETE /v1/machines/{id}?includeUsage=true`. An earlier read of
 the same machine reports less. One recorded case: 1440 mid-life against 1692 settled.
 
-There is a smaller effect in the other direction worth knowing. Reading a machine's usage **after**
+There is a smaller effect in the other direction. Reading a machine's usage **after**
 the delete can be a micro or two above what the delete itself reported:
 
 | Machine | At delete | Read back later |
@@ -404,13 +429,15 @@ within the month it was made.
 No window is refused: 30, 31 and 90 days back, and a `from` in 2025, all answered `200`.
 `totalUptimeSeconds` and `machineCount` follow the window. `cpuHours`, `memoryGbHours`,
 `diskGbHours` and `egressGb` do not: `consumedFrom` and `consumedTo` stayed at the start of the
-current period and now for every window asked. Nor is the window checked. `from=not-a-date`, and
+current period and now for every window asked.
+
+Nor is the window checked. `from=not-a-date`, and
 a `from` later than its `to`, answered `200` with a machine count of 1 rather than a `400`, so a
 typo reads as an idle month.
 
 ### Tenant usage needs `usage:read` in a sub-organization
 
-```
+```text
 GET /v1/usage           -> missing scope: usage:read            http=403
 GET /v1/billing/meters  -> missing scope: admin                 http=403
 ```

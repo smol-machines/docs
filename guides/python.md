@@ -77,7 +77,7 @@ smolvm machine run --net --image python:3.12-alpine \
   sh -c "cd /app && python3 main.py"
 ```
 
-Use a writable mount only when the workload must change host files. A mounted directory is intentionally available to guest code and is outside the machine's disposable filesystem.
+The mount is read-only. Drop `:ro` only when the workload must change host files, since guest code can then write to that directory.
 
 ## Prebuild dependencies
 
@@ -88,4 +88,4 @@ smolvm pack create --image python:3.12-alpine -o python312
 ./python312 run -- python3 --version
 ```
 
-For project dependencies, create a machine from a Smolfile whose `init` installs them, start and stop it once, then run `smolvm pack create --from-vm <machine> -o <name>`; a pack made straight from the Smolfile does not run its `init` commands.
+To pack a project's dependencies too, see [Prebuild repeated environments](/docs/guides/agent-sandboxes-ci#prebuild-repeated-environments).

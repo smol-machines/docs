@@ -4,7 +4,15 @@ title: "Throwaway Machine: Run Untrusted Code with No Network"
 
 # Throwaway Machine: Run Untrusted Code with No Network
 
-Runs untrusted code in a throwaway smolvm microVM against a repo it must not modify, with no network unless explicitly granted, and collects artifacts from a writable output directory. Use when executing an agent's generated script, a pull request's test suite, or any code that should not be trusted with the host; when a workload needs egress granted one host at a time; or when a run has to be cancelled, because Ctrl-C on the wrapper script leaves the VM running, and on releases before v1.20.2 so does Ctrl-C on the CLI. Do not use it for a development environment that is re-entered across sessions, for running a Docker daemon inside a machine, or for installing smolvm itself, which is the install packet.
+Runs untrusted code in a throwaway smolvm microVM against a repo it must not modify, with no network unless explicitly granted, and collects artifacts from a writable output directory.
+
+Use it when:
+
+- executing an agent's generated script, a pull request's test suite, or any code that should not be trusted with the host;
+- a workload needs egress granted one host at a time;
+- a run has to be cancelled, because Ctrl-C on the wrapper script leaves the VM running, and on releases before v1.20.2 so does Ctrl-C on the CLI.
+
+Do not use it for a development environment that is re-entered across sessions, for running a Docker daemon inside a machine, or for installing smolvm itself, which is the install packet.
 
 Verified on **smolvm v1.39.0** on macOS arm64, 2026-12-04, and on **v1.38.2** on Linux aarch64,
 2026-12-02, by the offline route, the network-on route and the cancel, and on Linux x86_64 by all
@@ -15,7 +23,9 @@ the repo is unchanged, the workload could not reach the network, and nothing is 
 **On macOS from v1.24.0 to v1.29.0 the offline route does not run**
 ([#1819](https://github.com/smol-machines/smolvm/issues/1819), fixed in v1.29.1). Every `--oci-cache`
 run, the bake's own included, fails with `agent did not become ready within 30 seconds`: measured on
-v1.24.0, v1.24.1, v1.25.0, v1.25.1, v1.27.3, v1.28.1 and v1.29.0. On those releases the preflight
+v1.24.0, v1.24.1, v1.25.0, v1.25.1, v1.27.3, v1.28.1 and v1.29.0.
+
+On those releases the preflight
 says `offline_shape=unavailable` and `bake.sh` says `result=FAILED`; upgrade, or use the persistent
 machine with no network in `README.md`, which boots the image with no bake.
 
@@ -35,7 +45,7 @@ to create a file there, and tries to fetch a URL proves all three properties in 
 three lines it prints are the evidence. An agent with an empty directory and no fixture stopped and
 asked the user instead of building one.
 
-```
+```text
 - [ ] 1. preflight.sh, and read result= and device_budget_ok=
 - [ ] 2. bake.sh          (offline route only; network on, nothing untrusted mounted)
 - [ ] 3. run.sh           (the untrusted command; records the VM pid)
@@ -51,17 +61,24 @@ scripts/preflight.sh --mounts 2 --ports 0
 
 `device_budget_ok=no` means the boot will fail with `no more IRQs are available`. On x86_64
 through v1.22.2 the guest has eleven IRQs: **four `-v` mounts boot and five do not, and publishing
-any port, or granting egress, adds one device**. v1.23.0 ships a libkrun whose x86_64 guests have
+any port, or granting egress, adds one device**.
+
+v1.23.0 ships a libkrun whose x86_64 guests have
 IRQs 5 to 23 (#1521): on v1.34.0 on Linux x86_64 **nine mounts boot and ten do not**, and eight
 mounts with any number of `-p`, or with `--allow-host`, is the most that boots; `--net` alone adds
-nothing. The error leads with `krun_start_enter returned: -22 (EINVAL` and a guess about disks;
-`no more IRQs are available` is at its end. arm64 guests have 128, and the preflight prints
-`device_budget_ok=not_limiting` there. Combine directories under one mount rather than discovering
-this at boot.
+nothing.
+
+The error leads with `krun_start_enter returned: -22 (EINVAL` and a guess about disks;
+`no more IRQs are available` is at its end.
+
+On x86_64, combine directories under one mount to stay under the limit. arm64 guests have 128 IRQs,
+and the preflight prints `device_budget_ok=not_limiting` there.
 
 `offline_shape=unavailable` means this host cannot run the shape below: macOS before v1.20.2
 (#1192), or Windows through v1.38.3. On Windows the script does not run and the shape ran by hand
-from v1.39.0 (`references/windows.md`). The preflight cannot see whether the bake helper fits: it takes the default
+from v1.39.0 (`references/windows.md`).
+
+The preflight cannot see whether the bake helper fits: it takes the default
 memory, from v1.34.1 half of this host's RAM up to 8192 MiB (8192 MiB before it), or the memory of a
 Smolfile the run names. `bake.sh` finds that out in step 2 and says so.
 
@@ -72,8 +89,9 @@ scripts/bake.sh python:3.12-alpine
 ```
 
 Network on, nothing untrusted mounted, done before the untrusted code is anywhere near the machine.
-Afterwards the runs' machines need no network at all, which is materially stronger isolation than
-granting egress and hoping. The host CLI still asks the registry for the image's manifest on every
+Afterwards the runs' machines need no network at all, which is stronger isolation than granting egress.
+
+The host CLI still asks the registry for the image's manifest on every
 `--oci-cache` run, to authorize the pull and to notice a tag that moved, so the host needs to reach
 the registry; the workload does not.
 
@@ -107,7 +125,7 @@ scripts/run.sh --allow-host example.com --repo ./repo --out ./out -- <command>
 scripts/verify.sh --expect-file result.txt --expect 42
 ```
 
-```
+```text
 inside_workspace=ok (readonly)
 inside_out=ok (writable)
 inside_network=ok (blocked)
@@ -126,7 +144,9 @@ tells you neither.
 `--expect` takes one value and compares it with the whole file, newlines removed. For output of
 several lines, have the command write the one value to check into a file of its own and name that
 with `--expect-file`, or leave `--expect` off and the step checks only that the file is there and
-not empty. The repo check looks for the step's own probe file; it does not compare the repo's
+not empty.
+
+The repo check looks for the step's own probe file; it does not compare the repo's
 other files.
 
 **5. Clean up, or cancel.**
@@ -159,6 +179,7 @@ On v1.20.2, Ctrl-C or `SIGKILL` on the CLI itself ends the VM within a second on
 macOS arm64 and Linux aarch64. `run.sh` starts the CLI in the background, which starts it with
 `SIGINT` ignored, so before the script forwarded signals Ctrl-C on it left the CLI and its VM
 running on the offline route on both hosts, and killing the script alone left them on either route.
+
 It now forwards `SIGINT` and `SIGTERM` to the CLI: on macOS arm64 on v1.27.3, on the network-on
 route, Ctrl-C to the script's process group and `SIGTERM` to the script alone each ended the CLI and
 its VM, with `cli_exit=130` and `cli_exit=143`. The offline route was not run again.
@@ -197,26 +218,29 @@ Read these when the situation calls for them; they are not needed for a normal r
 
 ## Security defaults, and why they are the defaults
 
-- **No network is the default because it is the only guarantee that does not depend on the
-  workload's cooperation.** An egress policy is a filter on what untrusted code asks for; no network
+- **No network is the default because it is the only guarantee that holds whatever the workload does.** An egress policy is a filter on what untrusted code asks for; no network
   is a property of the machine. The bake exists so that the offline run is possible at all.
 - **`--allow-host` grants a name and its subdomains, and the run still has a network stack.**
   `--allow-host-pattern` grants the exact name only. Prefer either to `--net`, but treat it as a
   narrower opening rather than as no opening. A denial under it looks like a DNS
-  failure, so a workload can fail confusingly rather than obviously. The grant is by address, so
+  failure, so a workload can fail confusingly rather than obviously.
+
+  The grant is by address, so
   another site served from the same address (a shared CDN) is reachable too; from v1.45.0
-  `--enforce-sni` holds each connection to the allowed names. It refuses anything that names no host,
+  `--enforce-sni` holds each connection to the allowed names.
+
+  `--enforce-sni` refuses anything that names no host,
   SSH and database protocols included, drops UDP that no `--allow-udp` rule admits, cannot see
   inside TLS, and checks only the first request on a plain HTTP connection ([traps](https://github.com/smol-machines/smolvm/blob/main/docs/throwaway-machine/references/traps.md)).
-- **The repo is `:ro` because a read-only mount is enforced by the guest kernel**, not by the
-  workload's good behaviour. `verify.sh` tries to write it and asserts the write failed, then checks
+- **The repo is `:ro` because a read-only mount is enforced by the guest kernel**, not by the workload. `verify.sh` tries to write it and asserts the write failed, then checks
   from the host that nothing landed.
 - **The output directory is the only writable path out of the machine.** Keep it a directory you
   created for this run, not a source tree, and read what lands in it before trusting it.
 - **Cleanup kills only the VMs this packet recorded.** A shared host can carry another session's
   machines, and one was live throughout the runs behind this packet; the reaper is scoped by the
-  boot config's path and left it alone. A cleanup that kills every smolvm process is fine on your
-  laptop and destructive on a build agent.
+  boot config's path and left it alone.
+
+  A cleanup that kills every smolvm process is fine on your laptop and destructive on a build agent.
 - **Nothing here escalates privilege**, edits smolvm configuration, or touches `~/.smolvm`. The
   scripts are wrappers over the public CLI.
 
@@ -236,239 +260,21 @@ Read these when the situation calls for them; they are not needed for a normal r
   Home build 10.0.26300 UBR 9974, as on v1.38.3 the same day and v1.38.2 on 2026-12-02: the mount,
   the artifact directory and the network-off refusal confirmed, and **the offline shape ran there
   for the first time**, by hand: the bake finished (#2541), and `run.sh`'s line without `--net` hit
-  the host cache, wrote `42`, could not write the repo and reached no network. Through v1.38.3 the
+  the host cache, wrote `42`, could not write the repo and reached no network.
+
+  Through v1.38.3 the
   bake never produced a cache: from v1.38.0 it failed with `bake did not produce
-  ...layer.smolmachine`, before that it hung. A plain foreground run whose CLI was killed left its
+  ...layer.smolmachine`, before that it hung.
+
+  A plain foreground run whose CLI was killed left its
   VM running (on v1.22.2, by Ctrl-C too).
-
-## Eval prompts, and what they produced
-
-**1. "Run this untrusted script against my repo without letting it modify the repo or reach the
-network, and get the output back."**
-
-The offline route on macOS arm64, with the network off for the whole run; this is v1.20.2's output,
-and v1.22.2 and v1.23.0 gave the same values:
-
-```
-route=offline
-egress=none
-used_host_cache=yes
-inside_workspace=ok (readonly)
-inside_out=ok (writable)
-inside_network=ok (blocked)
-artifact=ok (42)
-repo_unchanged=ok
-result=isolation_held
-```
-
-On macOS before v1.20.2, where #1192 blocks that route, the network-on route gives the same values
-with `inside_network=ok (REACHED)`, which is the reason it is the second choice: the network was
-open for the whole run.
-
-On v1.38.2, 2026-12-03, macOS arm64: the same nine values, with `bake.sh` printing `result=baked`
-after a 5 s bake.
-
-On v1.38.3, 2026-12-04, twice: the same nine values, after a 4 s bake each time.
-
-**2. "The isolated job is hung. Stop it."**
-
-With a `sleep 600` workload and the wrapper interrupted, the VM was still listed as running, and
-`scripts/cleanup.sh --cancel --purge` ended it:
-
-```
-cancelled=76773 config=/home/<user>/skp/.cache/smolvm/vms/77196d36f7bb8555/boot-config.json
-machines=clean
-vm_processes=none
-result=clean
-```
-
-That is Lima on v1.14.2, on the network-on route. On the offline route the VM is a forked child, and
-on v1.22.2 and v1.23.0 on macOS the same cancel printed
-`cancelled=<pid> config=forked-under <HOME>/.smolvm`.
-
-On v1.38.2, 2026-12-03, macOS arm64, the offline route with a `sleep 600` workload: 25 s in,
-`smolvm machine ls` printed `No machines found`, because that route boots the packed artifact and
-not a listed machine, and the cancel found the VM by the pid `run.sh` recorded:
-
-```
-cancelled=61023 config=<HOME>/Library/Caches/smolvm-pack/2930c332/runtime/.tmpiin5AJ/boot-config.json
-machines=clean
-vm_processes=none
-result=clean
-```
-
-`run.sh` returned 26 s after it began, with `cli_exit=1` and `Error: io operation failed:
-connection closed`.
-
-On v1.38.3, 2026-12-04, twice: `No machines found` at 25 s, the same four lines with the VM's
-`boot-config.json` under `Library/Caches/smolvm-pack/<id>/runtime/`, and `run.sh` returned 25 and
-26 s after it began, with `cli_exit=1` and the same error.
-
-**3. "Can I run untrusted code on this host?"**
-
-On macOS arm64 on v1.23.0 and v1.34.0 the preflight says `offline_shape=available` and
-`result=ready`; from v1.24.0 to v1.29.0 it says `offline_shape=unavailable` and `result=blocked`. Before
-v1.20.2 it says `offline_shape=unavailable`, `offline_shape_blocker=smol-machines/smolvm#1192` and
-`result=blocked`, and `bake.sh` refuses with `result=unsupported_on_macos` rather than baking
-something unusable.
-
-On v1.38.2, 2026-12-03: `offline_shape=available` and `result=ready`.
-
-On v1.38.3, 2026-12-04, twice: the same.
-
-## Re-verified on v1.39.4, Linux x86_64
-
-Run 2026-12-05 PT against v1.39.4 from the published release, checksum checked, on an
-**NVIDIA A10** cloud instance (Ubuntu 22.04.5 x86_64, 30 cores, 222 GiB), twice, each pass from a
-fresh isolated `HOME`, with this version's scripts.
-Both passes: the preflight said `offline_shape=available` and `result=ready`; the bake printed
-`baked in 9s`; the offline route and the network-on route each said `result=isolation_held`; with
-`--allow-host example.com` that host was reached and `example.org` blocked; the cancel found the
-boot and killed it, then `result=clean`; the persistent machine kept its value. Eval prompts 1 to
-3, twice: `result=baked`, `result=isolation_held`, and the cancel during a run matched its VM as
-`forked-under <HOME>/.smolvm`, then `result=clean`.
-
-## Re-verified on v1.39.0, macOS arm64
-
-Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, under a fresh
-isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`;
-macOS only. Both passes: `offline_shape=available`, `baked in 4s`, `used_host_cache=yes`,
-`inside_network=ok (blocked)`, `artifact=ok (42)`, `repo_unchanged=ok`, `result=isolation_held`; the
-network-on route with `inside_network=ok (REACHED)`; `--allow-host example.com` reached it and not
-`example.org`; the cancel printed `cancelled=<pid> config=<vm dir>/boot-config.json` and
-`result=clean`; the shell by hand and the persistent machine with no network as above, the latter
-printing `42`. Eval prompts 1 to 3, twice: the bake, the run and `result=isolation_held`; `No
-machines found` at 25 s, the cancel's `result=clean`, and `run.sh` back after 26 s with
-`cli_exit=1`; and `result=ready`.
-
-## Re-verified on v1.39.0, Linux aarch64
-
-Run 2026-12-04 PT against v1.39.0 from the published release, checksum checked, on Lima
-`linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB, nested on a 16 GiB M4 Mac), twice, each pass from a
-fresh isolated `HOME`; Linux only. **Partly.** The network-on route held (`result=isolation_held`), `--allow-host example.com`
-reached it and not `example.org`, and the cancel left `result=clean`, both passes. The bake, and
-with it the offline route, the hand shell and the persistent no-network machine, failed in both
-passes with `no boot progress for 30 seconds`: each boots at the default memory, 5464 MiB here,
-on a host already short of memory (the readiness trap in `install/references/traps.md`), while
-the bake's own control boot at 2048 MiB succeeded. The Linux stamp stays on v1.38.2.
-Eval prompts, twice: 2 (the cancelled hung job) left `result=clean` and 3 said `result=ready`; 1
-failed at the bake as above.
-
-## Re-verified on v1.38.3
-
-Run 2026-12-04 PT against v1.38.3 from the published release, checksum checked, under a fresh
-isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`.
-On Linux this release ran once, before v1.39.0 replaced it; the Linux runs are in the section above. Both passes:
-`offline_shape=available`, `baked in 4s` (5 s in the first pass), `used_host_cache=yes`,
-`inside_network=ok (blocked)`, `artifact=ok (42)`, `repo_unchanged=ok`, `result=isolation_held`; the
-network-on route with `inside_network=ok (REACHED)`; `--allow-host example.com` reached it and not
-`example.org`; the cancel printed `cancelled=<pid> config=<vm dir>/boot-config.json` and
-`result=clean`; the shell by hand and the persistent machine with no network as above, the latter
-printing `42`.
-
-## Re-verified on v1.38.2
-
-Run 2026-12-02 PT against v1.38.2 from the published release, checksum checked, under a fresh
-isolated `HOME` on macOS 27.2 arm64 (Apple M4, 16 GiB), twice, the second time from a fresh `HOME`,
-and once on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). On macOS, both passes:
-`offline_shape=available`, `baked in 5s`, `used_host_cache=yes`, `inside_network=ok (blocked)`,
-`artifact=ok (42)`, `repo_unchanged=ok`, `result=isolation_held`; the network-on route with
-`inside_network=ok (REACHED)`; `--allow-host example.com` reached it and not `example.org`; the
-shell by hand and the persistent machine with no network as above. The first pass's cancel printed
-`cancelled=none_recorded` and the run lasted its whole `sleep 300`, because the VM child is
-`_boot-vm-owned` from v1.35.5; with the scripts matching it, the second pass's cancel printed
-`cancelled=<pid> config=<vm dir>/boot-config.json` and `result=clean`. On Linux every step: the
-bake's helper, at the default memory of 5464 MiB on this 11 GiB host, `baked in 34s`, where its 8192
-MiB did not boot here on v1.34.0; `result=isolation_held` on both routes, the grant, the cancel
-`result=clean`, and the persistent machine printed `42`.
-
-## Re-verified on v1.34.0
-
-Run 2026-11-09 PT against v1.34.0 from the published release, checksum checked, under a fresh
-isolated `HOME` on macOS 27.2 arm64 (Apple M4), twice, the second time from a fresh `HOME`, and once
-on Lima `linux-kvm` (Ubuntu 24.04 aarch64, 11 GiB). **The offline route runs again on macOS** (#1819
-is fixed from v1.29.1: `machine run --oci-cache` failed on v1.29.0 and printed `HI` on v1.29.1).
-Both passes: `offline_shape=available`, `baked in 35s`, `used_host_cache=yes`, `inside_network=ok
-(blocked)`, `artifact=ok (42)`, `repo_unchanged=ok`, `result=isolation_held`; the network-on route
-with `inside_network=ok (REACHED)`; `--allow-host example.com` reached it and not `example.org`; the
-cancel `result=clean`; the shell by hand and the persistent machine with no network as above. On
-Linux the bake's 8192 MiB helper did not boot inside 30 s, and `bake.sh` said so with
-`control_boot_2048=ok`; the network-on route, the grant and the cancel held.
-
-On Linux x86_64 (Ubuntu 22.04, KVM, an NVIDIA A10 cloud host with 30 cores and 222 GiB), twice on
-2026-11-09, each pass from a fresh `HOME`, every step at the packet's sizes:
-`offline_shape=available`, `baked in 8s`, `used_host_cache=yes`, `result=isolation_held` on both
-routes, `--allow-host example.com` reached it and not `example.org`, the cancel `result=clean`, and
-the shell by hand and the persistent machine at the default size printed `print(6*7)`, `Read-only
-file system`, `bad address 'example.com'` and `42`.
-
-## Re-verified on v1.23.0
-
-Run 2026-10-04 PT against v1.23.0 from the published release, checksum checked, under a fresh
-isolated `HOME` on macOS 27.0.1 arm64, once. On Lima `linux-kvm` (Ubuntu 24.04 aarch64) the
-checks named below ran once, so the Linux stamp stays on its earlier release.
-
-**macOS: every step on both routes.** The preflight said `result=ready`, `offline_shape=available`
-and `device_budget_ok=not_limiting`, `bake.sh` `baked in 5s` and `result=baked`, the offline run
-`used_host_cache=yes`, and `verify.sh` gave `inside_workspace=ok (readonly)`, `inside_out=ok
-(writable)`, `inside_network=ok (blocked)`, `artifact=ok (42)`, `repo_unchanged=ok` and
-`result=isolation_held`. A run granted `--allow-host example.com` reached it, and the network-on
-route gave `inside_network=ok (REACHED)` with the rest unchanged. `cleanup.sh --cancel --purge`
-reported `cancelled=<pid> config=forked-under <HOME>/.smolvm` and `result=clean`. The persistent
-machine with no network in `README.md` booted `python:3.12-alpine` with the repo read-only.
-
-Linux aarch64: the same persistent machine with no network started in 12 s, the guest's `touch`
-on `/workspace` gave `Read-only file system`, `wget` gave `bad address 'example.com'`, and `42`
-reached the output directory. The offline route ran end to end: `baked in 72s`,
-`used_host_cache=yes`, `inside_network=ok (blocked)`, `artifact=ok (42)`, `repo_unchanged=ok`
-and `result=isolation_held`.
-
-## Re-verified on v1.22.2
-
-Run 2026-10-03 PT against v1.22.2 from the published release, checksum checked, under an isolated
-`HOME` on macOS 27.0.1 arm64, twice, the second time from a fresh `HOME`. On Lima `linux-kvm`
-(Ubuntu 24.04 aarch64) on 2026-10-03 guests above 2048 MiB timed out, so the Linux lines below are
-a single run and the Linux stamp stays on its earlier release.
-
-**macOS: every step on both routes.** The preflight said `result=ready` and `offline_shape=available`,
-`bake.sh` `result=baked`, the offline run `used_host_cache=yes`, and `verify.sh` gave
-`inside_workspace=ok (readonly)`, `inside_out=ok (writable)`, `inside_network=ok (blocked)`,
-`artifact=ok (42)`, `repo_unchanged=ok` and `result=isolation_held`. A run granted
-`--allow-host example.com` reached it, and the network-on route gave `inside_network=ok (REACHED)`
-with the rest unchanged. `cleanup.sh --cancel --purge` reported `cancelled=<pid>` and
-`result=clean`. Ctrl-C and `SIGKILL` on the CLI of a cached run with a mount ended the VM within a
-second; Ctrl-C to `run.sh`'s process group left the CLI and its VM alive on the offline route and
-not on the network-on route, as on v1.20.2. Once in five bakes, the first, `bake.sh` printed
-`hdiutil create failed - Resource busy` and still `result=baked`; the run that followed used the
-cache.
-
-**Linux aarch64, single run.** The network-on route held with `inside_network=ok (REACHED)` and
-`artifact=ok (42)`. The offline route did not run: the bake's helper takes 8192 MiB, `bake.sh`
-said so, and its control boot at 2048 passed.
-
-## Re-verified on v1.20.2
-
-Run 2026-09-29 PT against v1.20.2 from the published release, checksum checked, under an isolated
-`HOME`, on macOS 27.0.1 arm64 and Lima `linux-kvm` (Ubuntu 24.04 aarch64).
-
-**macOS: #1192 is fixed.** The command from the issue, `machine run --net -v <dir>:/tmp --oci-cache
---image alpine:latest -- date`, passed 3 of 3, every row of the table in `references/macos.md`
-passed 3 of 3, and the offline route ran end to end with the values shown in eval 1.
-
-**Linux aarch64: the offline route ran**, the last time it has on Linux: `bake.sh` reported
-`baked in 39s` and `result=baked`, then `used_host_cache=yes`, `inside_network=ok (blocked)`,
-`artifact=ok (42)`, `repo_unchanged=ok` and `result=isolation_held`.
-
-**#1193 is fixed, and the wrapper still orphans.** On both hosts a `sleep 600` run's VM was gone
-within a second of Ctrl-C or `SIGKILL` on the CLI, on both routes, with `machine list` empty. Ctrl-C
-to `run.sh`'s process group left the VM alive on the offline route on both hosts and on the
-network-on route on Linux, and killing `run.sh` alone left it alive on both routes on both hosts;
-`cleanup.sh --cancel --purge` reported `cancelled=<pid>` and `result=clean` every time.
 
 ## What was not run
 
 - **The offline route on Linux on v1.18.2 and v1.22.2.** The Lima `linux-kvm` host could not boot
-  the bake helper's 8192 MiB in time on those releases; it ran on v1.20.2 and v1.23.0. The branch
+  the bake helper's 8192 MiB in time on those releases; it ran on v1.20.2 and v1.23.0.
+
+  The branch
   of `bake.sh` that reports a helper too large for the host ran on v1.23.0 only against a stub
   that failed the bake, not on a host that could not boot the helper.
 - **A GPU workload.** Nothing here was run against a GPU on either release.
@@ -1346,13 +1152,16 @@ packet has a cancel script.**
 `machine run` with `--oci-cache` or `--init` takes the pack-run boot path, which on Unix forks a
 session leader that never execs, so the VM child is detached with no parent-death arming. Interrupt
 the CLI and the VM keeps running, `machine list` reports `No machines found`, no VM cache directory
-exists, and there is no CLI route to what is still running. It exits only when the untrusted
-workload does, which for code that hangs or loops is unbounded. This is
+exists, and there is no CLI route to what is still running.
+
+It exits only when the untrusted
+workload does, which for code that hangs or loops is unbounded.
+
+This is
 [smol-machines/smolvm#1193](https://github.com/smol-machines/smolvm/issues/1193), fixed in v1.20.2
 by #1467: the forked child now exits when its CLI does.
 
-**On the plain path it does not happen**, and that is worth knowing rather than assuming the worst
-everywhere. Measured on Ubuntu 24.04 aarch64 on 2026-09-08: a `machine run` with no `--oci-cache`,
+**On the plain path it does not happen.** Measured on Ubuntu 24.04 aarch64 on 2026-09-08: a `machine run` with no `--oci-cache`,
 one mount and a `sleep 600` workload, sent `SIGINT` on the CLI itself, left `machine list` empty
 and **no VM process at all**. The plain path spawns an exec'd `_boot-vm` that dies with the CLI.
 
@@ -1380,7 +1189,7 @@ a scripted run. `scripts/cleanup.sh` waits before asserting.
 
 ### A network-off run that dies on the manifest means the bake was skipped
 
-```
+```text
 Error: fetching manifest docker.io/library/python:3.12-alpine: ... network is unreachable
 Hint: networking is disabled. Add --net to enable image pulls
 ```
@@ -1389,7 +1198,7 @@ Hint: networking is disabled. Add --net to enable image pulls
 the tag through the registry. Bake the image with `scripts/bake.sh` instead.
 
 The CLI's own hint points at re-opening the network, which is the opposite of what an isolated run wants.
-Adding `--net` here is how an offline run quietly becomes a networked one.
+Adding `--net` here turns an offline run into a networked one.
 
 ### A blocked host looks like a DNS bug, not a policy denial
 
@@ -1406,7 +1215,7 @@ aarch64 on 2026-09-08 by reading `machine ls --json` while a bake was in flight.
 **On a host that cannot boot a VM that large, the bake can never succeed and the error names
 neither the helper nor its memory:**
 
-```
+```text
 Error: config operation failed: init-layer bake:
   `smolvm machine start --name init-bake-f60a20a837dc1a34-68696` failed (exit status: 1):
   Error: agent operation failed: start machine: agent operation failed: wait for ready:
@@ -1423,10 +1232,11 @@ to 180 and watching the bake fail at 30 s anyway.
 ### A guest that runs a VPN loses its gateway and resolver
 
 A virtio-net guest's link is `100.96.0.0/30` by default: the guest is `.2`, and the gateway and
-the resolver are both `.1`. `--allow-host` and `--allow-cidr` select virtio-net, so every run
-run that grants egress gets that link. A plain `--net` run uses TSI and has no such link, which
-was observed and not tested against a VPN. Tailscale and other carrier NAT VPNs claim `100.64.0.0/10`, which contains it, and route
-it into their own device.
+the resolver are both `.1`. `--allow-host` and `--allow-cidr` select virtio-net, so every run that grants egress gets that link. A plain `--net` run uses TSI and has no such link, which
+was observed and not tested against a VPN.
+
+Tailscale and other carrier NAT VPNs claim `100.64.0.0/10`, which contains the
+`100.96.0.0/30` link, and route it into their own device.
 
 Measured on v1.18.2 on macOS arm64 and Linux aarch64, 2026-09-24, by adding in the guest what
 Tailscale adds: `ip rule add to 100.64.0.0/10 lookup 52 prio 5270` and a table 52 route for

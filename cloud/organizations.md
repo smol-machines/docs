@@ -38,7 +38,11 @@ Only the person it belongs to can turn a converted account back, with `DELETE /v
 
 An organization keeps at least one owner: removing or demoting the last one is refused with `409` until someone else is promoted. Only an owner can make someone an owner.
 
-Owners and admins create the organization's API keys. Each key is for one member, named with `personId` when it is created, and holds no more than that member's role allows. A key carries only machine and volume scopes, `usage:read`, `group:write` and `project:write`, so reading the member list, inviting, changing roles, managing keys and billing are done signed in, never with a key. Removing a person revokes their keys on the organization and its sub-organizations; the machines they started keep running.
+Owners and admins create the organization's API keys. Each key is for one member, named with `personId` when it is created, and holds no more than that member's role allows.
+
+A key carries only machine and volume scopes, `usage:read`, `group:write` and `project:write`, so reading the member list, inviting, changing roles, billing and managing the organization's keys are done signed in. A key can only create [limited keys of its own](/docs/cloud/projects#create-a-limited-key-with-an-api-key).
+
+Removing a person revokes their keys on the organization and its sub-organizations. The machines they started keep running.
 
 ## Invite people
 
@@ -103,9 +107,25 @@ The parent's owners and admins act in a sub-organization as its provider. Its ow
 
 So making a machine public, and a create that binds a stored credential or mounts a volume, take an `admin` or `member` of the sub-organization, signed in or with a key created for them.
 
-The provider does not reach inside the machines. Exec, files, connecting to a port, machine and group logs, jobs and sessions, export, checkpoint capture and restore, rollback, a create that binds a stored credential, mounts a volume, has a cache disk or is public, a branch of a machine that is public, mounts a volume, has a cache disk or was restored from a checkpoint, publishing a cache disk, listing or pulling a machine's images, an agent created with a credential, reading, rewinding or branching an agent, leases, making a machine public, port links, share links, images from the sub-organization's own registry namespace, registry pull credentials and custom domains are refused to it with `403`.
+The provider does not reach inside the machines. These are refused to it with `403`:
 
-A provider can still give the machines a key they use and never read. It stores the credential in the sub-organization with `PUT /v1/credentials/{name}`, signed in with the `Smol-Tenant` header set to the sub-organization's id or with a provider key created there, creates the machine without credentials, and binds the credential with `PUT /v1/machines/{id}/credentials` before the machine's first start, as [Credentials the machine never holds](/docs/cloud/lifecycle-storage-networking#credentials-the-machine-never-holds) describes. The value is never returned, to the provider or to anyone else, and the machine sees at most a placeholder, so the sub-organization's people can use the key at the credential's hosts but cannot read it. A new value stored under the same name reaches the running machines bound to it as that section describes. Each of these writes is recorded in the sub-organization's activity log, `GET /v1/audit`.
+- **Working in a machine:** exec, files, connecting to a port, machine and group logs, jobs and sessions, leases, and listing or pulling a machine's images.
+- **Copying one:** export, checkpoint capture and restore, and rollback.
+- **Creating one** that binds a stored credential, mounts a volume, has a cache disk or is public.
+- **Branching one** that is public, mounts a volume, has a cache disk or was restored from a checkpoint.
+- **Agents:** creating one with a credential, and reading, rewinding or branching one.
+- **Sharing:** making a machine public, port links, share links, custom domains and publishing a cache disk.
+- **Images** from the sub-organization's own registry namespace, and registry pull credentials.
+
+A provider can still give the machines a key they use and never read:
+
+1. Store the credential in the sub-organization with `PUT /v1/credentials/{name}`, signed in with the `Smol-Tenant` header set to the sub-organization's id or with a provider key created there.
+2. Create the machine without credentials.
+3. Bind the credential with `PUT /v1/machines/{id}/credentials` before the machine's first start, as [Credentials the machine never holds](/docs/cloud/lifecycle-storage-networking#credentials-the-machine-never-holds) describes.
+
+The value is never returned, to the provider or to anyone else, and the machine sees at most a placeholder. The sub-organization's people can use the key at the credential's hosts but cannot read it.
+
+A new value stored under the same name reaches the running machines bound to it as that section describes. Each of these writes is recorded in the sub-organization's activity log, `GET /v1/audit`.
 
 A provider who is also invited onto the sub-organization's roster holds both roles, signed in and in the keys created for them there, and so reaches inside its machines like anyone with that row. The row shows on the sub-organization's roster.
 
@@ -119,7 +139,9 @@ A provider or the sub-organization's `admin` creates its keys, signed in, from [
 | A person on its roster | That person's key, which follows their role | What their role holds, within the scopes a key carries |
 | The sub-organization's own id | Its customer's key, for someone who never signs in | `machine:read`, `machine:exec`, `machine:files` |
 
-The customer's key works inside the machines: exec, files, logs and connecting to a published port, and it can export them and capture and restore their checkpoints. It is refused the create, start, stop and delete requests (a restore creates a machine), changing their network or ports, the account and usage, and the member list. An exec, a file read or write, or a terminal on a stopped machine starts it, and that machine's time is billed to the parent like any other in the sub-organization. What the parent charges its customer for it is the parent's own arrangement.
+The customer's key works inside the machines: exec, files, logs and connecting to a published port, and it can export them and capture and restore their checkpoints. It is refused the create, start, stop and delete requests (a restore creates a machine), changing their network or ports, the account and usage, and the member list.
+
+An exec, a file read or write, or a terminal on a stopped machine starts it, and that machine's time is billed to the parent like any other in the sub-organization. What the parent charges its customer for it is the parent's own arrangement.
 
 The sub-organization's own people neither list nor revoke a provider's keys there.
 

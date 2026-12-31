@@ -14,7 +14,7 @@ How far that goes depends on the host. On an Apple M4 with v1.33.0, the guest's 
 
 Vulkan support depends on the host graphics stack. It is not available on native Windows: the current release accepts `--gpu` there without effect, and the guest gets no `/dev/dri`.
 
-Enable it with `--gpu`, `gpu = true` in a Smolfile, or `gpu: true` / `gpu=True` in the local SDK:
+Enable it with `--gpu`, `gpu = true` in a [Smolfile](/docs/introduction/concepts/smolfile), or `gpu: true` / `gpu=True` in the local SDK:
 
 ```bash
 smolvm machine run --gpu --net --image alpine -- sh -c \
@@ -28,37 +28,26 @@ On macOS, the release bundles virglrenderer and MoltenVK. From v1.37.0 the Linux
 sudo apt install mesa-vulkan-drivers libegl1 libgbm1
 ```
 
-The guest needs a Vulkan loader and the Venus virtio ICD, and on a glibc image it needs nothing
-set to find them. Mesa's ICD manifest is where the loader already looks, and smolvm bind-mounts
-its own Venus driver and pins the loader to it. **Do not set `VK_ICD_FILENAMES`**: it overrides
-that pin, and because the manifest name is architecture specific
-(`virtio_icd.x86_64.json` against `virtio_icd.aarch64.json`) a hardcoded path breaks on the other
-architecture.
+The guest needs a Vulkan loader and the Venus virtio ICD, and on a glibc image it needs nothing set to find them. Mesa's ICD manifest is where the loader already looks, and smolvm bind-mounts its own Venus driver and pins the loader to it.
+
+**Do not set `VK_ICD_FILENAMES`.** It overrides that pin, and because the manifest name is architecture specific (`virtio_icd.x86_64.json` against `virtio_icd.aarch64.json`) a hardcoded path breaks on the other architecture.
 
 ### Nix and NixOS hosts
 
-libkrun loads virglrenderer at runtime rather than linking it, so the library
-has to be reachable by the dynamic loader. The Nix package
-(`nix run github:smol-machines/smolvm`) installs the release tarball, which
-from v1.37.0 carries virglrenderer in the package's own library directory. A
-release before v1.37.0 did not carry it. A Nix install sets the package's own
-library path only, and on NixOS there is no system-wide loader cache to fall
-back on, so with such a release `--gpu` cannot find virglrenderer unless you put
-it on the path yourself:
+libkrun loads virglrenderer at runtime rather than linking it, so the library has to be reachable by the dynamic loader.
+
+The Nix package (`nix run github:smol-machines/smolvm`) installs the release tarball, which from v1.37.0 carries virglrenderer in the package's own library directory. A release before v1.37.0 did not carry it. A Nix install sets the package's own library path only, and NixOS has no system-wide loader cache to fall back on, so with such a release `--gpu` cannot find virglrenderer unless you put it on the path yourself:
 
 ```bash
 export LD_LIBRARY_PATH="$(nix build --no-link --print-out-paths nixpkgs#virglrenderer)/lib:$(nix build --no-link --print-out-paths nixpkgs#libepoxy)/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 ```
 
-On NixOS, append `/run/opengl-driver/lib` as well so the host GL and Vulkan
-drivers are visible. On a non-NixOS host, wrap the command with
-[nixGL](https://github.com/nix-community/nixGL) for the same reason, for
-example `nixGL smolvm machine run --gpu ...`; nixGL alone is not enough, since
-its wrappers do not add virglrenderer. Using the nixpkgs virglrenderer rather
-than the distribution's keeps it in one closure with the Mesa that nixGL
-provides, and nixpkgs ships a newer virglrenderer with Venus enabled than
-Debian does. This recipe was reported working on Debian 13 with an AMD GPU
-([smolvm#907](https://github.com/smol-machines/smolvm/issues/907)).
+The host GL and Vulkan drivers must be visible too:
+
+- **On NixOS**, append `/run/opengl-driver/lib` as well.
+- **On a non-NixOS host**, wrap the command with [nixGL](https://github.com/nix-community/nixGL), for example `nixGL smolvm machine run --gpu ...`. nixGL alone is not enough, since its wrappers do not add virglrenderer.
+
+Using the nixpkgs virglrenderer rather than the distribution's keeps it in one closure with the Mesa that nixGL provides, and nixpkgs ships a newer virglrenderer with Venus enabled than Debian does. This recipe was reported working on Debian 13 with an AMD GPU ([smolvm#907](https://github.com/smol-machines/smolvm/issues/907)).
 
 From v1.37.0 the package's virglrenderer still needs the host GPU driver's
 libEGL, libgbm and libdrm, which the package does not carry. On NixOS, put
@@ -137,18 +126,28 @@ smolvm machine pause --name inference
 smolvm machine resume --cuda --name inference
 ```
 
-smolvm documents this for driver branch 620, resumed on the same host. Make the machine from a registry image or a Docker save archive: one made from a rootfs directory cannot be paused. Do not update the NVIDIA driver or smolvm while it is paused, and after either update make a new machine before you pause, because a resume needs the driver files the machine was created with. Give the machine enough RAM for a copy of its GPU memory. When something in the machine still holds the GPU, such as a monitoring tool, the pause is refused and the machine keeps running: close it and pause again. If a resume cannot restore GPU memory, resume again.
+smolvm documents this for driver branch 620, resumed on the same host. For a pause to work and resume:
+
+- Make the machine from a registry image or a Docker save archive. One made from a rootfs directory cannot be paused.
+- Give the machine enough RAM for a copy of its GPU memory.
+- Do not update the NVIDIA driver or smolvm while the machine is paused. After either update, make a new machine before you pause, because a resume needs the driver files the machine was created with.
+
+When something in the machine still holds the GPU, such as a monitoring tool, the pause is refused and the machine keeps running: close it and pause again. If a resume cannot restore GPU memory, resume again.
 
 ### Older releases and the SDKs
 
-smolvm before v1.47.0 has no virtual device. Its `--cuda` is CUDA API remoting: libraries in the guest send each CUDA call to a process on the host that owns the GPU. It also runs on Windows, several machines can share one GPU, and a warm machine can be branched. The guest has no `/dev/nvidia*` and no `nvidia-smi`, a CUDA call the libraries do not implement fails, and many small calls are slower than on the GPU directly.
+smolvm before v1.47.0 has no virtual device. Its `--cuda` is CUDA API remoting: libraries in the guest send each CUDA call to a process on the host that owns the GPU. It also runs on Windows, several machines can share one GPU, and a warm machine can be branched.
+
+It has three limits:
+
+- The guest has no `/dev/nvidia*` and no `nvidia-smi`.
+- A CUDA call the libraries do not implement fails.
+- Many small calls are slower than on the GPU directly.
 
 The `smol` CLI and the SDKs use the engine of their own release, not the `smolvm` you installed, so `cuda` there is still API remoting in 1.46.4. smolvm v1.47.0 removed it. The [gpu-cuda](/docs/guides/skills/gpu-cuda) skill packet covers API remoting only.
 
 ::: warning Hosted cloud does not provide GPU machines
-Everything on this page runs on your own host, never in smol cloud. The embedded SDK target has Vulkan and CUDA API remoting, not the virtual NVIDIA device.
-The cloud create API has no GPU resource fields, and the SDK does not send
-`resources.gpu`, `resources.gpuVramMib`, or `resources.cuda` to that backend —
-setting them for a cloud machine has no effect. Run smolvm on your own GPU host
-instead.
+Everything on this page runs on your own host, never in smol cloud. Run smolvm on your own GPU host instead.
+
+The cloud create API has no GPU resource fields, and the SDK does not send `resources.gpu`, `resources.gpuVramMib`, or `resources.cuda` to that backend, so setting them for a cloud machine has no effect. The embedded SDK target has Vulkan and CUDA API remoting, not the virtual NVIDIA device.
 :::

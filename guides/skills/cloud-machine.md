@@ -4,7 +4,17 @@ title: "Cloud Machine: Create, Drive and Delete a Cloud Machine"
 
 # Cloud Machine: Create, Drive and Delete a Cloud Machine
 
-Creates a smol cloud machine, runs commands in it, moves files in and out, stops and starts it, and deletes it with the settled bill. Use when a task needs a machine on smol cloud rather than a local one; when a create call is rejected for a field that looks right; when an exec that failed still came back as HTTP 200; when a file uploaded over the API cannot be found afterwards; or when deciding what survives a stop and start. Do not use it to install the CLI or hand over a key, which is the cloud-auth packet, or to scope egress or publish ports, which its scripts leave alone and [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) covers.
+Creates a smol cloud machine, runs commands in it, moves files in and out, stops and starts it, and deletes it with the settled bill.
+
+Use it when:
+
+- a task needs a machine on smol cloud rather than a local one;
+- a create call is rejected for a field that looks right;
+- an exec that failed still came back as HTTP 200;
+- a file uploaded over the API cannot be found afterwards;
+- deciding what survives a stop and start.
+
+Do not use it to install the CLI or hand over a key, which is the cloud-auth packet, or to scope egress or publish ports, which its scripts leave alone and [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) covers.
 
 Verified on **smol v1.32.4** and **smolfleet API 0.1.0** (`apiVersion` 2), macOS 27.2 arm64
 client, against `https://api.smolmachines.com` on 2026-11-09, twice, each time from a fresh `HOME`;
@@ -55,7 +65,7 @@ listen there. With no port published, `ready` becomes `true` normally.
 scripts/verify-lifecycle.sh
 ```
 
-```
+```text
 guest_exec=ok (MACHINE_UP)
 failing_exec_exit_code=ok (42)
 file_upload=ok (204)
@@ -79,7 +89,7 @@ scripts/cleanup.sh
 scripts/cleanup.sh --reap     # also removes anything left carrying the name prefix
 ```
 
-```
+```text
 deleted=mach-... uptime_s=157 micros=1810
 settled_micros=1810
 api_prefix_machines_left=0
@@ -217,10 +227,16 @@ These changed:
 Every step ran against `https://api.smolmachines.com`: `result=up`, `result=lifecycle_ok` with
 `really_rebooted=ok (uptime 1s)`, and a clean cleanup at 1346 micros. Running both create lines of
 step 2 one after the other made the second fail with `409` `machine name 'smolskill-m1' already
-exists`, so step 2 now shows one. `/tmp` is no mount of its own: it sits on the root overlay, and
-`/dev/vda` is mounted at `/workspace` and `/storage`. A source with a live branch refused its
+exists`, so step 2 now shows one.
+
+`/tmp` is no mount of its own: it sits on the root overlay, and
+`/dev/vda` is mounted at `/workspace` and `/storage`.
+
+A source with a live branch refused its
 delete with `409`, and `cleanup.sh` printed `deleted=` with `micros=0` for it, so cleanup now checks
-the status and deletes newest first. `smol cloud exec -n <name> -- sh -c 'exit 42'` exits 42; a
+the status and deletes newest first.
+
+`smol cloud exec -n <name> -- sh -c 'exit 42'` exits 42; a
 positional id is refused with `machine name or ID required`.
 
 ### 2026-12-03, smolfleet API 0.1.0
@@ -502,7 +518,7 @@ otherwise.
 
 ### A failing guest command returns HTTP 200
 
-```
+```text
 POST /v1/machines/{id}/exec  {"command":"sh -c \"echo OUT; echo ERR >&2; exit 42\""}
 HTTP=200
 {"stdout":"OUT\n","stderr":"ERR\n","exitCode":42,"durationMs":19,...}
@@ -519,7 +535,7 @@ a client.
 
 `source` is required and is a tagged object. A top-level `image` is rejected:
 
-```
+```text
 {"name":"m","image":"library/alpine:3.20","cpus":1,"memoryMb":512}
 -> Failed to deserialize the JSON body into the target type: missing field `source`
    hint: "source" is an object tagged by "type": {"type":"image","reference":"alpine:3.20"}
@@ -548,7 +564,7 @@ auto-start. Do not poll for `ready` on a machine nothing has started.
 
 This corrects an earlier reading. The route is:
 
-```
+```text
 PUT /v1/machines/{id}/files/workspace/app.txt   --data-binary @local.txt   -> 204
 GET /v1/machines/{id}/files/workspace/app.txt                             -> 200 + content
 ```
@@ -558,7 +574,7 @@ No leading slash, and the path is relative to the guest root, so `workspace/app.
 
 The query form is what fails:
 
-```
+```text
 PUT /v1/machines/{id}/files?path=/workspace/app.txt   -> 404, empty body
 GET /v1/machines/{id}/files?path=/workspace/app.txt   -> 404, empty body
 ```
@@ -607,7 +623,7 @@ but the record is rolled back, so do not chase that id.
 `DELETE /v1/machines/{id}?includeUsage=true` returns 200 with settled usage. A mid-life read is a
 documented lower bound. One observed pass:
 
-```
+```text
 uptime_s=157  micros=1810
 ```
 

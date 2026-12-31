@@ -4,11 +4,24 @@ title: "SDK Node: Drive Cloud Machines from Node"
 
 # SDK Node: Drive Cloud Machines from Node
 
-Drives smol cloud machines from Node with the smolmachines package, from install through create, exec, files and delete. Use when a Node program or agent tool needs to run code in a machine; when an await on exec did not throw for a command that failed; when a machine object needs to be logged or serialised safely; or when deciding between the SDK and raw HTTP. Do not use it for the Python SDK or for raw HTTP, which have their own packets, and do not use it to install the CLI or mint a key.
+Drives smol cloud machines from Node with the smolmachines package, from install through create, exec, files and delete.
+
+Use it when:
+
+- a Node program or agent tool needs to run code in a machine;
+- an await on exec did not throw for a command that failed;
+- a machine object needs to be logged or serialised safely;
+- deciding between the SDK and raw HTTP.
+
+Do not use it for the Python SDK or for raw HTTP, which have their own packets, and do not use it to install the CLI or mint a key.
 
 Verified on **smolmachines 1.32.4** from npm, **Node v24.13.0**, against **smolfleet API 0.1.0**,
 macOS 27.2 arm64, on 2026-11-09, twice, each time in a fresh project directory; first written on
-smolmachines 1.14.3 with Node v25.9.0 on 2026-09-10. The published package is 1.37.3 as of 2026-12-02, and of this packet only step 1 has run on it, on macOS arm64 and Linux aarch64. What the re-runs found changed is under Corrections; the steps and traps are as first written. Done means a machine was created, ran
+smolmachines 1.14.3 with Node v25.9.0 on 2026-09-10.
+
+The published package is 1.37.3 as of 2026-12-02, and of this packet only step 1 has run on it, on macOS arm64 and Linux aarch64. What the re-runs found changed is under Corrections; the steps and traps are as first written.
+
+Done means a machine was created, ran
 a command, round-tripped a file, and was deleted, with every assertion made on a value.
 
 **The one trap that is specific to this SDK: `console.log(machine)` prints your API key.**
@@ -24,7 +37,7 @@ npm install smolmachines
 scripts/preflight.sh
 ```
 
-```
+```text
 node=v25.9.0
 package_smolmachines=resolvable
 sdk_version=1.14.3
@@ -42,7 +55,7 @@ store, so there is no certificate step.
 SMOL_CLOUD_TOKEN=... node scripts/verify-sdk.mjs
 ```
 
-```
+```text
 machine_id=mach-...
 exec_stdout=ok ("SDK_OK\n")
 failed_exec_resolves=ok (false)

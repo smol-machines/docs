@@ -48,7 +48,7 @@ The npm package and Python wheel include the local runtime libraries, boot helpe
 
 ## Select local explicitly
 
-```ts
+```typescript
 import { Machine } from "smolmachines";
 
 const machine = await Machine.create(
@@ -70,7 +70,7 @@ machine = Machine.create(
 
 Use `run(image, command)` to pull an OCI image and run a command in it:
 
-```ts
+```typescript
 const result = await machine.run(
   "node:22-alpine",
   ["node", "-e", "console.log(process.version)"],
@@ -92,7 +92,7 @@ result.assert_success()
 
 Local machines can bind an absolute host path into the guest. Mounts are writable by default.
 
-```ts
+```typescript
 const machine = await Machine.create(
   {
     mounts: [

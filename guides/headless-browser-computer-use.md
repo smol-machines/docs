@@ -212,3 +212,5 @@ If browser control originates outside the VM, publish or proxy only the required
 - Treat downloads and screenshots as untrusted output
 - Do not inject account credentials into a browser task that can execute untrusted page or agent instructions
 - Delete ephemeral workers after each task. Use a clean source or pack instead of reusing state across trust boundaries
+
+[Isolation, Networking, and Credentials](/docs/introduction/concepts/isolation-networking-credentials) covers allow lists, and keys the guest uses without holding them. To run a hosted browser with the agent in a machine, see [Notte](/docs/integrations/notte). For web tests, see [e2e](/docs/integrations/e2e).

@@ -49,13 +49,14 @@ hermes config set plugins.entries.smolmachines.settings.image ubuntu:24.04
 
 ## What to know
 
-- **Persistent machines keep running.** With `terminal.container_persistent: true`, the Hermes default, each Hermes home and session keeps one machine, named `hermes-<session>-<hash>`, which keeps running after Hermes exits. If it was stopped, the next command boots it again from its disk. With the [`smolvm` CLI](/docs/local), which the plugin does not install, list them with `smolvm machine ls`, and free one with `smolvm machine stop -n <name>` or `smolvm machine delete -n <name>`. With `false`, each session's machine is deleted when the session ends.
+- **Persistent machines keep running.** With `terminal.container_persistent: true`, the Hermes default, each Hermes home and session keeps one machine, named `hermes-<session>-<hash>`, which keeps running after Hermes exits. If it was stopped, the next command boots it again from its disk. With `false`, each session's machine is deleted when the session ends.
+- **You free them yourself.** With the [`smolvm` CLI](/docs/local), which the plugin does not install, list persistent machines with `smolvm machine ls`, and free one with `smolvm machine stop -n <name>` or `smolvm machine delete -n <name>`.
 - **Image pulls use your Docker login.** Creating a machine pulls its image, from Docker Hub for the default `python:3.12-slim`. When this computer has a Docker registry login, the engine reads it and sends it only to the registry it pulls from.
 - **The network is open.** The machine has outbound network access, so commands can install packages.
 - **Local only.** The plugin always starts machines on the local engine, even when `SMOL_CLOUD_TOKEN` is set.
 - **Output stops at 11 MiB.** The engine stops a command once it has printed 11 MiB, and Hermes gets the output up to that point marked `OUTPUT TRUNCATED`. Send large output to a file in the machine.
 - **Not covered:** sub-agents started with `delegate_task` share their parent's machine, and Hermes's browser and computer-use tools do not move into the machine.
-- Hermes skips its dangerous-command prompts in the machine, as it does for its Docker and cloud backends.
+- **No command prompts.** Hermes skips its dangerous-command prompts in the machine, as it does for its Docker and cloud backends.
 
 ## Links
 

@@ -85,7 +85,7 @@ smolvm machine run --net --image node:22-alpine \
   sh -c "cd /app && node index.js"
 ```
 
-Use a writable mount only when the workload must change host files. A mounted directory is intentionally available to guest code and is outside the machine's disposable filesystem.
+The mount is read-only. Drop `:ro` only when the workload must change host files, since guest code can then write to that directory.
 
 ## Prebuild the runtime
 
@@ -96,4 +96,4 @@ smolvm pack create --image node:22-alpine -o node22
 ./node22 run -- node --version
 ```
 
-For project dependencies, create a machine from a Smolfile whose `init` installs them, start and stop it once, then run `smolvm pack create --from-vm <machine> -o <name>`; a pack made straight from the Smolfile does not run its `init` commands.
+To pack a project's dependencies too, see [Prebuild repeated environments](/docs/guides/agent-sandboxes-ci#prebuild-repeated-environments).

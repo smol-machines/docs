@@ -103,8 +103,10 @@ Package mirrors are outside the allowlist, so `apk add` finds no packages. Add t
 
 Neither was run end to end. For the second, only the server's port and token were checked.
 
-- Tools in the machine, Crush on the host. Crush can hide its built-in `bash` tool with `disabled_tools` and add a plugin tool whose command is `smolvm machine exec`. Only shell commands move into the machine: Crush's file tools still read and write the host, and shell state is not kept between calls.
-- Client and server. `crush server` runs in the machine and the interface on the host connects with `--host`. A forwarded port reaches the server only if it listens with `--host tcp://0.0.0.0:8080 --allow-remote`, and by default anyone who can connect to it can run commands in the machine. From Crush 1.2.0, set `CRUSH_SERVER_AUTH_TOKEN` to the same value, at least 16 characters, for the server and its clients to require a token. The traffic is not encrypted, so forward the port to the host's loopback only.
+- **Tools in the machine, Crush on the host.** Crush can hide its built-in `bash` tool with `disabled_tools` and add a plugin tool whose command is `smolvm machine exec`. Only shell commands move into the machine: Crush's file tools still read and write the host, and shell state is not kept between calls.
+- **Client and server.** `crush server` runs in the machine and the interface on the host connects with `--host`. A forwarded port reaches the server only if it listens with `--host tcp://0.0.0.0:8080 --allow-remote`.
+  - By default anyone who can connect to it can run commands in the machine. From Crush 1.2.0, set `CRUSH_SERVER_AUTH_TOKEN` to the same value, at least 16 characters, for the server and its clients to require a token.
+  - The traffic is not encrypted, so forward the port to the host's loopback only.
 
 ## Links
 

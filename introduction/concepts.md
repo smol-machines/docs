@@ -42,3 +42,5 @@ These pages describe the model shared by local smolvm workflows, the `smolmachin
 		<span class="doc-card-desc">Supported hosts, guest architecture, Windows, WSL, and current limitations.</span>
 	</a>
 </div>
+
+To put these to use, start with the [Local CLI Quick Start](/docs/local), the [Cloud Quick Start](/docs/cloud) or the [SDK](/docs/sdk).

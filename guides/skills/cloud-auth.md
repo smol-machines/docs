@@ -4,11 +4,22 @@ title: "Cloud Auth: Point an Agent at a Cloud Account and Prove It"
 
 # Cloud Auth: Point an Agent at a Cloud Account and Prove It
 
-Points the smol CLI and raw HTTP at a smol cloud account with an API key, and proves one authenticated call reaches it before any other work starts. Use when setting an agent up against smol cloud for the first time; when a call returns 401 and it is unclear whether the key, the tenant or the API is at fault; when choosing between the SMOL_CLOUD_TOKEN environment variable and a persisted CLI config; or when checking which scopes a key carries before a task that needs one. Do not use it to create an account or mint a key, which are human steps in the console, and do not use it to create or run machines, which later packets cover.
+Points the smol CLI and raw HTTP at a smol cloud account with an API key, and proves one authenticated call reaches it before any other work starts.
+
+Use it when:
+
+- setting an agent up against smol cloud for the first time;
+- a call returns 401 and it is unclear whether the key, the tenant or the API is at fault;
+- choosing between the SMOL_CLOUD_TOKEN environment variable and a persisted CLI config;
+- checking which scopes a key carries before a task that needs one.
+
+Do not use it to create an account or mint a key, which are human steps in the console, and do not use it to create or run machines, which later packets cover.
 
 Verified on **smol v1.32.4** and **smolfleet API 0.1.0** (`apiVersion` 2), macOS 27.2 arm64,
 against `https://api.smolmachines.com` on 2026-11-09, twice, each time from a fresh `HOME`; first
-written on smol v1.14.3 on 2026-09-10. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match. Done means the account body reports
+written on smol v1.14.3 on 2026-09-10. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match.
+
+Done means the account body reports
 `status: active`, a machine list comes back as a list, and the CLI agrees with raw HTTP.
 
 This is the first packet. Every other cloud packet assumes it has passed.
@@ -48,7 +59,7 @@ HTTP steps needs the environment variable regardless.
 scripts/verify-auth.sh
 ```
 
-```
+```text
 account_status=ok (active)
 tenant_id=ok (present)
 http_machine_list=ok (list of 0)
@@ -157,9 +168,13 @@ Every step ran as written, with route A, and gave the outputs above. These chang
 - The generated OpenAPI lists 112 paths, not 44, still at `https://smolmachines.com/openapi.json`.
 - A persisted CLI key wins over `SMOL_CLOUD_TOKEN`, and so does an empty one. With a valid
   token in the environment and a stale key in `~/.config/smolvm/config.toml`, `smol cloud ls` failed
-  with `unknown API key`. After `smol config set cloud.api_key ""`, the undo step first given here, the file
+  with `unknown API key`.
+
+  After `smol config set cloud.api_key ""`, the undo step first given here, the file
   holds `api_key = ""` and every cloud verb fails with `Error: API key is empty`, whatever the
-  environment holds; `smol config show` reports it as `(set)`. There is no `smol config unset`. To
+  environment holds; `smol config show` reports it as `(set)`. There is no `smol config unset`.
+
+  To
   undo route B, delete the `api_key` line under `[cloud]` in that file, or the file; with the file
   gone the token in the environment worked again.
 - Route B was run with a placeholder key only, to see where it is written (mode 600, as above)
@@ -177,6 +192,7 @@ Every step ran with route A against `https://api.smolmachines.com`; the prefligh
 and `cli_auth_text=FAIL` beside a working key on the other 2: smol 1.38.1 exits 101 with a panic
 when the reader of its output closes the pipe first, as `grep -q` does on its first match, and
 `pipefail` turned that into a failed check. The script now captures the output before matching it.
+
 The logged-out hint names `smol config set cloud.api_key`, the 401 text ends `: Unauthorized`, and
 the generated OpenAPI lists 140 paths.
 
@@ -353,7 +369,7 @@ It prints `Not logged in.` and a remediation hint, and returns 0. `smol cloud ls
 same state. So a preflight shaped `smol auth status && run_the_job` walks straight into an
 unauthenticated run.
 
-```
+```bash
 smol auth status >/dev/null 2>&1; echo $?    # 0, logged out
 smol cloud ls    >/dev/null 2>&1; echo $?    # 1, same state
 ```
@@ -368,7 +384,7 @@ CLI did. Redirect to a file and read `$?` from the command itself.
 
 ### `smol config show` lists keys that are not set, by name
 
-```
+```text
 cloud.endpoint = (not set)
 cloud.api_key  = (not set)
 ```
@@ -381,7 +397,7 @@ exists on a host that has none. `preflight.sh` greps for the line and then exclu
 The CLI does not read `SMOL_API_KEY`. With it set and nothing else configured, every cloud verb
 fails as if no credential were present:
 
-```
+```text
 smol cloud ls
 Error: list machines: not authenticated (401 Unauthorized): no API key was sent. See https://smolmachines.com/auth.md for how to get one, then send it as `Authorization: Bearer <key>`. Run `smol auth login` to re-authenticate.
 ```
@@ -413,7 +429,7 @@ credential is missing or wrong, and a 404 says the path is not a route.
 
 ### `/health` answers without a key, and it is the best preflight available
 
-```
+```text
 curl -fsS https://api.smolmachines.com/health
 {"clusterId":"...","version":"0.1.0","apiVersion":2,
  "capabilities":["machine.branch","machine.branch_batch","machine.branch_source_continues",
@@ -436,7 +452,7 @@ answers `307` to that address, with or without a key, so `curl` needs `-L` to fo
 
 ### Scopes are visible and worth reading first
 
-```
+```text
 Access     machine:create, machine:read, machine:exec, machine:files, machine:delete, volume:create, volume:read, volume:delete, usage:read
 ```
 

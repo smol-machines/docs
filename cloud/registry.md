@@ -10,7 +10,7 @@ The public catalog is at [smolmachines.com/registry](/registry). Official artifa
 
 ## Pull an official artifact
 
-Check the catalog for available architectures before pulling. A `.smolmachine` artifact is architecture-specific.
+Check the catalog for available architectures before pulling. A [`.smolmachine`](/docs/introduction/concepts/packs-and-smolmachine) artifact is architecture-specific.
 
 ```bash
 smolvm pack pull \
@@ -107,7 +107,11 @@ credentials separate from Docker's.
 
 The public catalog and local `smolvm pack pull` workflow are live.
 
-An account can also push an artifact into its own namespace, `tenants/<tenant>/name:tag`, authenticated by its cloud API key, and run a cloud machine from it with the `smolmachine` source below; the [cloud-registry](/docs/guides/skills/cloud-registry) skill packet does both end to end, and deletes the artifact again. No `smol` command deletes a pushed artifact; the registry API does, with a registry token exchanged for the key, and the packet's `delete.sh` makes those calls. One-click launch from the public catalog does not exist.
+An account can also push an artifact into its own namespace, `tenants/<tenant>/name:tag`, authenticated by its cloud API key, and run a cloud machine from it with the `smolmachine` source below. The [cloud-registry](/docs/guides/skills/cloud-registry) skill packet does both end to end, and deletes the artifact again.
+
+No `smol` command deletes a pushed artifact. The registry API does, with a registry token exchanged for the key, and the packet's `delete.sh` makes those calls.
+
+One-click launch from the public catalog does not exist.
 
 Creating a cloud machine from a `.smolmachine` reference, where enabled, uses a source shaped like:
 
@@ -120,7 +124,11 @@ Creating a cloud machine from a `.smolmachine` reference, where enabled, uses a 
 }
 ```
 
-A bare name such as `debian` or `alpine:3.20` resolves to your own artifact of that name when you have one, otherwise to the official `library/` artifact, and to the Docker Hub image of that name only when the registry answers that neither exists. A hostless `namespace/name` resolves to your own artifact of that name when you have one, otherwise to that Docker Hub image; a reference with a registry host is used as written.
+How a reference resolves depends on its form:
+
+- **A bare name**, such as `debian` or `alpine:3.20`: your own artifact of that name when you have one, otherwise the official `library/` artifact, and the Docker Hub image of that name only when the registry answers that neither exists.
+- **A hostless `namespace/name`**: your own artifact of that name when you have one, otherwise that Docker Hub image.
+- **A reference with a registry host**: used as written.
 
 Packed artifacts are architecture-specific. Set optional `arch` to `amd64` or `arm64` when you need an explicit placement constraint. When it is omitted, the control plane attempts to resolve the architecture from the registry manifest and place the machine on a matching node; specify it if manifest resolution is unavailable.
 
@@ -132,6 +140,8 @@ GET    /v1/registry/credentials
 DELETE /v1/registry/credentials/{registry}
 ```
 
-`docker.io` covers references with no host. The password is sent to the node for each start only and is never returned; the list shows the username. When the registry refuses the pull, starting the machine answers `422`, and so does a create with `"start": true`. Docker Hub, `ghcr.io` and `quay.io` answer a repository that does not exist the way they answer a private one, so check the image name before you store a credential.
+`docker.io` covers references with no host. The password is sent to the node for each start only and is never returned; the list shows the username.
+
+When the registry refuses the pull, starting the machine answers `422`, and so does a create with `"start": true`. Docker Hub, `ghcr.io` and `quay.io` answer a repository that does not exist the way they answer a private one, so check the image name before you store a credential.
 
 This artifact workflow does not move a running local VM into cloud; `smol machine move` does, within the limits [Move a local machine to the cloud](/docs/cloud/lifecycle-storage-networking#move-a-local-machine-to-the-cloud) lists.

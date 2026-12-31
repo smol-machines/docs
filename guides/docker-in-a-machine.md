@@ -29,7 +29,7 @@ smolvm machine exec --name docker -- sh -c '
 
 ## Why the disk volumes
 
-The machine root filesystem is already an overlay, and Docker's `overlay2` cannot place its upper layer on another overlay. Each `-v` with only a guest path is a directory on the machine's ext4 disk, bound into the workload on every start, so Docker's data survives a stop and start and there is no mount to reapply first. In a Smolfile the same volumes are `volumes = ["/var/lib/docker", "/var/lib/containerd"]`.
+The machine root filesystem is already an overlay, and Docker's `overlay2` cannot place its upper layer on another overlay. Each `-v` with only a guest path is a directory on the machine's ext4 disk, bound into the workload on every start, so Docker's data survives a stop and start and there is no mount to reapply first. In a [Smolfile](/docs/introduction/concepts/smolfile) the same volumes are `volumes = ["/var/lib/docker", "/var/lib/containerd"]`.
 
 The [docker-in-machine](/docs/guides/skills/docker-in-machine) skill packet runs this same setup with a preflight, a check of which filesystem Docker's root landed on, and the older bind-mount configuration for releases without disk volumes.
 
@@ -102,11 +102,18 @@ docker run --rm alpine echo hello
 export DOCKER_HOST=unix://$HOME/.smolvm/run/docker.sock
 ```
 
-For a client fixed to `/var/run/docker.sock`, `smolvm engine link-socket` links that path to the socket through `sudo`. `smolvm engine status` says whether the socket is registered and whether the adapter is running, and `smolvm engine unregister` removes the registration again, after which `engine status` reports `Docker socket is not registered`. It leaves all three in place, the context and the builder selected and `docker.host` naming the removed socket: `docker context use <previous>`, `docker buildx use default` and deleting that line from `~/.testcontainers.properties` switch each back.
+- `smolvm engine link-socket` links `/var/run/docker.sock` to the socket through `sudo`, for a client fixed to that path.
+- `smolvm engine status` says whether the socket is registered and whether the adapter is running.
+- `smolvm engine unregister` removes the registration again, after which `engine status` reports `Docker socket is not registered`.
+
+Unregistering leaves the context and the builder selected, and `docker.host` naming the removed socket. Switch each back with `docker context use <previous>`, `docker buildx use default` and deleting that line from `~/.testcontainers.properties`.
 
 An engine given its own state directory, with `--state-dir` or `SMOLVM_DATA_DIR`, registers a socket under that directory and leaves the Docker context, the Buildx builder and the Testcontainers settings unchanged. It prints the `DOCKER_HOST` value to export and the `smolvm --state-dir PATH engine unregister` command that removes it.
 
-Nothing stays resident. A Docker connection starts the API adapter, which exits after ten seconds with no requests or open streams, and running containers carry on without it. Each container is a machine named `docker-` and the first 12 characters of its id, so `smolvm machine ls` lists it; stop it with `docker stop` or `docker compose down`. Published ports, user-defined networks, volumes, `docker save`, `load`, `push` and `commit` work, and images build through Buildx with its `docker-container` driver. The legacy builder (`DOCKER_BUILDKIT=0`) and network drivers other than `bridge` are not supported.
+Nothing stays resident. A Docker connection starts the API adapter, which exits after ten seconds with no requests or open streams, and running containers carry on without it. Each container is a machine named `docker-` and the first 12 characters of its id, so `smolvm machine ls` lists it; stop it with `docker stop` or `docker compose down`.
+
+- **Works:** published ports, user-defined networks, volumes, `docker save`, `load`, `push` and `commit`, and image builds through Buildx with its `docker-container` driver.
+- **Not supported:** the legacy builder (`DOCKER_BUILDKIT=0`) and network drivers other than `bridge`.
 
 From v1.37.0 `smolvm engine files` lists a directory inside a container without a shell, hidden files included, and downloads no file contents. A container that was created and never started is listed without starting it:
 

@@ -12,7 +12,15 @@ Sign in at [smolmachines.com/console](/console), add a card in [billing](/consol
 
 An account you sign up for yourself needs a card on file before it creates or runs anything, an API key included, unless it has already made a payment. Until then those requests return `402`.
 
-Sign-up credit is given once, to an account whose email address is verified: $5 as soon as you add a card, which is enough to start running machines, and the rest with your first payment. A prepaid card, a card saved through Link, or one already on another account brings no credit at first: add credit in [billing](/console/billing) to run machines. Until that first payment an account on the free plan can run one machine of up to 2 vCPU, 5 GB of memory and a 200 GB disk and send 2 GB of outbound data a month, and its machines stop 3 hours after you last use them, even with a job still running, as [Automatic cleanup](/docs/cloud/lifecycle-storage-networking#automatic-cleanup) describes; the payment lifts the first two to your plan's limits and ends the third. A card on file does not: only a payment does. A card already on another account keeps the sign-up credit held. See [pricing](/pricing) for current limits and rates.
+Sign-up credit is given once, to an account whose email address is verified: $5 as soon as you add a card, which is enough to start running machines, and the rest with your first payment. A prepaid card, a card saved through Link, or one already on another account brings no credit at first, so add credit in [billing](/console/billing) to run machines. A card already on another account keeps the sign-up credit held.
+
+Until its first payment, an account on the free plan has three limits:
+
+- It can run one machine of up to 2 vCPU, 5 GB of memory and a 200 GB disk.
+- It can send 2 GB of outbound data a month.
+- Its machines stop 3 hours after you last use them, even with a job still running, as [Automatic cleanup](/docs/cloud/lifecycle-storage-networking#automatic-cleanup) describes.
+
+The payment lifts the first two to your plan's limits and ends the third. **A card on file does not: only a payment does.** See [pricing](/pricing) for current limits and rates.
 
 Export the key. The SDKs and `curl` examples read these two variables:
 
@@ -99,29 +107,12 @@ Poll the machine until `ready` is `true` before connecting to an application:
 ```bash
 ready=false
 for _ in $(seq 1 60); do
-  record=$(curl --fail --silent \
-    "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID" \
-    -H "Authorization: Bearer $SMOL_CLOUD_TOKEN") || {
-      sleep 1
-      continue
-    }
-
-  if jq -e '.ready == true' >/dev/null <<<"$record"; then
+  if curl --fail --silent "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID" \
+    -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" |
+    jq -e '.ready == true' >/dev/null; then
     ready=true
     break
   fi
-
-  if jq -e '(has("ready") | not) and .state == "started"' \
-    >/dev/null <<<"$record" &&
-    curl --fail --silent -X POST \
-      "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/exec" \
-      -H "Authorization: Bearer $SMOL_CLOUD_TOKEN" \
-      -H "Content-Type: application/json" \
-      -d '{"command":["true"]}' >/dev/null; then
-    ready=true
-    break
-  fi
-
   sleep 1
 done
 
@@ -131,7 +122,7 @@ done
 }
 ```
 
-For older records without `ready`, the loop waits for `started` and runs a lightweight command to verify the guest agent. Poll the application endpoint separately before sending traffic to a service.
+Without a published port, `ready` means the guest agent answers. With one, it means the first published port accepts connections, so probe the application's own health endpoint before sending it traffic.
 
 ## 6. Stop or delete the machine
 
@@ -158,6 +149,8 @@ curl --fail-with-body -X DELETE \
   "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID" \
   -H "Authorization: Bearer $SMOL_CLOUD_TOKEN"
 ```
+
+## Next steps
 
 See [Cloud Lifecycle, Storage, and Networking](/docs/cloud/lifecycle-storage-networking) before using ingress or restricted egress, and [Cloud Examples](/docs/cloud/examples) for worked examples.
 

@@ -18,28 +18,25 @@ smolvm machine run --net --image alpine -- echo hello
 
 Filesystem changes do not carry into the next run. Use this mode for one-off jobs, tests, and untrusted commands.
 
-Networking is off by default, and an ephemeral run does not need it for the
-image. The pull runs in a separate builder machine that smolvm starts with
-networking on, once per image, leaving a shared seed your machine starts from a
-copy of, so `--net` above is for the workload. Seeding is skipped when it is
-turned off with `SMOLVM_IMAGE_SEEDS=0`, on a Windows host, or when the run pulls
-a platform other than the guest's, as `--rosetta` does and as `--oci-platform` does when it names another architecture. A storage
-size below the 20 GiB default gets a seed built at its own size. Seeding is best effort.
-From v1.39.1, when no seed serves the run and your machine has no network, the host
-fetches the image instead, as `machine create` does, and reuses that copy while the tag
-resolves to the same digest. Before v1.39.1 that pull fell back into your own machine,
-which then needed `--net`. A machine whose allow list does not cover every host the pull
-talks to has had its image fetched by the host since v1.36.0.
-Either way, an egress allow list on your machine governs the workload and not the
-image, so a machine restricted to one hostname still starts from an image on a
-registry that list does not name. Add `--seed-digest-ttl SECONDS` to reuse a
-digest resolved that recently instead of checking the registry on every run. On the default backend the guest has no visible network interface and `ping` does
-not work, even though TCP and UDP do; see [how networking behaves inside a
-machine](#how-networking-behaves-inside-a-machine). A machine whose own network reaches the
-registry, `--net` with no allow list or with one that covers the pull's hosts, pulls the image
-itself when no seed serves it, every time unless you add `--oci-cache`,
-which keeps the image on the host for later runs to start from without a pull.
-Beyond the pull, enable networking only when the workload needs network access:
+Networking is off by default, and an ephemeral run does not need it for the image, so `--net` above is for the workload. The pull runs in a separate builder machine that smolvm starts with networking on, once per image. It leaves a shared seed, and your machine starts from a copy of it.
+
+An egress allow list on your machine governs the workload and not the image, so a machine restricted to one hostname still starts from an image on a registry that list does not name.
+
+Seeding is best effort. It is skipped when:
+
+- it is turned off with `SMOLVM_IMAGE_SEEDS=0`;
+- the host is Windows;
+- the run pulls a platform other than the guest's, as `--rosetta` does and as `--oci-platform` does when it names another architecture.
+
+When no seed serves the run, what happens depends on the machine's network:
+
+- **No network.** From v1.39.1 the host fetches the image instead, as `machine create` does, and reuses that copy while the tag resolves to the same digest. Before v1.39.1 that pull fell back into your own machine, which then needed `--net`.
+- **An allow list that does not cover every host the pull talks to.** The host has fetched the image since v1.36.0.
+- **A network that reaches the registry**, `--net` with no allow list or with one that covers the pull's hosts. The machine pulls the image itself, every time unless you add `--oci-cache`, which keeps the image on the host for later runs to start from without a pull.
+
+A storage size below the 20 GiB default gets a seed built at its own size. Add `--seed-digest-ttl SECONDS` to reuse a digest resolved that recently instead of checking the registry on every run.
+
+On the default backend the guest has no visible network interface and `ping` does not work, even though TCP and UDP do; see [how networking behaves inside a machine](#how-networking-behaves-inside-a-machine). Beyond the pull, enable networking only when the workload needs network access:
 
 ```bash
 smolvm machine run \
@@ -51,19 +48,12 @@ smolvm machine run \
 
 `--allow-host` limits egress to the named host and its subdomains: `--allow-host github.com` also reaches `api.github.com`. Add multiple flags when the workload needs multiple hosts. `--allow-host-pattern` is the narrower form, an exact name or `*.domain` only: `github.com` does not reach `api.github.com`, and `*.github.com` does not reach `github.com` itself.
 
-What a policy filters depends on which kind you give it. A hostname list filters name resolution
-too: a name that is not on it fails to resolve, and `machine egress-events` records the refusal as
-a `resolve` row. An address list does not. Under `--allow-cidr` alone, or under
-`--outbound-localhost-only`, the guest still resolves any name through the host's resolver and gets
-real addresses back; only the connection that follows is refused. So an address list does not keep
-a workload from learning where something lives.
+What a policy filters depends on which kind you give it:
+
+- **A hostname list** filters name resolution too. A name that is not on it fails to resolve, and `machine egress-events` records the refusal as a `resolve` row.
+- **An address list** does not. Under `--allow-cidr` alone, or under `--outbound-localhost-only`, the guest still resolves any name through the host's resolver and gets real addresses back. Only the connection that follows is refused, so an address list does not keep a workload from learning where something lives.
 
 ## Persistent machines
-
-`machine create` no longer needs networking for an uncached registry image: the host fetches it on
-the machine's behalf whenever the machine's own network cannot reach the registry, including a
-machine whose allow list does not name it, so `SMOLVM_IMAGE_SEEDS=0` does not stop it. From
-v1.39.1 an ephemeral run that no seed serves does the same.
 
 A persistent machine separates creation from execution:
 
@@ -77,6 +67,8 @@ smolvm machine exec --name dev -- python3 --version
 ```
 
 Package installs, file writes, and configuration changes made through `machine exec` survive stop/start cycles. `machine stop` preserves disk state. `machine delete` removes the named machine.
+
+`machine create` needs no networking for the image: the host fetches it whenever the machine's own network cannot reach the registry, including when its allow list does not name the registry.
 
 `machine delete` asks for confirmation first, and when there is no terminal to ask, as in a script or an agent's shell, it fails with `needs confirmation but stdin is not a terminal; pass --force to delete it`. Pass `--force` to skip the question, or `--cascade` to delete the machines branched from it as well.
 
@@ -96,11 +88,15 @@ Package installs, file writes, and configuration changes made through `machine e
 | List machine names only | `smolvm machine ls --quiet` |
 | Checkpoint a running machine | `smolvm machine checkpoint --name NAME -o PATH` |
 
-If `--name` is omitted, `SMOLVM_MACHINE_NAME` names the machine when it is set; `machine run` does not read it. Without either,
-`machine create` generates a name such as `vm-60d4e0ec`, commands that act on an existing machine
-fall back to `default`, and `delete`, `pause`, `resume`, `update`, `branch-release`, `data-dir`, `images` and `prune` refuse to run. `machine checkpoint` reads neither and needs `--name`.
-A name is at most 128 letters, digits, `-` and `_`, starts with a letter or digit, and has no
-trailing or doubled hyphen.
+If `--name` is omitted, `SMOLVM_MACHINE_NAME` names the machine when it is set; `machine run` does not read it. Without either:
+
+- `machine create` generates a name such as `vm-60d4e0ec`.
+- Commands that act on an existing machine fall back to `default`.
+- `delete`, `pause`, `resume`, `update`, `branch-release`, `data-dir`, `images` and `prune` refuse to run.
+
+`machine checkpoint` reads neither and needs `--name`.
+
+A name is at most 128 letters, digits, `-` and `_`, starts with a letter or digit, and has no trailing or doubled hyphen.
 
 ## Selected management commands
 
@@ -120,12 +116,9 @@ smolvm machine exec --name dev --timeout 5m -- python3 train.py
 `machine stop -t SECONDS` gives the workload that long to exit after its stop signal, for this stop
 only, instead of the machine's stop timeout; `-t 0` kills it at once.
 
-From v1.37.0, `machine stop --force` (`-f`) stops the machine at once, without shutting the guest
-down or syncing its filesystems and staged folders: the disks are kept, and writes the guest had not
-synced are lost. It cannot be combined with `-t`. From v1.37.4, `--pid PID`, which needs `--force`, stops the
-machine only while that host process, the `pid` that `machine status --json` reports, still runs
-it. Any other PID, including one from a run that has ended, is refused with `machine execution
-changed; refresh before trying again`.
+From v1.37.0, `machine stop --force` (`-f`) stops the machine at once, without shutting the guest down or syncing its filesystems and staged folders. The disks are kept, and **writes the guest had not synced are lost**. It cannot be combined with `-t`.
+
+From v1.37.4, `--pid PID`, which needs `--force`, stops the machine only while that host process, the `pid` that `machine status --json` reports, still runs it. Any other PID, including one from a run that has ended, is refused with `machine execution changed; refresh before trying again`.
 
 ### Watch a machine's health
 
@@ -137,7 +130,7 @@ smolvm machine monitor --name web --health-cmd 'wget -q -O /dev/null http://127.
 ```
 
 `--health-cmd` runs inside the machine through `sh -c`. `--interval` and `--health-timeout` default
-to the Smolfile's `[health]` values, else 5 seconds each, and `--health-retries`, the failures that
+to the [Smolfile](/docs/introduction/concepts/smolfile)'s `[health]` values, else 5 seconds each, and `--health-retries`, the failures that
 trigger a restart, to the Smolfile's, else 3. From v1.41.4 each must be at least 1, whether it comes from the flag or the
 Smolfile. `--restart` takes `never`, `always`, `on-failure` or `unless-stopped` and overrides the Smolfile's `[restart]`
 policy.
@@ -177,8 +170,11 @@ smolvm machine logs --name dev --follow
 
 `machine stats` samples a running machine's CPU, memory and pressure stalls; `--json` gives the raw figures:
 
+```bash
+smolvm machine stats --name dev
+```
+
 ```text
-$ smolvm machine stats --name dev
 Machine 'dev': running
   cpu: 0.4% of 400% (4 CPUs)
   memory: 0.10 GiB of 7.77 GiB used (1%), 7.67 GiB available
@@ -191,30 +187,27 @@ The pressure lines are the guest kernel's stall information from `/proc/pressure
 last 10 and 60 seconds in which some task, or every task, waited for that resource, which tells a
 starved machine from a busy one.
 
-When `smolvm serve` or an embedding SDK reaped a machine's VM, `machine status` also shows
+When [`smolvm serve`](/docs/local/local-api-smolvm-serve) or an embedding SDK reaped a machine's VM, `machine status` also shows
 `last exit`, naming an out-of-memory or seccomp kill (`last_exit` in `--json`). A machine started
 from the CLI leaves no such record.
 
 ### Machine-readable errors
 
-Every command takes `--error-format json`, which reports a failure on stderr as
-`{"error":{"code":"NOT_FOUND","message":"..."}}` with a stable `code`, so a script can branch on the
-code rather than parse the message. From v1.37.0 a machine that does not exist is `NOT_FOUND` from
-`update`, `images`, `prune`, `credentials`, `status --json`, `pack create --from-vm` and an `exec`
-or `shell` without `--name` too, which reported `CONFIG_ERROR` or `SMOLVM_ERROR` before it.
-`machine ssh-config` still reports `CONFIG_ERROR`, and `machine egress-events` prints that no
-denials are recorded and exits `0`. Bad input to a machine that exists stays `CONFIG_ERROR`.
+Every command takes `--error-format json`, which reports a failure on stderr as `{"error":{"code":"NOT_FOUND","message":"..."}}` with a stable `code`, so a script can branch on the code rather than parse the message.
+
+From v1.37.0 a machine that does not exist is `NOT_FOUND` from `update`, `images`, `prune`, `credentials`, `status --json`, `pack create --from-vm` and an `exec` or `shell` without `--name` too, which reported `CONFIG_ERROR` or `SMOLVM_ERROR` before it. Two commands differ: `machine ssh-config` still reports `CONFIG_ERROR`, and `machine egress-events` prints that no denials are recorded and exits `0`.
+
+Bad input to a machine that exists stays `CONFIG_ERROR`.
 
 ### The local usage journal
 
-smolvm appends one JSON line per machine lifecycle event, such as create, start, stop, branch or
-checkpoint, to a journal on the host: `~/.local/share/smolvm/usage/events.jsonl` on Linux and
-`~/Library/Application Support/smolvm/usage/events.jsonl` on macOS. A line records the machine's
-shape (sizes, flags, the image's registry host) under a per-install hash of its name, never the name
-itself, commands, paths, image names, labels or environment. Sharing is off by default, and smolvm
-does not send the journal anywhere. `SMOLVM_USAGE=0` turns recording off for one command, `[usage]
-record = false` in `~/.config/smolvm/config.toml` turns it off for good, and `SMOLVM_USAGE_DIR`
-moves it. The file rotates past 8 MiB and keeps one old copy.
+smolvm appends one JSON line per machine lifecycle event, such as create, start, stop, branch or checkpoint, to a journal on the host: `~/.local/share/smolvm/usage/events.jsonl` on Linux and `~/Library/Application Support/smolvm/usage/events.jsonl` on macOS. The file rotates past 8 MiB and keeps one old copy.
+
+**Sharing is off by default, and smolvm does not send the journal anywhere.** A line records the machine's shape (sizes, flags, the image's registry host) under a per-install hash of its name, never the name itself, commands, paths, image names, labels or environment.
+
+- `SMOLVM_USAGE=0` turns recording off for one command.
+- `[usage] record = false` in `~/.config/smolvm/config.toml` turns it off for good.
+- `SMOLVM_USAGE_DIR` moves the journal.
 
 ### Publish a port or a range of ports
 
@@ -238,13 +231,20 @@ From v1.43.0, name a host address in front of the pair to listen there instead, 
 smolvm machine run --net -p 192.168.1.10:8080:80 --image nginx -- nginx -g "daemon off;"
 ```
 
-The address must belong to this host: another one is accepted by `machine create` and fails when the machine starts. `0.0.0.0` listens on every address of the host, IPv6 included, and an IPv6 address goes in brackets, as in `[::1]:8080:80`. Both ports are required; ranges and `/udp` work as above. The port is open to whoever can reach that address, with no authentication of its own. `machine update` adds or removes such a port only while the machine is stopped, `--remove-port 8080:80` removes it without naming the address, and `machine branch -p` does not take one. On macOS a port below 1024 on an address other than `0.0.0.0` or loopback needs root.
+The port is open to whoever can reach that address, **with no authentication of its own**. `0.0.0.0` listens on every address of the host, IPv6 included, and an IPv6 address goes in brackets, as in `[::1]:8080:80`. Both ports are required; ranges and `/udp` work as above.
+
+- The address must belong to this host: another one is accepted by `machine create` and fails when the machine starts.
+- `machine update` adds or removes such a port only while the machine is stopped, and `--remove-port 8080:80` removes it without naming the address.
+- `machine branch -p` does not take one.
+- On macOS a port below 1024 on an address other than `0.0.0.0` or loopback needs root.
 
 `SMOLVM_PUBLISH_ADDR` moves every published port on the host instead of one. It also stops machines from reaching private addresses, so prefer the address on the port.
 
 Publishing a port selects the virtio-net backend for the machine, because the default outbound-only backend cannot accept inbound connections.
 
-The server inside the machine must listen on `0.0.0.0` (or the machine's own address), not `127.0.0.1`. A published port reaches the machine's network interface, so a server listening only on the machine's localhost cannot be reached from the host: the connection is accepted and then reset, which curl reports as `Connection reset by peer` and Safari as "the server unexpectedly dropped the connection". Many development servers listen on localhost by default, so start them with their bind option, for example `jupyter lab --ip=0.0.0.0` or `python3 -m http.server 8000 --bind 0.0.0.0`.
+The server inside the machine must listen on `0.0.0.0` (or the machine's own address), not `127.0.0.1`. Many development servers listen on localhost by default, so start them with their bind option, for example `jupyter lab --ip=0.0.0.0` or `python3 -m http.server 8000 --bind 0.0.0.0`.
+
+A published port reaches the machine's network interface, so a server listening only on the machine's localhost cannot be reached from the host. The connection is accepted and then reset, which curl reports as `Connection reset by peer` and Safari as "the server unexpectedly dropped the connection".
 
 ### Publish the ports a machine starts listening on
 
@@ -295,7 +295,7 @@ smolvm machine create --name api --image alpine \
 `<machine-dir>/<basename>`, which `smolvm machine data-dir --name api` prints.
 `--mount-socket` takes `HOST_PATH:GUEST_PATH` and needs both.
 
-Two behaviours are worth knowing before you write a client against an exposed socket.
+Two behaviours affect a client of an exposed socket.
 
 **The host end accepts before the guest is listening.** smolvm creates the host listener when the
 machine starts, so a connect succeeds whether or not anything in the guest has bound its end yet.
@@ -340,7 +340,9 @@ smolvm machine exec --name dev -- python3 /workspace/script.py
 smolvm machine cp dev:/workspace/result.json ./result.json
 ```
 
-A host directory is uploaded recursively, like `cp -r`: into an existing guest directory under its own name, or as the destination path itself, each file keeping its permission bits unless `--mode` is given. A download copies one file; a guest directory is refused. One side must be a local path: from v1.41.1 two sides of the form `machine:/path` are refused with `cannot copy directly between two machines`, and a side with no machine name or no guest path, such as `:/x` or `dev:`, is read as a local path rather than a machine.
+A host directory is uploaded recursively, like `cp -r`: into an existing guest directory under its own name, or as the destination path itself. Each file keeps its permission bits unless `--mode` is given. A download copies one file; a guest directory is refused.
+
+One side must be a local path. From v1.41.1 two sides of the form `machine:/path` are refused with `cannot copy directly between two machines`, and a side with no machine name or no guest path, such as `:/x` or `dev:`, is read as a local path rather than a machine.
 
 `/workspace` persists across `exec` sessions and stop/start cycles. It is a directory on the machine's storage disk unless the machine was made with `--no-workspace`. For files larger than the copy limit, mount a directory with `--volume`.
 
@@ -407,11 +409,9 @@ of its own: its hostname is the new machine's name. Add `--keep-identity` to kee
 machine ID the checkpoint was saved with, which is what rewinding one machine to an earlier save
 point wants. Do not run two machines from one checkpoint with it.
 
-`machine checkpoint-requirements --name NAME` prints, as JSON and without pausing the machine, what
-a restore of it needs: the architecture, the engine version, the checkpoint format, the device
-profile, the CPUs and the memory. From v1.47.1 `oldest_engine` names the oldest smolvm release that
-can continue it, which depends on what the machine uses. It refuses whatever `machine checkpoint` refuses without
-`--host-mounts`, so a machine with a host mount is refused too.
+`machine checkpoint-requirements --name NAME` prints, as JSON and without pausing the machine, what a restore of it needs: the architecture, the engine version, the checkpoint format, the device profile, the CPUs and the memory. From v1.47.1 `oldest_engine` names the oldest smolvm release that can continue it, which depends on what the machine uses.
+
+It refuses whatever `machine checkpoint` refuses without `--host-mounts`, so a machine with a host mount is refused too.
 
 Because a live checkpoint carries the topology it was captured with, `--from` on a checkpoint rejects flags that would change it, including `--cpus`, `--mem`, `--storage`, and `--overlay`, naming the option: `cpus cannot be set when restoring a live checkpoint`. Its environment can still be set with `-e`. Use `--staging-dir` on the capture when the default location has too little room for the temporary assets.
 
@@ -431,17 +431,20 @@ can only re-authorize the checkpoint's own`, followed by the binding as it was c
 given no `--credential` is created, but `machine start` refuses it, because it would intercept
 HTTPS to the bound hosts without adding a value.
 
-A restore runs with the network its checkpoint was captured with, allow list included. On a
-checkpoint captured on `virtio-net` the egress policy can change, because the host enforces it:
-`--allow-cidr`, `--block-private` and the egress rules each replace their own part of the captured
-policy, and a part not named stays as captured. `--allow-host` replaces the captured hosts and the
-captured CIDRs together, because each host is resolved to addresses that become the new CIDR list;
-pass `--allow-cidr` again for any range to keep. A checkpoint that allowed only
-`example.org`, restored with `--allow-host example.com`, allows only `example.com`; restored with
-`--allow-cidr 1.1.1.1/32`, it allows `example.org` and that address; restored with
-`--block-private` alone, it keeps its allow list. Networking itself, the backend, the DNS resolver
-and options, a named network and the guest subnet stay as captured, and asking to change one is
-refused:
+A restore runs with the network its checkpoint was captured with, allow list included. On a checkpoint captured on `virtio-net` the egress policy can change, because the host enforces it:
+
+- `--allow-cidr`, `--block-private` and the egress rules each replace their own part of the captured policy, and a part not named stays as captured.
+- `--allow-host` replaces the captured hosts and the captured CIDRs together, because each host is resolved to addresses that become the new CIDR list. Pass `--allow-cidr` again for any range to keep.
+
+For example, a checkpoint that allowed only `example.org`:
+
+| Restored with | Allows |
+|---|---|
+| `--allow-host example.com` | Only `example.com` |
+| `--allow-cidr 1.1.1.1/32` | `example.org` and that address |
+| `--block-private` alone | Its captured allow list |
+
+Networking itself, the backend, the DNS resolver and options, a named network and the guest subnet stay as captured, and asking to change one is refused:
 
 ```text
 networking cannot be set when restoring a live checkpoint: the guest resumes with the devices and resources it was captured with
@@ -457,14 +460,14 @@ the differences:
 smolvm machine checkpoint --name dev --store ./store -o ./store/dev.checkpoint
 ```
 
-Like a single-file checkpoint, a stored one does not need the machine started `--branchable`.
-`machine checkpoint-log PATH` shows the generations a store holds and the command to restore any
-of them, `machine create --from PATH --at '~N'` restores the one N generations back (quote it in
-zsh), and `machine checkpoint-prune` removes what nothing references. `machine checkpoint-warm
---from PATH` prepares a store so a later restore clones a kept copy rather than rebuilding its
-RAM; `--restore-cache-entries` sets how many checkpoints stay ready, three by default, and
-`--restore-cache-gib` caps what they may hold together, 16 GiB by default. Both flags are also
-accepted on `machine create`.
+Like a single-file checkpoint, a stored one does not need the machine started `--branchable`. These commands work on a store:
+
+- `machine checkpoint-log PATH` shows the generations it holds and the command to restore any of them.
+- `machine create --from PATH --at '~N'` restores the one N generations back (quote it in zsh).
+- `machine checkpoint-prune` removes what nothing references.
+- `machine checkpoint-warm --from PATH` prepares it so a later restore clones a kept copy rather than rebuilding its RAM.
+
+`machine checkpoint-warm` and `machine create` take two cache flags: `--restore-cache-entries` sets how many checkpoints stay ready, three by default, and `--restore-cache-gib` caps what they may hold together, 16 GiB by default.
 
 See [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots) for what a checkpoint preserves and where it can be restored.
 
@@ -475,7 +478,9 @@ smolvm machine pause --name dev
 smolvm machine resume --name dev
 ```
 
-`machine pause` saves the machine's memory and disks and stops it. `machine resume` continues its processes where they were, on the same host. A command sent to a paused machine fails with `machine 'dev' is paused`. A pause is refused, and the machine keeps running, when it uses something a checkpoint cannot hold, such as a `--secret-*` value, `--gpu` or an image given as a directory. [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots) lists them. From v1.46.2 a machine with a bucket mounted can be paused too, though not checkpointed. A [CUDA machine](/docs/introduction/concepts/gpu#stop-or-pause-a-cuda-machine) needs `--cuda` on the resume.
+`machine pause` saves the machine's memory and disks and stops it. `machine resume` continues its processes where they were, on the same host. A command sent to a paused machine fails with `machine 'dev' is paused`.
+
+A pause is refused, and the machine keeps running, when it uses something a checkpoint cannot hold, such as a `--secret-*` value, `--gpu` or an image given as a directory. [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots) lists them. From v1.46.2 a machine with a bucket mounted can be paused too, though not checkpointed. A [CUDA machine](/docs/introduction/concepts/gpu#stop-or-pause-a-cuda-machine) needs `--cuda` on the resume.
 
 ### Change a running machine
 
@@ -503,13 +508,11 @@ next request:
 NOTION_API_KEY=secret_new... smolvm machine credentials refresh --name notes
 ```
 
-Name bindings, as in `machine credentials refresh --name notes notion`, to refresh only those;
-with none, every binding is read. A binding whose variable is unset or empty, an unknown binding,
-and a machine with no bindings are refused. When a `--secret-command` sets a
-binding's variable, refresh runs that command again instead, and the shell needs no variable set.
-On a stopped machine it changes nothing and says so, since the next `machine start` reads the
-values from its own environment. A machine created through `smolvm serve` takes its values from
-the API route instead, and the command refuses it with that route's path.
+Name bindings, as in `machine credentials refresh --name notes notion`, to refresh only those; with none, every binding is read. A binding whose variable is unset or empty, an unknown binding, and a machine with no bindings are refused.
+
+- **When a `--secret-command` sets a binding's variable**, refresh runs that command again instead, and the shell needs no variable set.
+- **On a stopped machine** it changes nothing and says so, since the next `machine start` reads the values from its own environment.
+- **A machine created through `smolvm serve`** takes its values from the API route instead, and the command refuses it with that route's path.
 
 From v1.36.0, `machine credentials add` and `remove` change which bindings a machine has:
 
@@ -518,30 +521,25 @@ GH_TOKEN=ghp_... smolvm machine credentials add --name web --credential gh=GH_TO
 smolvm machine credentials remove --name web gh
 ```
 
-`add` takes the same `--credential` form as `machine create`, needs each variable set in the shell
-that runs it, and replaces a binding of the same name. On a running machine that started with at
-least one binding it takes that value with no restart: new commands get the placeholder and the
-host substitutes it from the next request, and a new host is trusted by the guest at once on a
-machine started on v1.36.1 or later. A running machine that smolvm v1.34 to v1.36 booted with at
-least one binding keeps the bindings it is running with when v1.37.0 or later changes them: `add`
-and `remove` save the change, apply it from the next start and fail with
-`it was started by an older smolvm`, while `machine credentials refresh` still changes its values at
-once. A stopped machine, or a running one that started without bindings, takes the change at its
-next start, which reads the value from the environment of `machine start`. On a running machine that
-started without bindings, every HTTPS request from a command started after the change fails its
-certificate check until that restart, to a host with no binding too, so stop and start it right
-away. A host outside the machine's `--allow-host` list, a variable that is unset, an unknown binding
-and a missing machine are refused. From v1.37.0 a value longer than 8 KiB (8192 bytes) is refused
-too, by `add` and `refresh`. A longer value read when a request is made, from a `[secrets]` file or
-the environment `machine start` saw, is not refused up front: each request that carries its
-placeholder to the bound host fails with `502` and `smolvm credentials: credential unavailable`, and
-with `:set-header` every request to that host fails. From v1.37.0 `add` on a machine whose
-networking is off is refused rather than turning networking on: bindings need it. After `remove` on
-a running machine, the host the binding covered stays on the interceptor until the machine stops:
-nothing is substituted, the old placeholder is refused with a `403`, and the host is still held to
-HTTP/1.1, so WebSocket upgrades and gRPC are refused and a `br` or `zstd` response is answered
-`502`. From v1.36.1 `machine ls --json` and `machine status --json` list each binding's `name`,
-`env_var` and `hosts`, never its value.
+`add` takes the same `--credential` form as `machine create`, needs each variable set in the shell that runs it, and replaces a binding of the same name. When the change applies depends on the machine:
+
+- **Running, started with at least one binding, except the next case:** it takes the value with no restart. New commands get the placeholder and the host substitutes it from the next request. A new host is trusted by the guest at once on a machine started on v1.36.1 or later.
+- **Running, booted by smolvm v1.34 to v1.36 with at least one binding:** it keeps the bindings it is running with when v1.37.0 or later changes them. `add` and `remove` save the change, apply it from the next start and fail with `it was started by an older smolvm`, while `machine credentials refresh` still changes its values at once.
+- **Stopped, or running but started without bindings:** it takes the change at its next start, which reads the value from the environment of `machine start`.
+
+On a running machine that started without bindings, every HTTPS request from a command started after the change **fails its certificate check until that restart**, to a host with no binding too, so stop and start it right away.
+
+These are refused:
+
+- a host outside the machine's `--allow-host` list, a variable that is unset, an unknown binding and a missing machine;
+- from v1.37.0, a value longer than 8 KiB (8192 bytes), by `add` and `refresh`;
+- from v1.37.0, `add` on a machine whose networking is off, rather than turning networking on: bindings need it.
+
+A longer value read when a request is made, from a `[secrets]` file or the environment `machine start` saw, is not refused up front. Each request that carries its placeholder to the bound host fails with `502` and `smolvm credentials: credential unavailable`, and with `:set-header` every request to that host fails.
+
+After `remove` on a running machine, the host the binding covered stays on the interceptor until the machine stops. Nothing is substituted, and the old placeholder is refused with a `403`. The host is still held to HTTP/1.1, so WebSocket upgrades and gRPC are refused and a `br` or `zstd` response is answered `502`.
+
+From v1.36.1 `machine ls --json` and `machine status --json` list each binding's `name`, `env_var` and `hosts`, never its value.
 
 ### Resize a running machine
 
@@ -549,15 +547,13 @@ HTTP/1.1, so WebSocket upgrades and gRPC are refused and a `br` or `zstd` respon
 smolvm machine resize --name dev --cpus 4 --mem 2048
 ```
 
-`machine resize` grows a running machine without rebooting it, and the guest sees the change at
-once: `nproc` and `/proc/meminfo` report the new figures on the next command. It takes `--cpus`,
-`--mem`, `--storage` and `--overlay`, at least one of them. Memory, storage and overlay grow only,
-and platform alignment applies to a memory target. CPU shrinking works only on Linux, on compatible
-x86_64 runtimes and from v1.37.3 on arm64; a Mac refuses it with `live CPU shrink requires Linux
-with offline-CPU checkpoint support; no CPUs changed`. To make a smaller machine on any host, stop it and use `machine update`. A memory
-grow the host cannot back is refused with `insufficient host or VMM parent memory headroom for
-requested growth`, and the machine keeps running at its old size. A storage disk kept as a
-file on the host holds at most 16000 GiB, and from v1.47.0 a resize past that is refused.
+`machine resize` grows a running machine without rebooting it, and the guest sees the change at once: `nproc` and `/proc/meminfo` report the new figures on the next command. It takes `--cpus`, `--mem`, `--storage` and `--overlay`, at least one of them.
+
+- **Memory, storage and overlay** grow only, and platform alignment applies to a memory target. A memory grow the host cannot back is refused with `insufficient host or VMM parent memory headroom for requested growth`, and the machine keeps running at its old size.
+- **CPU shrinking** works only on Linux, on compatible x86_64 runtimes and from v1.37.3 on arm64. A Mac refuses it with `live CPU shrink requires Linux with offline-CPU checkpoint support; no CPUs changed`.
+- **A storage disk kept as a file** on the host holds at most 16000 GiB, and from v1.47.0 a resize past that is refused.
+
+To make a smaller machine on any host, stop it and use `machine update`.
 
 ### Update a machine
 
@@ -567,10 +563,9 @@ smolvm machine update --name dev --cpus 6 --mem 12288
 smolvm machine start --name dev
 ```
 
-`machine update` changes configuration for the next start, so the machine must be stopped first,
-and it says so rather than guessing: on a running machine the command fails with `invalid vm state:
-expected stopped, got Running`. Labels, the allow list, published TCP ports and, from v1.37.0,
-environment variables are the exceptions, when an update changes only them, and a host directory can be mounted into a running machine with `machine mount add`, below.
+`machine update` changes configuration for the next start, so the machine must be stopped first. On a running machine the command fails with `invalid vm state: expected stopped, got Running`.
+
+Labels, the allow list, published TCP ports and, from v1.37.0, environment variables are the exceptions, when an update changes only them. A host directory can be mounted into a running machine with `machine mount add`, below.
 
 ```bash
 smolvm machine update --name dev -e LOG_LEVEL=debug
@@ -580,18 +575,19 @@ smolvm machine update --name dev --remove-env LOG_LEVEL
 On a running machine each prints `running; new commands get it now, processes already running keep
 theirs until restarted`, and the change is kept for later starts.
 
-On a stopped machine it also takes `--remove-volume [HOST:]GUEST`, `--no-gpu`,
-`--no-rosetta` and `--no-egress-interceptor` to take a setting back out, and `--storage` and
-`--overlay` to grow the disks of a machine that has started at least once; on one that never
-started they fail with `open disk: No such file or directory`. From v1.45.11 `--remove-volume` takes the
-guest path alone, and one update can take a mount away and put another in its place:
+On a stopped machine it also takes:
+
+- `--remove-volume [HOST:]GUEST`, `--no-gpu`, `--no-rosetta` and `--no-egress-interceptor` to take a setting back out.
+- `--storage` and `--overlay` to grow the disks of a machine that has started at least once. On one that never started they fail with `open disk: No such file or directory`.
+
+From v1.45.11 `--remove-volume` takes the guest path alone, and one update can take a mount away and put another in its place:
 
 ```bash
 smolvm machine update --name dev --remove-volume /app -v ./other:/app
 ```
 
 From v1.38.0 it also replaces the workload command of a stopped machine, from its next start. The
-command goes after `--`, and a command without it is refused rather than guessed at:
+command goes after `--`, and a command without it is refused:
 
 ```bash
 smolvm machine update --name dev -- python -m http.server 8000
@@ -603,33 +599,29 @@ created without it; `--remove-allow-private CIDR` closes one again, written as i
 `--reset-allow-private` keeps only this update's `--allow-private` ranges, so with none it closes
 them all and keeps the block.
 
-It also edits the egress policy, which is otherwise fixed at create time. `--allow-host`,
-`--allow-host-pattern`, `--allow-cidr`, `--allow-udp` and `--outbound-localhost-only` add to the
-policy, and `--remove-allow-host`, `--remove-allow-cidr` and `--remove-allow-udp` take entries back out; `--net` and `--no-net` turn
-networking on and off, and from v1.36.0 `--no-net` also drops `--block-private`, a `--guest-subnet`, a
-named `--network` and the machine's credential bindings. `--dns-option` and `--clear-dns-options` change the resolver options for the
-next start; a checkpoint resumes with the options it was captured with, and `machine create --from`
-a checkpoint with a different set is refused. On a stopped machine the new policy applies from the next start, and only
-the named destinations answer afterwards:
+It also edits the egress policy, which is otherwise fixed at create time:
+
+- **Add entries** with `--allow-host`, `--allow-host-pattern`, `--allow-cidr`, `--allow-udp` and `--outbound-localhost-only`.
+- **Take entries out** with `--remove-allow-host`, `--remove-allow-cidr` and `--remove-allow-udp`.
+- **Turn networking on and off** with `--net` and `--no-net`. From v1.36.0 `--no-net` also drops `--block-private`, a `--guest-subnet`, a named `--network` and the machine's credential bindings.
+- **Change the resolver options** for the next start with `--dns-option` and `--clear-dns-options`. A checkpoint resumes with the options it was captured with, and `machine create --from` a checkpoint with a different set is refused.
+
+On a stopped machine the new policy applies from the next start, and only the named destinations answer afterwards:
 
 ```bash
 smolvm machine update --name dev --allow-host example.com
 smolvm machine start --name dev
 ```
 
-On a running machine that was started with an allow list, an update that only changes the list and
-keeps one in force applies at once, from the machine's next connection or DNS lookup, and the
-command reports `running; applies now`. A removed name's addresses are refused at once, including
-when the new list names no host at all. That covers hosts, patterns, CIDRs, UDP allows,
-`--outbound-localhost-only` and `--reset-allow-list` with the entries to keep. A change that would lift the list, or give one to a running
-machine that has none, is refused until the machine is stopped. From v1.38.0 `machine create
---allow-host` keeps the name only, and `machine start` resolves it again, so removing the host
-closes its addresses too. A machine created by an earlier release also holds the addresses its
-create resolved the name to, which look like `--allow-cidr` entries and stay allowed after the
-name goes; take those out with `--remove-allow-cidr`, or replace the whole list with
-`--reset-allow-list` and the entries to keep, which leaves exactly those. Removing the last host or
-CIDR is refused, since it would allow every host: pass `--net` to mean that. `machine status
---json` and `machine ls --json` show the list as `allowed_hosts` and `allowed_cidrs`.
+On a running machine that was started with an allow list, an update that only changes the list and keeps one in force applies at once, from the machine's next connection or DNS lookup, and the command reports `running; applies now`. That covers hosts, patterns, CIDRs, UDP allows, `--outbound-localhost-only` and `--reset-allow-list` with the entries to keep. A removed name's addresses are refused at once, including when the new list names no host at all.
+
+A change that would lift the list, or give one to a running machine that has none, is refused until the machine is stopped.
+
+Running or stopped, removing the last host or CIDR is refused, since it would allow every host. To mean that, stop the machine and pass `--net`.
+
+From v1.38.0 `machine create --allow-host` keeps the name only, and `machine start` resolves it again, so removing the host closes its addresses too. A machine created by an earlier release also holds the addresses its create resolved the name to, which look like `--allow-cidr` entries and stay allowed after the name goes. Take those out with `--remove-allow-cidr`, or replace the whole list with `--reset-allow-list` and the entries to keep, which leaves exactly those.
+
+`machine status --json` and `machine ls --json` show the list as `allowed_hosts` and `allowed_cidrs`.
 
 Published TCP ports change the same way: on any running machine, including one on the default
 backend or with no networking, `-p` and `--remove-port` apply at once and the command reports `running; applies now`. A removed port stops accepting while
@@ -645,7 +637,7 @@ smolvm machine run \
   -- python3 /app/main.py
 ```
 
-A mounted host directory is deliberately visible to the guest. Do not mount sensitive host paths into untrusted workloads.
+A mounted host directory is visible to the guest. Do not mount sensitive host paths into untrusted workloads.
 
 Add `uid=N` and optionally `gid=N` after the guest path to choose the guest user that owns the
 mount's files, so they belong to the user the workload runs as without a `chown`. Without it, the
@@ -656,11 +648,9 @@ smolvm machine create --name dev --image alpine -v "$PWD/data:/data:uid=1000"
 smolvm machine run --image alpine -v "$PWD/data:/data:ro:uid=1000,gid=1001" -- ls -ln /data
 ```
 
-`gid` defaults to the `uid`. The owner covers every file that records none of its own, which is
-every file the host creates or replaces; a file the guest creates keeps the owner it was created
-with. The option is set when the machine boots, so `machine mount add` refuses it (add the mount
-with `machine update -v` on the stopped machine instead), and a `:staged` mount, `gid=` without
-`uid=`, a non-numeric value and `smolvm pack run` refuse it too.
+`gid` defaults to the `uid`. The owner covers every file that records none of its own, which is every file the host creates or replaces. A file the guest creates keeps the owner it was created with.
+
+The option is set when the machine boots, so `machine mount add` refuses it: add the mount with `machine update -v` on the stopped machine instead. A `:staged` mount, `gid=` without `uid=`, a non-numeric value and `smolvm pack run` refuse it too.
 
 `machine mount add` mounts a host directory into a running machine without a restart, and
 `machine mount rm --target GUEST` takes it out again:
@@ -672,12 +662,9 @@ smolvm machine mount ls --name dev
 smolvm machine mount rm --name dev --target /data
 ```
 
-The directory appears at once, `:ro` makes it read-only in the guest, and `mount ls --json` lists
-what was added. Such a mount lasts until the machine stops; to keep one across restarts, add it
-with `machine update -v` while the machine is stopped. A branch of the machine starts with the
-same mounts. `mount add` refuses a stopped machine, a `:staged` mount, and a guest path that
-already has a mount, whether added this way or from the machine's configuration; `mount rm` only
-removes what `mount add` added.
+The directory appears at once, `:ro` makes it read-only in the guest, and `mount ls --json` lists what was added. Such a mount lasts until the machine stops; to keep one across restarts, add it with `machine update -v` while the machine is stopped. A branch of the machine starts with the same mounts.
+
+`mount add` refuses a stopped machine, a `:staged` mount, and a guest path that already has a mount, whether added this way or from the machine's configuration. `mount rm` only removes what `mount add` added.
 
 ### Mount an S3 bucket
 
@@ -753,13 +740,11 @@ smolvm machine start --name db && smolvm machine start --name app
 smolvm machine exec --name db -- ip -4 addr show eth0
 ```
 
-Each member gets a `100.96.N.2` address when it starts, which can change after a stop and start,
-so read it rather than hardcoding it. Names do not resolve: `app` reaches `db` by its address
-only. Each network leases addresses from its own pool, so two networks can hand out the same one.
-`--network` implies `--net`, needs the virtio-net backend, and cannot be combined with
-`--guest-subnet`. From v1.38.0 a `--deny-cidr` covering a member's address wins over membership:
-the machine's packets to that member are dropped and recorded as egress denials, which
-`machine egress-events` lists.
+Each member gets a `100.96.N.2` address when it starts, which can change after a stop and start, so read it rather than hardcoding it. Names do not resolve: `app` reaches `db` by its address only. Each network leases addresses from its own pool, so two networks can hand out the same one.
+
+`--network` implies `--net`, needs the virtio-net backend, and cannot be combined with `--guest-subnet`.
+
+From v1.38.0 a `--deny-cidr` covering a member's address wins over membership: the machine's packets to that member are dropped and recorded as egress denials, which `machine egress-events` lists.
 
 ### Moving the guest off the default range
 
@@ -796,11 +781,19 @@ So adding an egress allow list to a machine changes more than its egress. The ma
 `eth0` with a real address, and `ping` starts working, which is the opposite of what the default
 backend does above:
 
-```console
-$ smolvm machine run --net --image alpine -- ip -4 -o addr show scope global
-2: dummy0    inet 203.0.113.1/24 brd 203.0.113.255 scope global dummy0
+```bash
+smolvm machine run --net --image alpine -- ip -4 -o addr show scope global
+```
 
-$ smolvm machine run --net --allow-host example.com --image alpine -- ip -4 -o addr show scope global
+```text
+2: dummy0    inet 203.0.113.1/24 brd 203.0.113.255 scope global dummy0
+```
+
+```bash
+smolvm machine run --net --allow-host example.com --image alpine -- ip -4 -o addr show scope global
+```
+
+```text
 3: eth0    inet 100.96.0.2/30 scope global eth0
 ```
 
@@ -864,9 +857,16 @@ egress: egress policy (--allow-cidr/--allow-host/--outbound-localhost-only/--blo
 | `--guest-subnet` | IPv4 subnet for the guest link, such as `10.200.0.0/30` |
 | `--net-backend` | Networking implementation: `tsi` (default), `virtio-net`, or `host`, which shares the host's own addresses and ports |
 
-`--block-io` takes `sync`, which services one request at a time on the virtio block worker, or `async`, which submits queued raw-disk reads through a restricted Linux io_uring. `async` is worth reaching for when a workload is disk heavy on a Linux host. It is a Linux-only engine, and asking for it anywhere else does not quietly fall back: the machine refuses to start with `async block I/O is currently supported on Linux hosts only; use --block-io sync`. `machine run`, `machine create` and `smolvm pack run` all accept the flag.
+`--block-io` chooses the host engine that services the machine's disk requests. `machine run`, `machine create` and `smolvm pack run` all accept it:
 
-Defaults are 4 vCPUs, half the host's RAM as guest memory (at least 1024 MiB and at most 8192 MiB), 20 GiB of storage, and a 10 GiB overlay. A machine keeps the memory it was created with, and a pack's default stays 8192 MiB. On macOS and Linux memory is elastic: the host commits and reclaims memory according to guest use. On Windows a running machine that is not branchable reserves its full memory against the commit limit, as [CPU and memory](/docs/introduction/concepts/persistent-state-volumes-resources#cpu-and-memory) describes.
+- `sync` services one request at a time on the virtio block worker.
+- `async` submits queued raw-disk reads through a restricted Linux io_uring. Try it when a workload is disk heavy on a Linux host.
+
+`async` is Linux only and does not fall back. On any other host the machine refuses to start with `async block I/O is currently supported on Linux hosts only; use --block-io sync`.
+
+Defaults are 4 vCPUs, half the host's RAM as guest memory (at least 1024 MiB and at most 8192 MiB), 20 GiB of storage, and a 10 GiB overlay. A machine keeps the memory it was created with, and a pack's default stays 8192 MiB.
+
+On macOS and Linux memory is elastic: the host commits and reclaims memory according to guest use. On Windows a running machine that is not branchable reserves its full memory against the commit limit, as [CPU and memory](/docs/introduction/concepts/persistent-state-volumes-resources#cpu-and-memory) describes.
 
 ## How networking behaves inside a machine
 
@@ -878,8 +878,11 @@ emulating a network card. Outbound connections work and DNS works. Published por
 machine that publishes one is moved to `virtio-net` instead, which is the next section. But on
 `tsi` there is no virtual interface for the guest to show you:
 
-```console
-$ smolvm machine exec --name web -- ip link show
+```bash
+smolvm machine exec --name web -- ip link show
+```
+
+```text
 1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 ...
 2: dummy0: <BROADCAST,UP,LOWER_UP> mtu 1500 ...
 ```
@@ -890,19 +893,25 @@ own, and `ip route` shows only a placeholder route. None of that means networkin
 **`ping` does not work on this backend, and its failure is misleading.** ICMP is not TCP or UDP,
 so `tsi` does not carry it:
 
-```console
-$ smolvm machine exec --name web -- ping -c1 8.8.8.8
+```bash
+smolvm machine exec --name web -- ping -c1 8.8.8.8
+```
+
+```text
 ping: sendto: Network unreachable
 ```
 
 The machine reached the internet perfectly well a moment later:
 
-```console
-$ smolvm machine exec --name web -- wget -qO- https://example.com
+```bash
+smolvm machine exec --name web -- wget -qO- https://example.com
+```
+
+```text
 <!doctype html><html lang="en">...
 ```
 
-So check connectivity with something that speaks TCP — `wget`, `curl`, or your own client — and
+So check connectivity with something that speaks TCP (`wget`, `curl`, or your own client) and
 treat a missing interface and a failing `ping` as expected rather than as symptoms.
 
 ### When you need a real interface
@@ -910,19 +919,28 @@ treat a missing interface and a failing `ping` as expected rather than as sympto
 Pass `--net-backend virtio-net` and the guest gets an ordinary network card, its own address, and
 ICMP:
 
-```console
-$ smolvm machine create --name web --image alpine --net --net-backend virtio-net
-$ smolvm machine start --name web
-$ smolvm machine exec --name web -- ip link show
+```bash
+smolvm machine create --name web --image alpine --net --net-backend virtio-net
+smolvm machine start --name web
+smolvm machine exec --name web -- ip link show
+```
+
+```text
 1: lo: <LOOPBACK,UP,LOWER_UP> ...
 2: dummy0: <BROADCAST,NOARP> ...
 3: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 ...
-$ smolvm machine exec --name web -- ping -c1 8.8.8.8
+```
+
+```bash
+smolvm machine exec --name web -- ping -c1 8.8.8.8
+```
+
+```text
 1 packets transmitted, 1 packets received, 0% packet loss
 ```
 
 Choose `virtio-net` when the workload inspects its own interfaces, needs ICMP, or runs software
-that expects a routable address — a VPN client, a container runtime, or a network test suite.
+that expects a routable address, such as a VPN client, a container runtime, or a network test suite.
 Otherwise the default is the one to keep: it needs no interface configuration in the guest and
 carries the traffic most workloads actually make.
 
@@ -946,14 +964,11 @@ a machine created through `smolvm serve`, a host that sets `SMOLVM_PUBLISH_ADDR`
 
 ### Connection limits
 
-Each guest TCP connection or UDP flow holds one socket in the machine's host process, on both
-backends, so the host's per-process open-file limit caps how many a guest can have open at once.
-smolvm raises the soft limit to the hard limit when a machine starts. macOS caps a process at
-`kern.maxfilesperproc` files, which only root can raise, so a machine on a Mac with 8 GB, where
-`kern.maxfilesperproc` is 10240, holds about 9,900 connections at once;
-`sysctl kern.maxfilesperproc` gives the host's limit. Past the limit a connect fails in the guest with `EMFILE` on `tsi`, and on
-`virtio-net` the connection is reset and the machine log names the limit. `virtio-net` also caps a
-machine at 65,536 open TCP connections, which `SMOLVM_TCP_RELAY_CAPACITY` changes.
+Each guest TCP connection or UDP flow holds one socket in the machine's host process, on both backends, so the host's per-process open-file limit caps how many a guest can have open at once. smolvm raises the soft limit to the hard limit when a machine starts.
+
+macOS caps a process at `kern.maxfilesperproc` files, which only root can raise. A machine on a Mac with 8 GB, where `kern.maxfilesperproc` is 10240, holds about 9,900 connections at once. `sysctl kern.maxfilesperproc` gives the host's limit.
+
+Past the limit a connect fails in the guest with `EMFILE` on `tsi`. On `virtio-net` the connection is reset and the machine log names the limit. `virtio-net` also caps a machine at 65,536 open TCP connections, which `SMOLVM_TCP_RELAY_CAPACITY` changes.
 
 Outbound connections leave from the host's own local ports, which every machine on the host shares,
 and a closed connection keeps its port for the TCP TIME-WAIT. A guest that opens and closes

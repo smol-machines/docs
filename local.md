@@ -6,7 +6,7 @@ title: Local CLI Quick Start
 
 Use the `smolvm` CLI to run Linux workloads in local microVMs. Each workload gets its own guest kernel. No Docker daemon is required.
 
-## Install
+## 1. Install smolvm
 
 ### macOS and Linux
 
@@ -44,7 +44,7 @@ echo 'source <(smolvm completion zsh)' >> ~/.zshrc
 echo 'eval "$(smolvm completion bash)"' >> ~/.bashrc
 ```
 
-## Run an ephemeral machine
+## 2. Run an ephemeral machine
 
 ```bash
 smolvm machine run --net --image alpine -- sh -c \
@@ -64,7 +64,7 @@ For an interactive shell:
 smolvm machine run --net -it --image alpine -- /bin/sh
 ```
 
-## Create a persistent machine
+## 3. Create a persistent machine
 
 ```bash
 smolvm machine create --net --image alpine --name dev
@@ -81,10 +81,14 @@ This machine keeps filesystem changes across `exec` sessions and stop/start cycl
 - `machine exec` runs a command in the existing machine
 - `machine stop` stops the VM without deleting its disk state
 
+## 4. Delete the machine
+
 Delete the machine when you no longer need it:
 
 ```bash
 smolvm machine delete --name dev --force
 ```
+
+## Next steps
 
 See [Machine Lifecycle and CLI Reference](/docs/local/machine-lifecycle-cli-reference) for the selected command reference and [Examples](/docs/local/examples) for more local workflows.

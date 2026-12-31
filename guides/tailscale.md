@@ -13,7 +13,7 @@ The steps were tested on macOS with smolvm v1.41.3 and Tailscale 1.86.2 on Alpin
 - [Install smolvm](/docs/local).
 - Make an [auth key](https://tailscale.com/docs/features/access-control/auth-keys) on the Keys page of Tailscale's admin console. Turn on **Ephemeral**, so that Tailscale removes the machine some time after it goes offline, and give the key a [tag](https://tailscale.com/docs/features/tags), so that your access rules decide what the machine may reach. Make it reusable only if several machines will log in with it.
 
-## Create the machine
+## 1. Create the machine
 
 ```bash
 smolvm machine create --name ts --image alpine:3.22 --mem 1024 --cpus 2 \
@@ -58,7 +58,7 @@ smolvm machine create --name ts -s ts.smolfile --guest-subnet 10.200.0.0/30
 smolvm machine start --name ts
 ```
 
-## Join the tailnet
+## 2. Join the tailnet
 
 Read the key into your shell. Run this line by itself, paste the key and press Enter:
 
@@ -82,7 +82,7 @@ The login is now on the machine's disk, and `machine stop` and `start` need no k
 - `--secret-env` and Smolfile `[secrets]` leave the key in the environment of the machine's processes, and `machine start` fails when the host variable is missing.
 - `--credential` does not reach Tailscale's login. `tailscale up` sends the placeholder and fails with `invalid key: unable to validate API key`.
 
-## Reach the machine, and the tailnet from it
+## 3. Reach the machine, and the tailnet from it
 
 `--shields-up` blocks every connection from the tailnet. Open the machine when it has something to serve, here a test page on Alpine:
 
@@ -99,7 +99,7 @@ The other direction works with the shields up. Use a device's tailnet name, and 
 smolvm machine exec --name ts -- wget -T 12 -qO- http://OTHER-DEVICE:8080/
 ```
 
-## Leave the tailnet
+## 4. Leave the tailnet
 
 ```bash
 smolvm machine exec --name ts -- tailscale logout

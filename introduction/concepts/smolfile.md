@@ -142,12 +142,9 @@ installing packages, and not for anything a restart needs to redo. A machine
 restored from a checkpoint counts as already initialized, because the restored
 memory already contains the provisioned guest.
 
-For an ephemeral run, `image` plus `init` is baked once into a cached artifact
-and later runs of the same pair start from it. Files init wrote under the
-working directory are captured with it, so a cached run does not start with them
-missing. Pass `--no-init-cache` when init depends on live volume contents and
-cannot safely be reused, or `--rebuild-init-cache` to rebuild it once. When an init command fails, the run prints that
-command's output and its exit status.
+For an ephemeral run, `image` plus `init` is baked once into a cached artifact, and later runs of the same pair start from it. Files init wrote under the working directory are captured with it, so a cached run does not start with them missing.
+
+Pass `--no-init-cache` when init depends on live volume contents and cannot safely be reused, or `--rebuild-init-cache` to rebuild it once. When an init command fails, the run prints that command's output and its exit status.
 
 The same commands can be given on the command line with `--init`, which is
 accepted on `machine run` as well as `machine create`. When a Smolfile also sets
@@ -218,13 +215,9 @@ same code, so the spellings cannot drift apart.
 | `virtio-net` | A virtual interface served by the host-side network stack. |
 | `host` | The host's own addresses and ports, shared with the guest. Needs `net = true`; see [Sharing the host's network](/docs/local/machine-lifecycle-cli-reference#sharing-the-hosts-network). |
 
-`tsi` is the default and is enough for a workload that only makes outbound
-connections. Choose `virtio-net` when the guest needs a real network interface
-and a default route of its own, which is what anything doing its own routing
-requires: a kernel-mode VPN client such as Tailscale is the usual case. The default `virtio-net`
-link is inside the range Tailscale claims, so also pass `--guest-subnet`, as
-[Moving the guest off the default range](/docs/local/machine-lifecycle-cli-reference#moving-the-guest-off-the-default-range)
-and [Use Tailscale in a smol machine](/docs/guides/tailscale) describe.
+`tsi` is the default and is enough for a workload that only makes outbound connections. Choose `virtio-net` when the guest needs a real network interface and a default route of its own, as anything doing its own routing does. A kernel-mode VPN client such as Tailscale is the usual case.
+
+The default `virtio-net` link is inside the range Tailscale claims, so also pass `--guest-subnet`, as [Moving the guest off the default range](/docs/local/machine-lifecycle-cli-reference#moving-the-guest-off-the-default-range) and [Use Tailscale in a smol machine](/docs/guides/tailscale) describe.
 
 ```toml
 image = "alpine"
@@ -320,7 +313,15 @@ TLS_KEY = { from_file = "/absolute/path/to/tls.key" }
 NPM_TOKEN = { from_keychain = "npm/ci" }
 ```
 
-`from_env` reads a host environment variable, `from_file` reads an absolute host file path, and `from_keychain` reads a macOS Keychain or Linux Secret Service item, `SERVICE[/ACCOUNT]`, at workload launch. A Smolfile cannot run a host command for a secret: pass `--secret-command` on the command line. The resolved plaintext is injected into the guest, and the reference is stored in the machine record and resolved again at each launch on that host. A packed artifact cannot resolve one: running a pack that carries secret references is refused, and `machine create --from` the artifact is refused until a secret of the same name is bound with `--secret-env`, `--secret-file`, `--secret-keychain` or `--secret-command`. See [Isolation, networking, and credentials](/docs/introduction/concepts/isolation-networking-credentials).
+Each reference is resolved at workload launch:
+
+- `from_env` reads a host environment variable.
+- `from_file` reads an absolute host file path.
+- `from_keychain` reads a macOS Keychain or Linux Secret Service item, `SERVICE[/ACCOUNT]`.
+
+A Smolfile cannot run a host command for a secret: pass `--secret-command` on the command line. The resolved plaintext is injected into the guest. The reference is stored in the machine record and resolved again at each launch on that host.
+
+A packed artifact cannot resolve a reference. Running a pack that carries secret references is refused, and `machine create --from` the artifact is refused until a secret of the same name is bound with `--secret-env`, `--secret-file`, `--secret-keychain` or `--secret-command`. See [Isolation, networking, and credentials](/docs/introduction/concepts/isolation-networking-credentials).
 
 When the workload only needs to *use* a key in request headers, bind it as a credential instead of injecting it. The guest receives a placeholder in the variable; the host substitutes the real value only on HTTPS requests to the listed hosts, read from the `[secrets]` reference of the same variable name or from the host environment.
 

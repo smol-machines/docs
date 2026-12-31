@@ -4,12 +4,26 @@ title: "SDK Python: Drive Cloud Machines from Python"
 
 # SDK Python: Drive Cloud Machines from Python
 
-Drives smol cloud machines from Python with the smolmachines SDK, from install through create, exec, files and delete. Use when a Python program or agent tool needs to run code in a machine; when the import fails after a successful install; when every call fails with a certificate error on a fresh interpreter; when an exec that failed did not raise; or when a machine config field seems to be ignored. Do not use it for the Node SDK or for raw HTTP, which have their own packets, and do not use it to install the CLI or mint a key.
+Drives smol cloud machines from Python with the smolmachines SDK, from install through create, exec, files and delete.
+
+Use it when:
+
+- a Python program or agent tool needs to run code in a machine;
+- the import fails after a successful install;
+- every call fails with a certificate error on a fresh interpreter;
+- an exec that failed did not raise;
+- a machine config field seems to be ignored.
+
+Do not use it for the Node SDK or for raw HTTP, which have their own packets, and do not use it to install the CLI or mint a key.
 
 Verified on **smolmachines 1.32.4** from PyPI (wheel `cp39-abi3-macosx_11_0_arm64`, 43.9 MB),
 CPython **3.13.9** from python.org in a fresh venv, against **smolfleet API 0.1.0**, macOS 27.2
 arm64, on 2026-11-09, twice, each time from a fresh venv; first written on smolmachines 1.14.3 on
-2026-09-10. The published package is 1.38.1 as of 2026-12-02; on it step 1 ran, with no key, on macOS arm64, Windows x86_64 and Linux aarch64, and step 2 did not. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match. Done means a machine was created, ran a command, round-tripped a file, and
+2026-09-10.
+
+The published package is 1.38.1 as of 2026-12-02; on it step 1 ran, with no key, on macOS arm64, Windows x86_64 and Linux aarch64, and step 2 did not. What the re-runs found changed is under Corrections, and the steps and traps are corrected to match.
+
+Done means a machine was created, ran a command, round-tripped a file, and
 was deleted, with every assertion made on a value rather than on the absence of an exception.
 
 Two facts break more first attempts than anything else in this packet:
@@ -31,7 +45,7 @@ export SSL_CERT_FILE="$(./.venv/bin/python -m certifi)"
 PY=./.venv/bin/python scripts/preflight.sh
 ```
 
-```
+```text
 python=3.13.9
 module_smol=importable
 sdk_version=1.14.3
@@ -49,7 +63,7 @@ cannot open a connection is not ready and every later error would name the wrong
 SMOL_CLOUD_TOKEN=... ./.venv/bin/python scripts/verify_sdk.py
 ```
 
-```
+```text
 string_command_accepted_without_validation=ok (True)
 machine_id=mach-...
 ready_after_create=ok (True)
@@ -130,12 +144,16 @@ catches transport errors only.
 - **Windows x86_64, CPython 3.13.0 from python.org**: the local steps only, on 2026-12-02 with
   `smolmachines` 1.38.1 (the `win_amd64` wheel), twice, each in a fresh venv: the install and the
   import trap as written. The certificate trap does not appear: Windows Python reads the system
-  store, so TLS verifies before `certifi` is installed. No cloud call was made. Run again on
+  store, so TLS verifies before `certifi` is installed. No cloud call was made.
+
+  Run again on
   2026-12-04 in two sessions, twice each, on the same interpreter and `smolmachines` 1.38.1, still
   the newest on PyPI: the same results.
 - **Linux aarch64, CPython 3.12.3 from Ubuntu 24.04 with its `python3-venv` package**: the local
   steps only, on 2026-12-03 with `smolmachines` 1.38.1 (the `manylinux_2_28_aarch64` wheel), twice,
-  each in a fresh venv: the install and the import trap as written. The certificate trap does not
+  each in a fresh venv: the install and the import trap as written.
+
+  The certificate trap does not
   appear: in a venv with no `certifi`, whose default CA file is the system's
   `/usr/lib/ssl/cert.pem`, the preflight gave `tls_to_api=ok`. No cloud call was made.
 
@@ -161,7 +179,9 @@ points at it, and `exec` still returns for a failed command. These changed:
 - `ready_after_create` failed once. In five creates on this run, `machine.ready()` read right
   after `Machine.create()` returned was `False` once and `True` four times, although `create`
   documents that on the cloud it returns only when the machine is ready for work. The `exec` that
-  followed worked each time. Treat `ready()` straight after a create as a hint, and let the first
+  followed worked each time.
+
+  Treat `ready()` straight after a create as a hint, and let the first
   `exec` be the proof.
 - The error text carries the problem body. A missing machine raises `SmolError: cloud GET
   /v1/machines/mach-does-not-exist → 404: {"code":"not_found","detail":"machine not found",...}`
@@ -182,9 +202,13 @@ holds. What this SDK does with a string was not run again; pass a list, as befor
 Step 1 ran, with no key, on CPython 3.13.9 on macOS arm64, twice, the install included: `sdk_version=1.38.1`
 and `module_smol=importable`; on a fresh python.org interpreter `tls_to_api=FAILED` until `certifi`
 was installed and `SSL_CERT_FILE` pointed at it, then `tls_to_api=ok` and `result=blocked` at
-`credential=none`. Step 2 was not run on this version; the Windows run is under Platform arms. In 1.38.1
+`credential=none`.
+
+Step 2 was not run on this version; the Windows run is under Platform arms. In 1.38.1
 `MachineConfig(command="echo hi")` still passes validation and keeps the string, which the SDK then
-sends as single characters. A branch from this version did run against the cloud while verifying
+sends as single characters.
+
+A branch from this version did run against the cloud while verifying
 `cloud-machine`.
 
 ## Related packets
@@ -339,7 +363,7 @@ Reproduced on smolmachines 1.14.3 with CPython 3.13.9 on macOS arm64, 2026-09-10
 
 ### The distribution is `smolmachines`, the module is `smol`
 
-```
+```text
 pip install smolmachines        # succeeds
 python -c "import smolmachines" # ModuleNotFoundError: No module named 'smolmachines'
 python -c "import smol"         # works, smol.__version__ == 1.14.3
@@ -349,7 +373,7 @@ Nothing in the install output says so.
 
 ### A fresh python.org interpreter cannot reach the API
 
-```
+```text
 SmolError: cloud request failed: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed:
 unable to get local issuer certificate (_ssl.c:1032)
 ```
@@ -364,7 +388,7 @@ export SSL_CERT_FILE="$(python -m certifi)"
 
 After which the same call reaches the API and returns a normal error:
 
-```
+```text
 SmolError: cloud GET /v1/machines/mach-does-not-exist → 404: machine not found
 [request id: 30b220d3-...]
 ```

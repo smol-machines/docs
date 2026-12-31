@@ -4,13 +4,11 @@ title: Rust SDK
 
 # Rust SDK
 
-The Rust SDK runs microVMs from a Rust program, locally or on smol cloud, through the same
-`Machine` model the Node and Python SDKs expose, with fewer of their methods: it has no method to
-publish a port, and no jobs, port links or `keepMachineId`. For cloud routes it lacks, the crate re-exports
-the cloud client as `smolmachines::smol_cloud`. On the local target the crate drives a `smolvm`
-engine as a child process, fetching one on its own if the host has none.
+The Rust SDK runs microVMs from a Rust program, locally or on smol cloud, through the same `Machine` model the Node and Python SDKs expose. It has fewer of their methods: none to publish a port, and no jobs, port links or `keepMachineId`. For cloud routes it lacks, the crate re-exports the cloud client as `smolmachines::smol_cloud`.
 
-## Install
+On the local target the crate drives a `smolvm` engine as a child process, fetching one on its own if the host has none.
+
+## 1. Install the crate
 
 The crate is named `smolmachines`.
 
@@ -20,16 +18,19 @@ cargo add smolmachines
 
 The crate needs Rust 1.82 or newer.
 
-**The local target does not need the CLI installed.** crates.io serves source rather than
-binaries, so on the first call that asks for a local machine the crate downloads the engine
-release matching its own version and caches it; nothing is downloaded for a cloud machine. It
-looks first at `SMOLVM`, then for the engine inside an installed `smol` CLI of the same minor release,
-then for an installed `smolvm` of that minor release, at the crate's patch or newer, and only then
-downloads. Point
-`SMOLVM` at a binary to use an installed engine instead, `SMOLMACHINES_CACHE_DIR` to move the
-cache, `SMOLMACHINES_ENGINE_VERSION` to pin a different engine, and `SMOLMACHINES_NO_DOWNLOAD=1`
-to refuse the fetch, which makes a host with no engine fail rather than reach the network. The
-cloud target needs none of this.
+**The local target does not need the CLI installed.** crates.io serves source rather than binaries, so on the first call that asks for a local machine the crate downloads the engine release matching its own version and caches it. Nothing is downloaded for a cloud machine.
+
+It looks for an engine in this order, and only then downloads:
+
+1. the binary `SMOLVM` points at
+2. the engine inside an installed `smol` CLI of the same minor release
+3. an installed `smolvm` of that minor release, at the crate's patch or newer
+
+Three variables change the download, and the cloud target needs none of this:
+
+- `SMOLMACHINES_CACHE_DIR` moves the cache.
+- `SMOLMACHINES_ENGINE_VERSION` pins a different engine.
+- `SMOLMACHINES_NO_DOWNLOAD=1` refuses the fetch, which makes a host with no engine fail rather than reach the network.
 
 For the local target, the supported hosts are macOS on Apple Silicon and Linux x64 or arm64 with
 glibc 2.34 or newer, each with a hypervisor: the Hypervisor framework on macOS, KVM on Linux. From
@@ -37,7 +38,7 @@ v1.38.1, so is Windows x64 with Windows Hypervisor Platform, after the first-run
 WSL](/docs/introduction/concepts/supported-platforms#windows-and-wsl) names. The cloud target
 works anywhere the crate builds.
 
-## Create a local machine
+## 2. Create a local machine
 
 ```rust
 use smolmachines::Machine;
@@ -66,15 +67,10 @@ version, which fetches an uncached registry image on the host whenever the machi
 registry itself, so `.network(true)` is for the workload rather than the image. Pin a different
 engine with `SMOLMACHINES_ENGINE_VERSION`.
 
-`update_network(&policy)` replaces a stopped local machine's network policy with exactly the one
-given (no network, every host, or an allow list that drops whatever the machine allowed before),
-from its next start, and `network()` reads the policy back. It is local only: no Rust method changes
-a cloud machine's network, so send `PUT /v1/machines/{id}/network` as
-[Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create)
-shows. The Rust `Machine` has no method to publish a port either; the crate re-exports the cloud
-client as `smolmachines::smol_cloud`, whose `blocking::Client::set_ports(id, &[8080, 3000])`
-replaces a cloud machine's ports with the guest ports given. `smolmachines::engine_cli()` returns the path of the engine binary the crate drives, for
-a program that runs `smolvm machine exec -t` in its own terminal while the SDK manages the machine.
+- `update_network(&policy)` replaces a stopped local machine's network policy with exactly the one given, from its next start: no network, every host, or an allow list that drops whatever the machine allowed before. `network()` reads the policy back. `update_network` is local only.
+- `smolmachines::engine_cli()` returns the path of the engine binary the crate drives, for a program that runs `smolvm machine exec -t` in its own terminal while the SDK manages the machine.
+
+No Rust method changes a cloud machine's network, so send `PUT /v1/machines/{id}/network` as [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) shows. The Rust `Machine` has no method to publish a port either. The crate re-exports the cloud client as `smolmachines::smol_cloud`, whose `blocking::Client::set_ports(id, &[8080, 3000])` replaces a cloud machine's ports with the guest ports given.
 
 ## Choose local or cloud
 
