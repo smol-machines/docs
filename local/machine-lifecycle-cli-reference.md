@@ -134,7 +134,7 @@ smolvm machine monitor --name web --health-cmd 'wget -q -O /dev/null http://127.
 ```
 
 `--health-cmd` runs inside the machine through `sh -c`. `--interval` and `--health-timeout` default
-to the Smolfile's `[health]` values, else 5 seconds each, and `--health-retries`, the failures that
+to the [Smolfile](/docs/introduction/concepts/smolfile)'s `[health]` values, else 5 seconds each, and `--health-retries`, the failures that
 trigger a restart, to the Smolfile's, else 3. From v1.41.4 each must be at least 1, whether it comes from the flag or the
 Smolfile. `--restart` takes `never`, `always`, `on-failure` or `unless-stopped` and overrides the Smolfile's `[restart]`
 policy.
@@ -188,7 +188,7 @@ The pressure lines are the guest kernel's stall information from `/proc/pressure
 last 10 and 60 seconds in which some task, or every task, waited for that resource, which tells a
 starved machine from a busy one.
 
-When `smolvm serve` or an embedding SDK reaped a machine's VM, `machine status` also shows
+When [`smolvm serve`](/docs/local/local-api-smolvm-serve) or an embedding SDK reaped a machine's VM, `machine status` also shows
 `last exit`, naming an out-of-memory or seccomp kill (`last_exit` in `--json`). A machine started
 from the CLI leaves no such record.
 

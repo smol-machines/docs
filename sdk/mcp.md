@@ -125,7 +125,7 @@ Returns `{ machine, source, ms }`, where `machine` is the child. The child can b
 
 ### `smol_checkpoint`
 
-Saves a running machine's complete state (memory, processes and disks) as a checkpoint that `smol_restore` starts a new machine from. The machine keeps running.
+Saves a running machine's complete state (memory, processes and disks) as a [checkpoint](/docs/introduction/concepts/forks-and-snapshots) that `smol_restore` starts a new machine from. The machine keeps running.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|

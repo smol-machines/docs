@@ -14,7 +14,7 @@ How far that goes depends on the host. On an Apple M4 with v1.33.0, the guest's 
 
 Vulkan support depends on the host graphics stack. It is not available on native Windows: the current release accepts `--gpu` there without effect, and the guest gets no `/dev/dri`.
 
-Enable it with `--gpu`, `gpu = true` in a Smolfile, or `gpu: true` / `gpu=True` in the local SDK:
+Enable it with `--gpu`, `gpu = true` in a [Smolfile](/docs/introduction/concepts/smolfile), or `gpu: true` / `gpu=True` in the local SDK:
 
 ```bash
 smolvm machine run --gpu --net --image alpine -- sh -c \

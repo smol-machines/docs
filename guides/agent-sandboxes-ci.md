@@ -87,7 +87,7 @@ on the host and attachments. See the [checkpoint reference](/docs/introduction/c
 
 ## Prebuild repeated environments
 
-To prebuild dependencies, create a machine from the Smolfile, start it once so its `init` commands run, stop it, then pack it:
+To prebuild dependencies, create a machine from a [Smolfile](/docs/introduction/concepts/smolfile), start it once so its `init` commands run, stop it, then pack it:
 
 ```bash
 smolvm machine create --name ci-source -s Smolfile
@@ -166,4 +166,6 @@ smolvm machine delete --name ci-job --force
 exit "$status"
 ```
 
-SDK callers should delete machines in `finally` blocks or use the Python context manager. Add a TTL for cloud jobs when the SDK or API supports it so process crashes do not leave machines running indefinitely.
+SDK callers should delete machines in `finally` blocks or use the Python context manager. Set a [TTL](/docs/cloud/lifecycle-storage-networking#automatic-cleanup) on cloud jobs so that a process crash does not leave a machine running.
+
+To run existing GitHub Actions jobs on smol machines, use [smol ci](/docs/cloud/ci).

@@ -198,3 +198,5 @@ To finish, stop the emulator, then delete the machine and everything on its disk
 smolvm machine exec --name android -- /opt/android/platform-tools/adb emu kill
 smolvm machine delete --name android -f
 ```
+
+To keep the installed emulator for later, [stop the machine](/docs/introduction/concepts/machines-and-lifecycle) and do not delete it. [Supported Platforms](/docs/introduction/concepts/supported-platforms) lists the hosts smolvm runs on.

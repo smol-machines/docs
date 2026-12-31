@@ -45,7 +45,7 @@ Run `smol <command> --help` for every flag of a command.
 | `smol new` | Scaffold a project: app code, a Smolfile and a README, from the `flask` or `node` template |
 | `smol machine ...` | A machine's whole lifecycle, below |
 | `smol kubernetes ...` | A local development Kubernetes cluster in one machine, below |
-| `smol file init`, `up`, `down` | Create a Smolfile, and bring its machine up or down |
+| `smol file init`, `up`, `down` | Create a [Smolfile](/docs/introduction/concepts/smolfile), and bring its machine up or down |
 | `smol pack create`, `push`, `pull`, `inspect` | Build and publish `.smolmachine` artifacts |
 | `smol registry ls`, `catalog`, `tags`, `login`, `logout` | Browse registries and store their credentials |
 | `smol auth login`, `logout`, `status` | Sign in to smol cloud and its registry |

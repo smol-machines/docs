@@ -135,3 +135,5 @@ The labels have no rates of their own. They change how many machines a job uses:
 - `smol-cheap` usually costs less, because it fans out only where that costs little more than running serially.
 
 Rates are on the [pricing page](/pricing).
+
+To run a job in a machine on your own computer instead, see [Agent Sandboxes and CI](/docs/guides/agent-sandboxes-ci).

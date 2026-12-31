@@ -163,7 +163,7 @@ Do not automatically retry invalid input, authentication failures, or arbitrary 
 
 The [cloud-errors](/docs/guides/skills/cloud-errors) skill packet provokes each of these failures on purpose and shows what a client must branch on, including the ones that arrive as HTTP 200.
 
-The local `smolvm serve` API uses `/api/v1`. Generate the OpenAPI document for the installed version:
+The local [`smolvm serve`](/docs/local/local-api-smolvm-serve) API uses `/api/v1`. Generate the OpenAPI document for the installed version:
 
 ```bash
 smolvm serve openapi

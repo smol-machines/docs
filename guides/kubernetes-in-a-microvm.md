@@ -179,7 +179,7 @@ smolvm machine exec --name k8s -- k3d cluster create dev --no-lb
 smolvm machine exec --name k8s -- kubectl get nodes
 ```
 
-Pin the k3d version in CI instead of downloading `latest`. Add k3d and kubectl to your own Smolfile when this becomes a repeated workflow.
+Pin the k3d version in CI instead of downloading `latest`. Add k3d and kubectl to your own [Smolfile](/docs/introduction/concepts/smolfile) when this becomes a repeated workflow.
 
 ## Two required runtime details
 

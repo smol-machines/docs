@@ -10,7 +10,7 @@ The public catalog is at [smolmachines.com/registry](/registry). Official artifa
 
 ## Pull an official artifact
 
-Check the catalog for available architectures before pulling. A `.smolmachine` artifact is architecture-specific.
+Check the catalog for available architectures before pulling. A [`.smolmachine`](/docs/introduction/concepts/packs-and-smolmachine) artifact is architecture-specific.
 
 ```bash
 smolvm pack pull \

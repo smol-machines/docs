@@ -47,3 +47,5 @@ can write to it.
 Using the Cloud API does not require a local hypervisor. A client can create smol cloud machines from any environment that can authenticate and reach the API, subject to the SDK or HTTP client's own platform support.
 
 Cloud guests are Linux. Native Windows host support does not imply Windows guest support in smol cloud.
+
+For running smolvm on your own servers, see [Self-Hosting smolvm](/docs/local/self-hosting).

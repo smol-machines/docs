@@ -33,7 +33,7 @@ An explicitly set variable always wins, so `SMOLVM_SECCOMP=off` remains the esca
 
 Local smolvm guest networking is off by default, and a machine usually does not need it for its image: `machine create` fetches a registry image on the host, and an ephemeral run starts from a shared seed, or from a copy the host fetches when no seed serves it, as the [CLI reference](/docs/local/machine-lifecycle-cli-reference) describes. Beyond the image, enable guest networking only when the workload must resolve DNS, call an external service, or accept published traffic. A networked machine resolves names through the host's own resolver, so a VPN or corporate network that only answers DNS from its own resolver works without extra configuration. From v1.40.11 it reads the host's resolvers again as they change, so a machine left running on a laptop that moves to another network keeps resolving names. Pass `--dns <IP>` to point the guest somewhere else, and `--dns-option` to add resolver options such as `timeout:1`. A cloud machine created without a `network` block gets open outbound access by default; set `network` explicitly when egress policy matters, and change it later with `PUT /v1/machines/{id}/network`, as [Change a machine after create](/docs/cloud/lifecycle-storage-networking#change-a-machine-after-create) describes.
 
-Egress can be restricted with hostname and CIDR allow lists. A platform policy also blocks selected sensitive address ranges. To keep the public internet open while closing everything private, pass `--block-private`: it blocks the LAN, internal and link-local ranges, cloud metadata, carrier-grade NAT, the host's loopback and, from smolvm v1.38.2, every address the host itself holds, such as a public IPv6 or a VPN address. `--allow-private CIDR` reopens one private range under it, such as an internal registry, and cloud metadata stays blocked whatever it names. In a Smolfile these are `block_private` and `allow_private` under `[network]`. To refuse a range outright, pass `--deny-cidr CIDR` (Smolfile `deny_cidrs` under `[network]`): a deny is checked before any allow, so it wins over every allow list, and it implies `--net`.
+Egress can be restricted with hostname and CIDR allow lists. A platform policy also blocks selected sensitive address ranges. To keep the public internet open while closing everything private, pass `--block-private`: it blocks the LAN, internal and link-local ranges, cloud metadata, carrier-grade NAT, the host's loopback and, from smolvm v1.38.2, every address the host itself holds, such as a public IPv6 or a VPN address. `--allow-private CIDR` reopens one private range under it, such as an internal registry, and cloud metadata stays blocked whatever it names. In a [Smolfile](/docs/introduction/concepts/smolfile) these are `block_private` and `allow_private` under `[network]`. To refuse a range outright, pass `--deny-cidr CIDR` (Smolfile `deny_cidrs` under `[network]`): a deny is checked before any allow, so it wins over every allow list, and it implies `--net`.
 
 An allow list of hostnames is enforced by address, so another site served from an allowed host's address, as on a shared CDN, is reachable too. From smolvm v1.45.0 `--enforce-sni` on `machine run` and `machine create` (Smolfile `enforce_sni` under `[network]`) also requires each connection to name an allowed host, in the TLS server name or the HTTP `Host` header:
 
@@ -59,6 +59,8 @@ in kernel mode, needs the guest's tunnel device. An image workload gets
 isolation boundary and the workload runs VM-grade. Adding `--unprivileged` moves
 the workload to a reduced device view that does not include it, so a tunnel
 client and `--unprivileged` are mutually exclusive.
+
+To put a machine on your private network, see [Use Tailscale in a smol machine](/docs/guides/tailscale).
 
 ## Secrets and SSH keys
 
@@ -96,6 +98,8 @@ The value is read on the host for every request, from a `[secrets]` reference of
 Every response from a credential host is scrubbed of the values its bindings carry, so a host that echoes a request back hands the guest the placeholder, not the value. To keep that check complete, requests to those hosts go out with `Accept-Encoding: identity` and without `Range`; a response compressed anyway with gzip or deflate is decoded for the check, and any other encoding is refused.
 
 Clients that honor `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`, `NODE_EXTRA_CA_CERTS` or `DENO_CERT` work unmodified; the guest is given a bundle of the image's own roots plus a per-machine CA at `/run/smolvm/ca-bundle.pem`. From v1.37.0, in a machine with an image, Chrome and Chromium, which read none of those variables, trust the machine's CA through a managed `CACertificates` policy written to `/etc/chromium/policies/managed` and `/etc/opt/chrome/policies/managed`; a host bound while the machine runs is trusted from the browser's next launch. A machine without an image gets the bundle but not the policy. Substitution covers HTTPS on port 443 and a credential selects the `virtio-net` backend on its own.
+
+To keep the key in a secrets manager, see [Use Infisical with smol machines](/docs/guides/infisical).
 
 ## Practical boundary
 

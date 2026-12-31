@@ -17,7 +17,7 @@ export SMOL_CLOUD_URL="https://api.smolmachines.com"
 
 A machine is in one project, or in none, under the account itself, where every credential that is not limited reaches it. A machine's checkpoints and managed agent sessions are in its project. A branch lands in its source's project, and a machine restored from a checkpoint lands in the checkpoint's project.
 
-Volumes, cache disks, stored credentials, registry logins, the account's own registry images, custom domains, groups, usage and billing belong to the account, never to a project. A limited credential is kept away from them, as [What a limited credential can do](#what-a-limited-credential-can-do) lists.
+Volumes, cache disks, stored credentials, registry logins, the account's own [registry](/docs/cloud/registry) images, custom domains, groups, usage and billing belong to the account, never to a project. A limited credential is kept away from them, as [What a limited credential can do](#what-a-limited-credential-can-do) lists.
 
 Projects work on your own account and on an [organization](/docs/cloud/organizations) alike. An account holds at most 500 projects.
 

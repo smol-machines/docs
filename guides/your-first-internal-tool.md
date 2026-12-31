@@ -23,7 +23,7 @@ buttons — plus two files worth knowing about:
 
 - `app.py` — the whole app, one file on purpose. Edit it freely, or point your
   AI assistant at it and describe the tool you actually need.
-- `Smolfile` — how it runs: the base image, CPU and memory, and which port it
+- [`Smolfile`](/docs/introduction/concepts/smolfile): how it runs: the base image, CPU and memory, and which port it
   serves on. It lives next to the code, so *how this deploys* is visible and
   reviewable like everything else.
 
