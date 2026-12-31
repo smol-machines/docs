@@ -44,7 +44,11 @@ The answer is `201` with the project:
 {"id": "proj-...", "name": "acme", "machineCount": 0, "createdAt": "..."}
 ```
 
-A name is 1 to 63 letters, digits, `-` and `_`, starts and ends with a letter or digit, and is unique in the account. A name already taken answers `409` with code `project_name_taken`. A name outside those rules answers `400` with code `bad_request`. `none` is refused with `422` and code `unprocessable`, because the machine list reads it as "no project", and so is a name shaped like a project id.
+A name is 1 to 63 letters, digits, `-` and `_`, starts and ends with a letter or digit, and is unique in the account. These are refused:
+
+- A name already taken: `409` with code `project_name_taken`.
+- A name outside those rules: `400` with code `bad_request`.
+- `none`, because the machine list reads it as "no project", and a name shaped like a project id: `422` with code `unprocessable`.
 
 `GET /v1/projects` (`machine:read`) lists the projects the caller reaches, each with `machineCount`, its live machines. `PATCH /v1/projects/{id}` with `{"name": "..."}` renames one.
 
@@ -174,7 +178,9 @@ curl --fail-with-body -X PATCH "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/project"
   -d '{"project": "globex"}'
 ```
 
-The machine moves with its branches, at any depth, that sat in the same project, and with the checkpoints and agent sessions of each, in one step. The answer is `200` with the machine and its new `project`. From then on, credentials limited to the old project no longer reach it, and those limited to the new one do. A project that does not exist answers `404` with code `project_not_found`, and a machine moved or deleted by another request meanwhile answers `409`: read it again and retry.
+The machine moves in one step with its branches, at any depth, that sat in the same project, and with the checkpoints and agent sessions of each. The answer is `200` with the machine and its new `project`. From then on, credentials limited to the old project no longer reach it, and those limited to the new one do.
+
+A project that does not exist answers `404` with code `project_not_found`. A machine moved or deleted by another request meanwhile answers `409`: read it again and retry.
 
 ## Delete a project
 
@@ -187,7 +193,10 @@ An empty project is deleted with `204`. One that still holds live machines answe
 
 ## Projects or sub-organizations
 
-Both let one account run machines for others. Projects live inside one account: one balance, one set of plan limits, and the account's owners and admins see every project. They need no particular plan. A [sub-organization](/docs/cloud/organizations#sub-organizations) is a separate account under yours, with its own people, keys, credentials and activity log, billed to the parent; it comes with an Enterprise contract. A key of the parent acts only in the parent's own account, so it does not see a sub-organization's machines or projects.
+Both let one account run machines for others:
+
+- **Projects** live inside one account: one balance, one set of plan limits, and the account's owners and admins see every project. They need no particular plan.
+- **A [sub-organization](/docs/cloud/organizations#sub-organizations)** is a separate account under yours, with its own people, keys, credentials and activity log, billed to the parent. It comes with an Enterprise contract. A key of the parent acts only in the parent's own account, so it does not see a sub-organization's machines or projects.
 
 ## Errors
 

@@ -14,7 +14,9 @@ The `curl` examples assume `SMOL_CLOUD_TOKEN` and `SMOL_CLOUD_URL` are set as sh
 
 `POST /v1/machines` creates a machine record. New machines begin stopped.
 
-Add `"start": true` to create it running instead: the create goes through the same checks as a start and answers `201` with the started machine, and `"waitReady": true` with it also waits for the machine to be ready. When that start fails, the machine the request created is deleted and the error says so; only then is the same create safe to retry. Such a request lasts a whole boot, so a client with a short timeout should set `name` and, when a retry answers `409`, find the machine with `GET /v1/machines?name=<name>` rather than create it again.
+Add `"start": true` to create it running instead. The create goes through the same checks as a start and answers `201` with the started machine. `"waitReady": true` with it also waits for the machine to be ready.
+
+When that start fails, the machine the request created is deleted and the error says so; only then is the same create safe to retry. Such a request lasts a whole boot, so a client with a short timeout should set `name`. When a retry answers `409`, find the machine with `GET /v1/machines?name=<name>` rather than create it again.
 
 ### Find a machine again
 
@@ -51,13 +53,20 @@ A stopped machine has no CPU, memory or minimum charge. What its disk holds stil
 
 The create request can include:
 
-- `autoStopSeconds`: stop the machine after this many seconds of inactivity. Activity is anything dispatched to the machine (exec, sessions, file transfers, ingress traffic), and an in-flight exec keeps the machine alive even past the timeout. The timer is checked by a sweep that runs every 15 seconds, and each machine's deadline carries a fixed offset of up to a quarter of the timeout, at most 60 seconds, so expect the stop up to about 75 seconds after the idle deadline.
-  A machine that publishes a port and sets no `autoStopSeconds` can still be stopped when idle by the platform's default timeout, unless its plan includes always-on. Set `autoStopSeconds` yourself to choose the timeout; a machine with no published port is not stopped this way.
-  `0` means never auto-stop. On a plan without always-on, `0` together with `ports` is refused with `422` while an idle default is in force.
-  On the free plan, until an account makes its [first payment](/docs/cloud#1-create-an-account-and-api-key), a machine stops 3 hours after its last activity, with or without a published port: a shorter `autoStopSeconds` is kept, and a longer one, `0` or none counts as 3 hours. A background job or a resumable exec does not keep such a machine running; an exec in progress does.
-- `idleAction`: what the idle timeout does. `stop`, the default, ends the machine's processes. `pause` saves the machine, memory included, so its processes carry on when it resumes, and a machine paused this way with a published port resumes on its next request. One you paused yourself stays paused through a request to its port, which answers `503`; an exec, a terminal, a file request or `POST /v1/machines/{id}/resume` resumes it. Records show it as `idleAction`.
-- `ttlSeconds`: hard lifetime limit: the machine is deleted this many seconds after creation regardless of activity, on the same sweep and offset.
+- `autoStopSeconds`: stop the machine after this many seconds of inactivity. `0` means never auto-stop.
+- `idleAction`: what the idle timeout does. `stop`, the default, ends the machine's processes. `pause` saves the machine, memory included, so its processes carry on when it resumes. Records show it as `idleAction`.
+- `ttlSeconds`: hard lifetime limit. The machine is deleted this many seconds after creation regardless of activity, on the same sweep and offset as the idle timeout.
 - `ephemeral`: the machine is deleted (not kept as stopped) once it stops.
+
+**What counts as activity.** Anything dispatched to the machine does: exec, sessions, file transfers and ingress traffic. An in-flight exec keeps the machine alive even past the timeout.
+
+**When the stop happens.** A sweep checks the timer every 15 seconds, and each machine's deadline carries a fixed offset of up to a quarter of the timeout, at most 60 seconds. Expect the stop up to about 75 seconds after the idle deadline.
+
+**Machines with a published port.** A machine that publishes a port and sets no `autoStopSeconds` can still be stopped when idle by the platform's default timeout, unless its plan includes always-on. Set `autoStopSeconds` yourself to choose the timeout. A machine with no published port is not stopped this way. On a plan without always-on, `0` together with `ports` is refused with `422` while an idle default is in force.
+
+**The free plan.** Until an account makes its [first payment](/docs/cloud#1-create-an-account-and-api-key), a machine stops 3 hours after its last activity, with or without a published port. A shorter `autoStopSeconds` is kept, and a longer one, `0` or none counts as 3 hours. A background job or a resumable exec does not keep such a machine running; an exec in progress does.
+
+**Resuming a paused machine.** One paused by `idleAction` with a published port resumes on its next request. One you paused yourself stays paused through a request to its port, which answers `503`. An exec, a terminal, a file request or `POST /v1/machines/{id}/resume` resumes it.
 
 `POST /v1/machines/{id}/keepalive` counts as activity without running anything, and answers with `idleDeadline`, when the machine will idle out if nothing else touches it, or `null` when it never auto-stops. Only a started machine can be kept alive; any other answers `409`.
 
@@ -151,12 +160,9 @@ days unless you change it, and count toward stored size.
 
 ### One writer at a time
 
-`smol fs create project --single-writer` makes a filesystem that one machine or
-computer writes to at a time. The others read it with `:ro` or `--read-only`, and
-starting a second machine that writes to it is refused with `409`, which names the
-machine that has it. When a machine starts, a laptop that has the filesystem open
-hands over to it. To write from the laptop again, stop the machine and take the
-folder back:
+`smol fs create project --single-writer` makes a filesystem that one machine or computer writes to at a time. The others read it with `:ro` or `--read-only`. Starting a second machine that writes to it is refused with `409`, which names the machine that has it.
+
+When a machine starts, a laptop that has the filesystem open hands over to it. To write from the laptop again, stop the machine and take the folder back:
 
 ```bash
 smol machine stop --cloud --name agent
@@ -210,7 +216,9 @@ Stopping is not a backup. Delete removes the machine, and a recovery point only 
 }
 ```
 
-Credentials come from the machine's `env`: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and optionally `AWS_ENDPOINT_URL` for a service such as R2 or MinIO and `AWS_REGION`. Without them the bucket is read anonymously, which suits public datasets. The machine's agent mounts the bucket from inside the guest, as on a [local machine](/docs/local/machine-lifecycle-cli-reference#mount-an-s3-bucket), so the machine's network must reach the bucket's endpoint. A source that is not an `s3://` URL with a bucket name, or a `mountPath` that is not absolute, is refused with `400`.
+Credentials come from the machine's `env`: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and optionally `AWS_ENDPOINT_URL` for a service such as R2 or MinIO and `AWS_REGION`. Without them the bucket is read anonymously, which suits public datasets.
+
+The machine's agent mounts the bucket from inside the guest, as on a [local machine](/docs/local/machine-lifecycle-cli-reference#mount-an-s3-bucket), so the machine's network must reach the bucket's endpoint. A source that is not an `s3://` URL with a bucket name, or a `mountPath` that is not absolute, is refused with `400`.
 
 ### Recovery points
 
@@ -299,14 +307,21 @@ curl --fail-with-body -X PUT "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/network" \
   -d '{"mode": "allowCidrs", "hosts": ["api.example.com"], "cidrs": []}'
 ```
 
-It answers `200` with the machine. What it accepts depends on the machine's state:
+It answers `200` with the machine. What a change does depends on the machine's state:
 
-- On a started machine, an allow list replaces another allow list at once, without a restart, from the machine's next connection or DNS lookup; a new list of only CIDRs leaves names the machine already looked up reachable until their DNS TTL expires. Lifting the allow list (`open`), or adding one to a machine running with `open`, answers `409` until the machine is stopped.
-- On a stopped machine, any change applies at its next start, except turning networking off. `blocked` on a machine that has run answers `422`; restrict it with `allowCidrs`, or create a new machine with `blocked`.
-- On a machine created with `POST /v1/machines` that has never started, any policy is recorded for its first start, `blocked` included.
-- To give a machine restored from a checkpoint another network than the captured one, pass `network` in the [restore](#branches-and-checkpoints).
+- **Started, replacing one allow list with another:** it applies at once, without a restart, from the machine's next connection or DNS lookup. A new list of only CIDRs leaves names the machine already looked up reachable until their DNS TTL expires.
+- **Started, lifting the allow list** (`open`), or adding one to a machine running with `open`: it answers `409` until the machine is stopped.
+- **Stopped:** any change applies at the next start, except turning networking off. `blocked` on a machine that has run answers `422`; restrict it with `allowCidrs`, or create a new machine with `blocked`.
+- **Created with `POST /v1/machines` and never started:** any policy is recorded for its first start, `blocked` included.
+- **Restored from a checkpoint:** to give it another network than the captured one, pass `network` in the [restore](#branches-and-checkpoints).
 
-An allow list with no host and no CIDR answers `400`, and so does a malformed CIDR or host. `blocked` on a machine that binds credentials answers `422`. A frozen branch base, or a machine in any other state, such as `creating` or `paused`, answers `409`. The Node, Python and Go SDKs send this request with the methods the [table above](#change-a-machine-after-create) names; no Rust method or `smol` command changes a cloud machine's network yet.
+These requests are refused:
+
+- An allow list with no host and no CIDR, or a malformed CIDR or host: `400`.
+- `blocked` on a machine that binds credentials: `422`.
+- Any change to a frozen branch base, or to a machine in any other state, such as `creating` or `paused`: `409`.
+
+The Node, Python and Go SDKs send this request with the methods the [table above](#change-a-machine-after-create) names. No Rust method or `smol` command changes a cloud machine's network yet.
 
 ### Credentials the machine never holds
 
@@ -318,7 +333,12 @@ Store a secret once with `PUT /v1/credentials/github`, giving the variable a mac
 
 A machine created with `"credentials": ["github"]` sees a placeholder in `GITHUB_TOKEN`. Its node replaces the placeholder with the value only on HTTPS requests to the listed hosts, which are exact names: no wildcards or IP addresses. The value is never returned: `GET /v1/credentials` lists names, variables and hosts. After `DELETE /v1/credentials/{name}` a bound machine fails to start until the credential is stored again.
 
-Storing a new value under the same name hands it to the running machines that bind it at once, from their next request. The response says where it went: `runningMachines.live` lists the machines using it now, and `runningMachines.nextStart` the ones that keep the old value until they next start, each with a `reason`: `engine_too_old` for a node older than smolvm 1.34.0, or `node_error`. Stopped machines are not listed, because every start hands a machine the current value. A value changed through the SDK is stored the same way, under the account's credential of that name, so it reaches every machine bound to it.
+Storing a new value under the same name hands it to the running machines that bind it at once, from their next request. The response says where it went:
+
+- `runningMachines.live` lists the machines using it now.
+- `runningMachines.nextStart` lists the ones that keep the old value until they next start, each with a `reason`: `engine_too_old` for a node older than smolvm 1.34.0, or `node_error`.
+
+Stopped machines are not listed, because every start hands a machine the current value. A value changed through the SDK is stored the same way, under the account's credential of that name, so it reaches every machine bound to it.
 
 A credential can set a whole request header instead of filling a placeholder. With `setHeader`, the node sets that header to the value on every HTTPS request to the hosts, replacing whatever the machine sent, so the value carries its own scheme and `envVar` can be left out:
 
@@ -326,7 +346,9 @@ A credential can set a whole request header instead of filling a placeholder. Wi
 {"hosts": ["api.example.com"], "value": "Bearer sk_...", "setHeader": "authorization"}
 ```
 
-A machine's bindings are fixed when its node first boots it. `PUT /v1/machines/{id}/credentials` with `{"credentials": ["github"]}` replaces them only while the machine has no copy on a node: before its first start, or after it lost its node copy with nothing to restore. Any other machine answers `409` and keeps its bindings, so a started machine that needs a new binding is a new machine. Naming the bindings a machine already has succeeds in any state. An unknown name answers `422`, and so does a binding on a machine whose network is `blocked`.
+A machine's bindings are fixed when its node first boots it, so **a started machine that needs a new binding is a new machine**.
+
+`PUT /v1/machines/{id}/credentials` with `{"credentials": ["github"]}` replaces them only while the machine has no copy on a node: before its first start, or after it lost its node copy with nothing to restore. Any other machine answers `409` and keeps its bindings. Naming the bindings a machine already has succeeds in any state. An unknown name answers `422`, and so does a binding on a machine whose network is `blocked`.
 
 ## Ingress and published ports
 
@@ -354,7 +376,11 @@ curl --fail \
 
 The connect route also accepts WebSocket upgrades for clients that need a bidirectional connection.
 
-For a TCP service that does not speak HTTP, such as SSH or a database, `GET /v1/machines/{id}/tunnel/{port}` opens a WebSocket whose binary frames carry the raw bytes of one TCP connection to a published guest port. The key needs the `machine:exec` scope. A stopped or paused machine is started first, `404` means no such machine or published port, and `502`, `503` or `504` means nothing answers on the port. In Python, `async with machine.tunnel(22) as endpoint` on an `AsyncMachine` opens a local address, `endpoint.host` and `endpoint.port`, that any TCP client can use; install `smolmachines[tunnel]` for it. In Rust, `machine.tunnel(22)?` does the same.
+For a TCP service that does not speak HTTP, such as SSH or a database, `GET /v1/machines/{id}/tunnel/{port}` opens a WebSocket whose binary frames carry the raw bytes of one TCP connection to a published guest port. The key needs the `machine:exec` scope. A stopped or paused machine is started first.
+
+`404` means no such machine or published port, and `502`, `503` or `504` means nothing answers on the port.
+
+In Python, `async with machine.tunnel(22) as endpoint` on an `AsyncMachine` opens a local address, `endpoint.host` and `endpoint.port`, that any TCP client can use; install `smolmachines[tunnel]` for it. In Rust, `machine.tunnel(22)?` does the same.
 
 Set `public: true` only when the service should be reachable without the caller's API authorization. Public ingress exposes application traffic, so the application must provide any authentication and authorization it needs.
 
@@ -366,13 +392,27 @@ curl --fail-with-body -X PUT "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/ports" \
   -d '{"ports": [{"port": 8080}, {"port": 3000}]}'
 ```
 
-A started machine serves new ports at once and stops serving removed ones, without a restart; a stopped machine takes them at its next start. A port kept from before keeps its host port, and a `hostPort` in the request is ignored. An empty list removes every port, and more than 16 answers `422`. In the SDKs, `machine.publish({ guest: 3000 })` (`machine.publish(3000)` in Python) adds one port and `unpublish()` removes one; the `smol` CLI has no command for it.
+A started machine serves new ports at once and stops serving removed ones, without a restart. A stopped machine takes them at its next start. A port kept from before keeps its host port, and a `hostPort` in the request is ignored. An empty list removes every port, and more than 16 answers `422`.
 
-A client that cannot send an API key, such as a sandbox framework that calls its tunnel URLs directly, can use port links instead. `POST /v1/machines/{id}/port-links` returns a login-free URL for each published port, `https://p<port>-<token>.<appsDomain>`. Anyone holding a link reaches the port, so treat it as a credential. A browser that opens a link is sent on to a host named by an id derived from the token, `https://p<port>-<id>.<appsDomain>`, which keeps the token in a cookie for that host alone, so the page never hands the token to anything it loads in `Referer` or `Origin`; scripts and webhooks are served on the link's own host, unless a `GET` sends `Accept: text/html` without `Sec-Fetch-Dest`, which is redirected like a browser. That second address works only in the browser that opened the link, so share the original link. Pages on these hosts get `Referrer-Policy: same-origin` unless the app sets its own, so an app's own form posts keep their `Origin` for its CSRF checks. The machine keeps one token, so asking again returns the same links and a port published later is reached with the same token; `DELETE /v1/machines/{id}/port-links` revokes every link at once.
+In the SDKs, `machine.publish({ guest: 3000 })` (`machine.publish(3000)` in Python) adds one port and `unpublish()` removes one. The `smol` CLI has no command for it.
+
+A client that cannot send an API key, such as a sandbox framework that calls its tunnel URLs directly, can use port links instead. `POST /v1/machines/{id}/port-links` returns a login-free URL for each published port, `https://p<port>-<token>.<appsDomain>`. **Anyone holding a link reaches the port, so treat it as a credential.**
+
+The machine keeps one token, so asking again returns the same links, and a port published later is reached with the same token. `DELETE /v1/machines/{id}/port-links` revokes every link at once.
+
+A browser that opens a link is sent on to a host named by an id derived from the token, `https://p<port>-<id>.<appsDomain>`. That host keeps the token in a cookie for itself alone, so the page never hands the token to anything it loads in `Referer` or `Origin`. The second address works only in the browser that opened the link, so share the original link.
+
+Scripts and webhooks are served on the link's own host, unless a `GET` sends `Accept: text/html` without `Sec-Fetch-Dest`, which is redirected like a browser. Pages on these hosts get `Referrer-Policy: same-origin` unless the app sets its own, so an app's own form posts keep their `Origin` for its CSRF checks.
 
 ### Custom domains
 
-To serve a machine or group on a domain you own, claim it with `POST /v1/custom-domains`, giving `domain`, `targetKind` (`machine` or `group`) and `targetId`, or from [Domains](/console/domains) in the console. The response lists the DNS records to create: a TXT record at `_smolmachines-challenge.<domain>` holding a token, and a CNAME target for a subdomain (an apex domain gets an A record target where one is offered). Then call `POST /v1/custom-domains/{domain}/verify`; the first account to pass the TXT check owns the name, and other claims on it are dropped. `DELETE /v1/custom-domains/{domain}` removes it.
+To serve a machine or group on a domain you own:
+
+1. Claim it from [Domains](/console/domains) in the console, or with `POST /v1/custom-domains`, giving `domain`, `targetKind` (`machine` or `group`) and `targetId`.
+2. Create the DNS records the response lists: a TXT record at `_smolmachines-challenge.<domain>` holding a token, and a CNAME target for a subdomain. An apex domain gets an A record target where one is offered.
+3. Call `POST /v1/custom-domains/{domain}/verify`. The first account to pass the TXT check owns the name, and other claims on it are dropped.
+
+`DELETE /v1/custom-domains/{domain}` removes it.
 
 Traffic on a verified domain is public, with no smol cloud login. An account holds at most 10 unverified claims and sends at most 30 claims an hour, and an unverified claim lapses after 7 days.
 
@@ -388,7 +428,7 @@ smol cloud exec -n myapp --user 1000:1000 -- id
 The control plane has to carry the field for this to mean anything, and an older
 one drops unknown fields silently, which would run the command as the image's
 default account with nothing to show it was ignored. The CLI therefore checks
-that the control plane echoed the user back, and refuses rather than guessing:
+that the control plane echoed the user back, and refuses when it did not:
 
 ```text
 the control plane did not honour --user 1000:1000: it predates that field and
@@ -410,7 +450,18 @@ smol cloud checkpoint restore CHECKPOINT_ID --name myapp-restored
 smol cloud checkpoint rm CHECKPOINT_ID
 ```
 
-`restore` creates and starts a new machine from the checkpoint. A restored machine runs with the network its checkpoint was captured with, unless `--net` asks for open access. `POST /v1/checkpoints/{id}/restore` takes `name`, and with it `labels`, `env` for processes started after the restore, `network`, `autoStopSeconds`, `idleAction`, `ttlSeconds`, which deletes the machine that many seconds after the restore, and `ports`. The machine binds the credentials its checkpoint's machine bound, publishes the checkpoint's ports unless `ports` is given, and has no labels or env unless they are given. `ports`, when given, must list exactly the checkpoint's guest ports; anything else answers `422`. The API restore leaves the machine stopped; start it to resume. A downloaded artifact can also be restored locally with `smolvm machine create --from`, subject to the host requirements in [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots). Neither branching nor checkpoint provides a cross-architecture restore format.
+`restore` creates and starts a new machine from the checkpoint. A restored machine runs with the network its checkpoint was captured with, unless `--net` asks for open access.
+
+The API restore, `POST /v1/checkpoints/{id}/restore`, leaves the machine stopped; start it to resume. It takes `name`, and with it:
+
+- `labels`, and `env` for processes started after the restore. The machine has neither unless they are given.
+- `network`, `autoStopSeconds` and `idleAction`.
+- `ttlSeconds`, which deletes the machine that many seconds after the restore.
+- `ports`, which must list exactly the checkpoint's guest ports; anything else answers `422`. Without it the machine publishes the checkpoint's ports.
+
+The machine binds the credentials its checkpoint's machine bound.
+
+A downloaded artifact can also be restored locally with `smolvm machine create --from`, subject to the host requirements in [Branches and Checkpoints](/docs/introduction/concepts/forks-and-snapshots). Neither branching nor checkpoint provides a cross-architecture restore format.
 
 `network` in a restore is the object a create takes. The start applies it or fails: a checkpoint of a machine that had no network cannot be given one, and some captured with open access cannot be restricted, so the start answers `422` and says to leave `network` out.
 
@@ -420,7 +471,13 @@ To return the same machine to a checkpoint instead, `POST /v1/machines/{id}/roll
 
 ### Move a local machine to the cloud
 
-`smol machine move --name NAME` moves a running local machine to the cloud, processes and all: it pauses the machine, uploads the saved execution as a checkpoint and resumes it as a cloud machine. Commands that name the machine then reach the cloud copy, and the paused one stays here as `local/NAME` until `smol machine resume` runs it again or `smol machine rm` removes it. `--keep-local` leaves the local machine running and sends a copy as of now, and `--as` names the cloud machine. The cloud copy gets open outbound access when the local machine has it, and a blocked network when it does not; `--net` and `--no-net` choose instead, though `--net` cannot give a network to a machine created without one. When a move without `--keep-local` fails after the pause, the local machine stays paused with its execution saved, and `smol machine resume --name NAME` continues it here.
+`smol machine move --name NAME` moves a running local machine to the cloud, processes and all: it pauses the machine, uploads the saved execution as a checkpoint and resumes it as a cloud machine. Commands that name the machine then reach the cloud copy. The paused one stays here as `local/NAME` until `smol machine resume` runs it again or `smol machine rm` removes it.
+
+- `--keep-local` leaves the local machine running and sends a copy as of now.
+- `--as` names the cloud machine.
+- `--net` and `--no-net` choose the cloud copy's network, though `--net` cannot give a network to a machine created without one. Without either, the copy gets open outbound access when the local machine has it, and a blocked network when it does not.
+
+When a move without `--keep-local` fails after the pause, the local machine stays paused with its execution saved, and `smol machine resume --name NAME` continues it here.
 
 From `smol` v1.46.0 a move also prints a link that opens the moved machine's terminal in the browser. A terminal open in the local machine keeps its program running through the move, and the next plain shell opened there picks it up.
 
