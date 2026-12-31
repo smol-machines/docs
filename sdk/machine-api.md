@@ -318,7 +318,8 @@ once. `checkpoint()` works on both targets; locally it takes the output path of 
 
 `Machine.list()` returns the machines on a target, each with its name, state and labels. Labels are
 set at create time and come back on the summary, which is how a caller finds its own machines
-again:
+again. In Go, `Labels` at create applies to local machines only: label a cloud machine with
+`SetLabels`, and from v1.46.4 `List` returns its labels and filters by them. To list local machines:
 
 ```ts
 const all = await Machine.list({ target: "local" });
