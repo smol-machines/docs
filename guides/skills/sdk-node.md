@@ -1,8 +1,8 @@
 ---
-title: "SDK Node: drive cloud machines from Node"
+title: "SDK Node: Drive Cloud Machines from Node"
 ---
 
-# SDK Node: drive cloud machines from Node
+# SDK Node: Drive Cloud Machines from Node
 
 Drives smol cloud machines from Node with the smolmachines package, from install through create, exec, files and delete. Use when a Node program or agent tool needs to run code in a machine; when an await on exec did not throw for a command that failed; when a machine object needs to be logged or serialised safely; or when deciding between the SDK and raw HTTP. Do not use it for the Python SDK or for raw HTTP, which have their own packets, and do not use it to install the CLI or mint a key.
 

@@ -1,8 +1,8 @@
 ---
-title: "Branch and checkpoint: scheduled checkpoints, restores and branch points"
+title: "Branch and Checkpoint: Scheduled Checkpoints, Restores and Branch Points"
 ---
 
-# Branch and checkpoint: scheduled checkpoints, restores and branch points
+# Branch and Checkpoint: Scheduled Checkpoints, Restores and Branch Points
 
 Saves a running smolvm machine as checkpoints on a schedule, keeps a bounded history, restores any generation in it, pauses and resumes machines without losing running processes, and branches a warm machine into children with a checkpoint of the exact point they started from. Use when a machine's state has to survive the machine; when an agent or a job needs to roll back; when checkpoints must be taken periodically, since smolvm has no scheduler or retention of its own; when fanning a prepared machine out into workers; or when a checkpoint, a pause or a branch fails with an error that names none of its preconditions. Do not use it to ship an environment to another host as a file, which is the pack packet, or for state that only has to survive a stop and start, which is the dev-env packet.
 

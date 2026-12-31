@@ -1,8 +1,8 @@
 ---
-title: Your first internal tool
+title: Your First Internal Tool
 ---
 
-# Your first internal tool
+# Your First Internal Tool
 
 This guide is for the person replacing a spreadsheet with a small web tool —
 whether you write the code yourself or an AI assistant writes it for you. No

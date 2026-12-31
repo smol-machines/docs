@@ -1,8 +1,8 @@
 ---
-title: "Docker in machine: run a Docker daemon inside a machine"
+title: "Docker in Machine: Run a Docker Daemon Inside a Machine"
 ---
 
-# Docker in machine: run a Docker daemon inside a machine
+# Docker in Machine: Run a Docker Daemon Inside a Machine
 
 Runs a Docker daemon inside a smolvm machine and shows it working there, which is what tools that call Docker themselves need, such as a test suite that starts containers, an image build, or a coding agent that launches containers. Use when dockerd will not start inside a machine; when Docker worked on the first boot and broke after a stop and start; when deciding where Docker's data directory has to live; or when checking whether this is possible on a given platform at all. Do not use it to run OCI images, which smolvm boots natively without Docker, and do not attempt it on Windows, where the bundled guest kernel cannot support it.
 

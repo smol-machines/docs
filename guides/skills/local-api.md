@@ -1,8 +1,8 @@
 ---
-title: "Local API: drive smolvm over HTTP"
+title: "Local API: Drive smolvm over HTTP"
 ---
 
-# Local API: drive smolvm over HTTP
+# Local API: Drive smolvm over HTTP
 
 Drives smolvm programmatically over its local HTTP API (smolvm serve) instead of the CLI: create machines, exec and stream commands, move files in and out, and tear them down. Use when building a client, harness, agent tool or MCP backend over smolvm; when a create call is accepted but the machine behaves as if a field was ignored; when a file uploaded over the API has disappeared; when an exec that failed still returned HTTP 200; or when choosing between the Unix socket and loopback TCP. Do not use it as a substitute for the CLI in a shell script, and do not bind a plain listener beyond loopback: a server started without mutual TLS has no authentication of any kind.
 

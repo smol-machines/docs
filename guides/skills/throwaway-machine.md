@@ -1,8 +1,8 @@
 ---
-title: "Throwaway machine: run untrusted code with no network"
+title: "Throwaway Machine: Run Untrusted Code with No Network"
 ---
 
-# Throwaway machine: run untrusted code with no network
+# Throwaway Machine: Run Untrusted Code with No Network
 
 Runs untrusted code in a throwaway smolvm microVM against a repo it must not modify, with no network unless explicitly granted, and collects artifacts from a writable output directory. Use when executing an agent's generated script, a pull request's test suite, or any code that should not be trusted with the host; when a workload needs egress granted one host at a time; or when a run has to be cancelled, because Ctrl-C on the wrapper script leaves the VM running, and on releases before v1.20.2 so does Ctrl-C on the CLI. Do not use it for a development environment that is re-entered across sessions, for running a Docker daemon inside a machine, or for installing smolvm itself, which is the install packet.
 
