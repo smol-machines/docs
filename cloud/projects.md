@@ -15,7 +15,7 @@ export SMOL_CLOUD_URL="https://api.smolmachines.com"
 
 ## What a project holds
 
-A machine is in one project, or in none, under the account itself, where every credential that is not limited reaches it. A machine's checkpoints and managed agent sessions are in its project. A branch lands in its source's project, and a machine restored from a checkpoint lands in the checkpoint's project.
+A machine is in one project, or in none, under the account itself, where every credential that is not limited reaches it. A machine's checkpoints are in its project. A branch lands in its source's project, and a machine restored from a checkpoint lands in the checkpoint's project.
 
 Volumes, cache disks, stored credentials, registry logins, the account's own [registry](/docs/cloud/registry) images, custom domains, groups, usage and billing belong to the account, never to a project. A limited credential is kept away from them, as [What a limited credential can do](#what-a-limited-credential-can-do) lists.
 
@@ -78,7 +78,7 @@ When the create leaves `project` out:
 
 The smol CLI and the SDKs have no project option yet. From them, use a key limited to one project, and every machine they create lands in it.
 
-`POST /v1/agents` and `POST /v1/checkpoints` (an upload) take the same `project` field, with the same rules.
+`POST /v1/checkpoints` (an upload) takes the same `project` field, with the same rules.
 
 To list one project's machines, filter by the project's id, the `id` from its create answer or from `GET /v1/projects`:
 
@@ -178,7 +178,7 @@ curl --fail-with-body -X PATCH "$SMOL_CLOUD_URL/v1/machines/$MACHINE_ID/project"
   -d '{"project": "globex"}'
 ```
 
-The machine moves in one step with its branches, at any depth, that sat in the same project, and with the checkpoints and agent sessions of each. The answer is `200` with the machine and its new `project`. From then on, credentials limited to the old project no longer reach it, and those limited to the new one do.
+The machine moves in one step with its branches, at any depth, that sat in the same project, and with the checkpoints of each. The answer is `200` with the machine and its new `project`. From then on, credentials limited to the old project no longer reach it, and those limited to the new one do.
 
 A project that does not exist answers `404` with code `project_not_found`. A machine moved or deleted by another request meanwhile answers `409`: read it again and retry.
 
@@ -189,7 +189,7 @@ curl --fail-with-body -X DELETE "$SMOL_CLOUD_URL/v1/projects/$PROJECT_ID" \
   -H "Authorization: Bearer $SMOL_CLOUD_TOKEN"
 ```
 
-An empty project is deleted with `204`. One that still holds live machines answers `409`, `this project still holds live machines; move or delete them first`. Its checkpoints and agent sessions move under the account, and the project leaves every reach that named it, so a key limited to that project alone reaches no project afterwards. Revoke or limit such keys again.
+An empty project is deleted with `204`. One that still holds live machines answers `409`, `this project still holds live machines; move or delete them first`. Its checkpoints move under the account, and the project leaves every reach that named it, so a key limited to that project alone reaches no project afterwards. Revoke or limit such keys again.
 
 ## Projects or sub-organizations
 

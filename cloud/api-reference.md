@@ -338,68 +338,6 @@ GET    /v1/groups/{name}/logs
 
 Deploy, scale, redeploy, promote and delete need the `group:write` scope, which an API key can carry. Listing groups and reading a group's logs need `machine:read` or `group:write`: a key with neither gets an empty list and a `403` for the logs. `GET /v1/groups/{name}` needs only a valid key.
 
-### Managed agents
-
-A managed agent is a coding agent that smol cloud runs in a machine of its own. You send it turns, read what it did, and rewind or branch it to the state after any turn:
-
-```text
-GET    /v1/agents
-POST   /v1/agents
-GET    /v1/agents/{name}
-DELETE /v1/agents/{name}
-POST   /v1/agents/{name}/turns
-GET    /v1/agents/{name}/turns/{turn}/events
-POST   /v1/agents/{name}/turns/{turn}/cancel
-POST   /v1/agents/{name}/rewind
-POST   /v1/agents/{name}/branch
-POST   /v1/agents/{name}/pause
-POST   /v1/agents/{name}/resume
-GET    /v1/agents/{name}/events
-GET    /v1/agents/{name}/terminal
-GET    /v1/agents/{name}/desktop
-POST   /v1/agents/{name}/view-token
-```
-
-`POST /v1/agents` (`machine:create`) answers `202` and sets the machine and harness up in the background: `status` reads `starting`, then `ready` or `failed`. The body takes `name` and optionally:
-
-| Field | Meaning |
-|---|---|
-| `harness` | `claude-code` (the default), `codex`, `opencode` or `command` |
-| `model` | Optional for `codex`; required as `provider/model` for `opencode` |
-| `image`, `program` | For the `command` harness: the image (`alpine:3.20` by default) and the program, which gets the prompt appended |
-| `credential` | A stored credential holding the model API key, so the machine never holds it. Its variable must be the one the harness reads, such as `ANTHROPIC_API_KEY`, and its hosts must include the provider's |
-| `allowHosts`, `openNetwork` | Hosts the agent may reach beyond its model provider and package registry, or `true` for unrestricted outbound access. The `command` harness needs one of them, or the create answers `422` |
-| `checkpoints` | Checkpoint after every turn so the agent can be rewound or branched; `true` by default |
-| `cpus`, `memoryMb`, `arch` | 2 vCPUs and 2048 MiB by default; an agent with checkpoints runs on `amd64` unless `arch` says otherwise |
-| `desktop` | `true` gives the machine a 1280x800 screen that programs the agent starts appear on. Setup installs Xvfb, x11vnc, openbox and socat with the image's package manager unless the image has them, so a `command` agent must be able to reach its distribution's package mirror |
-
-`POST .../turns` (`machine:exec`) takes `prompt`, and optionally `env` for this turn's process and `timeoutSeconds`, 1800 by default. It answers `202` with the turn number, and the turn runs whether or not a client stays connected. An `Idempotency-Key` header makes a retry safe. A second turn while one runs answers `409`.
-
-Values in `env` reach the machine and any checkpoint taken during or after the turn, so pass a model key through `credential` instead.
-
-`GET .../turns/{turn}/events` streams the turn's events as server-sent events, then `done`. `?after=` replays only the events numbered above it.
-
-- `rewind` takes `{"turn": N}` and restores the agent to the state right after that turn.
-- `branch` takes `{"turn": N, "name": "..."}` and starts a new agent from it (`fork` is the same route under its older name).
-- `pause` checkpoints and stops the agent's machine, and the next turn or `resume` starts it again.
-- `DELETE` removes the agent, its machine and the checkpoints no other agent shares.
-
-Reads need `machine:read`, `DELETE` needs `machine:delete`, `turns` needs `machine:exec`, `cancel` needs both `machine:create` and `machine:exec`, and the rest `machine:create`.
-
-Three routes let a page follow or work in the agent:
-
-- `GET .../events` (`machine:read`, or a view token) is one server-sent event stream for a page that shows the whole agent. It replays every turn and its events, follows the running turn and stays open for the turns after it. `?after=` resumes after the last frame seen.
-- `GET .../terminal` (`machine:exec`) upgrades to a WebSocket running a shell on a pseudo-terminal in the agent's machine, beside the agent and without stopping a turn in progress. `cmd` names another program, and `access_token` carries the credential for a browser that cannot set a header on a WebSocket.
-- `GET .../desktop` upgrades to a WebSocket carrying the screen of an agent created with `desktop` as RFB, the VNC protocol, which a browser client such as noVNC draws. `machine:read` watches it, and `machine:exec` also types and clicks into it.
-
-`POST .../view-token` (`machine:read`) mints a short-lived key for a browser the account does not control. It reads that one agent, its turns and their events, and nothing else. The body is optional:
-
-- `ttlSeconds`, from 60 to 86400 and 3600 when left out.
-- `desktop: true` to also watch the desktop.
-- `control: true` to also open the terminal and work the desktop, which needs `machine:exec` to mint.
-
-The token is in the `201` response and nowhere else. It never outlives the key that minted it, and is revoked like any other key by the `id` it comes with. A stream or terminal opened with it closes within seconds of it expiring or being revoked.
-
 ### Usage and account
 
 - `/v1/usage` gives usage over a time range, `from` and `to` as `YYYY-MM-DD`, the current billing period by default. Only `totalUptimeSeconds` and `machineCount` follow the window; the CPU, memory, disk and egress figures cover the period `consumedFrom` and `consumedTo` name.
@@ -523,7 +461,7 @@ DELETE /v1/apikeys/{id}
 PUT    /v1/apikeys/{id}/reach
 ```
 
-Listing keys, creating one for the whole account and changing a key's reach are done signed in as an owner or admin, usually from [API Keys](/console/keys) in the console. They need the `members:write` scope, which a new key cannot carry: a key may hold only `machine:`, `volume:`, `usage:read`, `group:write` and `project:write` scopes, besides the one-agent scopes of a view token from [Managed agents](#managed-agents).
+Listing keys, creating one for the whole account and changing a key's reach are done signed in as an owner or admin, usually from [API Keys](/console/keys) in the console. They need the `members:write` scope, which a new key cannot carry. A key may hold `machine:`, `volume:`, `usage:read`, `group:write` and `project:write` scopes.
 
 An API key can still create keys limited to the projects or machines it names, and revoke the ones it created, as [Create a limited key with an API key](/docs/cloud/projects#create-a-limited-key-with-an-api-key) describes. Any other call with one gets a `403`.
 
