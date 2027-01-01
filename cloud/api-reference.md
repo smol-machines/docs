@@ -54,7 +54,7 @@ Machine creation accepts an OCI image or a `.smolmachine` registry reference as 
 
 When `resources` is omitted, a machine currently defaults to 4 vCPUs and 8192 MB of memory. Larger machines cost more, so pass `resources` explicitly, for example `{"cpus": 1, "memoryMb": 256}`. The largest disk one machine may ask for is `effectiveMaxDiskGb` in `GET /v1/account`. Disk is charged for what the machine writes, not for the size asked for.
 
-When `network` is omitted, outbound access defaults to **open**, so set `network.mode` explicitly (`blocked` or `allowCidrs`) when egress policy matters. A `blocked` machine also cannot pull its image, which runs in-guest, unless the image is already cached on its node.
+When `network` is omitted, outbound access defaults to **open**, so set `network.mode` explicitly (`blocked` or `allowCidrs`) when egress policy matters. A `blocked` machine still starts from any image, because the image is fetched for it.
 
 Check the OpenAPI document for the current request limits.
 

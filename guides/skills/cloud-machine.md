@@ -169,9 +169,9 @@ Each child comes back already `started`, with `parentMachineId` set to the sourc
   `--reap` widens that to this packet's name prefix and no further.
 - **A spend ceiling is asserted, not assumed.** `cleanup.sh` fails if the settled total crosses
   it. Override with `SMOLSKILL_CEILING_MICROS`.
-- **`network.mode: open` is outbound access for the whole machine**, and it is on here because
-  the image pull needs it. Scoping egress is a separate concern and is not covered by this
-  packet.
+- **`network.mode: open` is outbound access for the whole machine**, and it is on here. The
+  image does not need it: a `blocked` machine gets its image too. Scoping egress is a separate
+  concern and is not covered by this packet.
 - **Nothing here prints the credential.** The scripts read `SMOL_CLOUD_TOKEN` from the
   environment and hand it to `curl` on stdin, never in its arguments.
 
